@@ -729,7 +729,7 @@ def test_advisor_and_auditor_skip_agent_search_on_offline_fast_and_qa_collection
 def test_prewarm_qa_bank_dry_run_and_grounding_ppkht_gate(tmp_path: Path) -> None:
     from backend.rag.agent_search_client import SearchCitationResult
 
-    # (a) --dry-run pada data repositori sebenar (luar talian sepenuhnya, 0 kebocoran PPKHT 2004)
+    # (a) --dry-run secara selari (workers=4) pada data repositori sebenar (0 kebocoran PPKHT 2004)
     out_repo_dry = tmp_path / "repo_dry_run.json"
     repo_dry = run_prewarm(
         matrix_path=PKG_ROOT / DEFAULT_MATRIX_PATH,
@@ -737,9 +737,11 @@ def test_prewarm_qa_bank_dry_run_and_grounding_ppkht_gate(tmp_path: Path) -> Non
         makmal_path=PKG_ROOT / DEFAULT_MAKMAL_PATH,
         output_path=out_repo_dry,
         limit_per_source=2,
+        workers=4,
         dry_run=True,
     )
     assert repo_dry["dry_run"] is True
+    assert repo_dry["workers"] == 4
     assert repo_dry["summary"]["total_scenarios_loaded"] == 6
     assert repo_dry["summary"]["ppkht_2004_leaks"] == 0
     assert out_repo_dry.exists()
@@ -857,6 +859,7 @@ def test_prewarm_qa_bank_dry_run_and_grounding_ppkht_gate(tmp_path: Path) -> Non
         output_path=out_live,
         client=client,
         threshold=0.80,
+        workers=1,
         dry_run=False,
     )
     assert out_live.exists()
@@ -873,3 +876,22 @@ def test_prewarm_qa_bank_dry_run_and_grounding_ppkht_gate(tmp_path: Path) -> Non
     assert exported_rec["answer"]["agent_search_summary"] == exported_rec["agent_search_summary"]
     assert has_ppkht_2004_citation({"akta_disyorkan": "PPKHT 2004"}) is True
     assert has_ppkht_2004_citation({"agent_search_summary": "Peraturan 11 PPKHT 2004"}) is True
+
+    # (c) Seeder idempoten ke DB (muncul dalam Soalan Terdahulu & dipadankan oleh find_similar_answered_question)
+    from backend.core.database import UIPDatabase
+
+    seed_db = UIPDatabase(db_path=tmp_path / "seed_prewarm.db")
+    seed_1 = seed_db.seed_prewarmed_qa_bank(out_live)
+    assert seed_1 == {"loaded": 1, "inserted": 1, "skipped": 0}
+    seed_2 = seed_db.seed_prewarmed_qa_bank(out_live)
+    assert seed_2 == {"loaded": 1, "inserted": 0, "skipped": 1}
+
+    listed = seed_db.list_advisor_answered_questions()
+    assert listed["total_questions"] >= 1
+    assert any(it["id"] == exported_rec["id"] for it in listed["items"])
+
+    matched_sim = seed_db.find_similar_answered_question(
+        exported_rec["question"], akta_hint="Akta 852"
+    )
+    assert matched_sim is not None
+    assert matched_sim["id"] == exported_rec["id"]

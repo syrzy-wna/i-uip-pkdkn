@@ -9,6 +9,7 @@ import re
 import threading
 import time
 from collections import defaultdict, deque
+from contextlib import asynccontextmanager
 from dataclasses import asdict
 from typing import Any, Dict, List, Optional
 from urllib.parse import quote, urlparse
@@ -202,6 +203,23 @@ def _est_tokens(text: Optional[str]) -> int:
 
 _is_cloud_run = bool(os.getenv("K_SERVICE"))
 
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    try:
+        seed_res = db_service.seed_prewarmed_qa_bank()
+        if seed_res.get("inserted", 0) > 0:
+            logger.info(
+                "Seeder Bank Q&A prapanas selesai: +%d rekod baharu (dibaca=%d, dilangkau=%d).",
+                seed_res["inserted"],
+                seed_res["loaded"],
+                seed_res["skipped"],
+            )
+    except Exception as exc:
+        logger.warning("Seeder Bank Q&A semasa startup gagal (non-fatal): %s", exc)
+    yield
+
+
 app = FastAPI(
     title="UIP-Command API",
     description=(
@@ -209,6 +227,7 @@ app = FastAPI(
         "untuk Unit Inspektorat dan Perundangan (UIP), Kementerian Kesihatan Malaysia."
     ),
     version="2.6.0",
+    lifespan=lifespan,
     docs_url=None if _is_cloud_run else "/docs",
     redoc_url=None if _is_cloud_run else "/redoc",
     openapi_url=None if _is_cloud_run else "/openapi.json",

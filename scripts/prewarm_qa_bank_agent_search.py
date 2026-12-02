@@ -17,6 +17,7 @@ Ciri keselamatan & kualiti:
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import hashlib
 import json
 import logging
@@ -605,64 +606,40 @@ def _scenario_to_qa_record(
     }
 
 
-def run_prewarm(
+def _process_single_scenario(
+    sc: PrewarmScenario,
     *,
-    matrix_path: Path = DEFAULT_MATRIX_PATH,
-    golden_eval_path: Path = DEFAULT_GOLDEN_EVAL_PATH,
-    makmal_path: Path = DEFAULT_MAKMAL_PATH,
-    output_path: Optional[Path] = None,
-    client: Optional[AgentSearchClient] = None,
-    threshold: float = 0.80,
-    limit_per_source: Optional[int] = None,
-    dry_run: bool = False,
-) -> Dict[str, Any]:
-    """Menjalankan penjanaan kelompok Bank Q&A (`--dry-run` atau langsung dengan Agent Search)."""
-    scenarios = collect_all_scenarios(
-        matrix_path=matrix_path,
-        golden_eval_path=golden_eval_path,
-        makmal_path=makmal_path,
-        limit_per_source=limit_per_source,
-    )
-    statute_lib_ver = _resolve_statute_library_version()
+    statute_lib_ver: str,
+    client: Optional[AgentSearchClient],
+    threshold: float,
+    dry_run: bool,
+) -> Tuple[str, Optional[Dict[str, Any]]]:
+    """Memproses satu senario dan memulangkan `(status, record_atau_None)`."""
+    if dry_run:
+        grounding_dict = {
+            "enabled": False,
+            "fallback_used": True,
+            "support_score": None,
+            "threshold": threshold,
+            "passed": True,
+            "status": "DILANGKAU",
+            "reason": "Mod --dry-run luar talian; tiada panggilan rangkaian.",
+            "context_label": "Prewarm Bank Q&A UIP",
+        }
+        record = _scenario_to_qa_record(
+            sc,
+            statute_lib_ver=statute_lib_ver,
+            bkkm_hits=[],
+            grounding_dict=grounding_dict,
+            grounding_score=None,
+            dry_run=True,
+        )
+        if has_ppkht_2004_citation(record):
+            return "rejected_ppkht", None
+        return "exported", record
 
-    counts_by_source: Dict[str, int] = {}
-    for sc in scenarios:
-        counts_by_source[sc.source_dataset] = counts_by_source.get(sc.source_dataset, 0) + 1
-
-    if not dry_run and client is None:
-        client = get_agent_search_client()
-
-    exported: List[Dict[str, Any]] = []
-    rejected_grounding = 0
-    rejected_ppkht = 0
-
-    for sc in scenarios:
-        if dry_run:
-            grounding_dict = {
-                "enabled": False,
-                "fallback_used": True,
-                "support_score": None,
-                "threshold": threshold,
-                "passed": True,
-                "status": "DILANGKAU",
-                "reason": "Mod --dry-run luar talian; tiada panggilan rangkaian.",
-                "context_label": "Prewarm Bank Q&A UIP",
-            }
-            record = _scenario_to_qa_record(
-                sc,
-                statute_lib_ver=statute_lib_ver,
-                bkkm_hits=[],
-                grounding_dict=grounding_dict,
-                grounding_score=None,
-                dry_run=True,
-            )
-            if has_ppkht_2004_citation(record):
-                rejected_ppkht += 1
-                continue
-            exported.append(record)
-            continue
-
-        assert client is not None
+    assert client is not None
+    try:
         if hasattr(client, "search_engine_with_summary"):
             search_resp = client.search_engine_with_summary(
                 query=sc.question,
@@ -709,8 +686,7 @@ def run_prewarm(
         )
         score = g_res.support_score
         if g_res.fallback_used or score is None or score < threshold or not g_res.passed:
-            rejected_grounding += 1
-            continue
+            return "rejected_grounding", None
 
         record = _scenario_to_qa_record(
             sc,
@@ -722,19 +698,110 @@ def run_prewarm(
             agent_search_summary=summary_text,
         )
         if has_ppkht_2004_citation(record):
+            return "rejected_ppkht", None
+        return "exported", record
+    except Exception as exc:
+        logger.warning("Ralat memproses senario %s: %s", sc.scenario_id, exc)
+        return "rejected_grounding", None
+
+
+def run_prewarm(
+    *,
+    matrix_path: Path = DEFAULT_MATRIX_PATH,
+    golden_eval_path: Path = DEFAULT_GOLDEN_EVAL_PATH,
+    makmal_path: Path = DEFAULT_MAKMAL_PATH,
+    output_path: Optional[Path] = None,
+    client: Optional[AgentSearchClient] = None,
+    threshold: float = 0.80,
+    limit_per_source: Optional[int] = None,
+    workers: int = 8,
+    dry_run: bool = False,
+) -> Dict[str, Any]:
+    """Menjalankan penjanaan kelompok Bank Q&A secara selari (`--dry-run` atau langsung)."""
+    scenarios = collect_all_scenarios(
+        matrix_path=matrix_path,
+        golden_eval_path=golden_eval_path,
+        makmal_path=makmal_path,
+        limit_per_source=limit_per_source,
+    )
+    statute_lib_ver = _resolve_statute_library_version()
+
+    counts_by_source: Dict[str, int] = {}
+    for sc in scenarios:
+        counts_by_source[sc.source_dataset] = counts_by_source.get(sc.source_dataset, 0) + 1
+
+    if not dry_run and client is None:
+        client = get_agent_search_client()
+
+    effective_workers = max(1, int(workers or 1))
+    total_scenarios = len(scenarios)
+    ordered_records: Dict[int, Dict[str, Any]] = {}
+    exported_count = 0
+    rejected_grounding = 0
+    rejected_ppkht = 0
+    completed = 0
+
+    def _record_outcome(idx: int, status: str, rec: Optional[Dict[str, Any]]) -> None:
+        nonlocal exported_count, rejected_grounding, rejected_ppkht, completed
+        completed += 1
+        if status == "exported" and rec is not None:
+            ordered_records[idx] = rec
+            exported_count += 1
+        elif status == "rejected_ppkht":
             rejected_ppkht += 1
-            continue
-        exported.append(record)
+        else:
+            rejected_grounding += 1
+
+        if completed % 10 == 0 or completed == total_scenarios:
+            logger.info(
+                "[%d/%d] dieksport=%d | tolak_grounding=%d | tolak_ppkht=%d",
+                completed,
+                total_scenarios,
+                exported_count,
+                rejected_grounding,
+                rejected_ppkht,
+            )
+
+    if effective_workers == 1 or total_scenarios <= 1:
+        for idx, sc in enumerate(scenarios):
+            status, rec = _process_single_scenario(
+                sc,
+                statute_lib_ver=statute_lib_ver,
+                client=client,
+                threshold=threshold,
+                dry_run=dry_run,
+            )
+            _record_outcome(idx, status, rec)
+    else:
+        with ThreadPoolExecutor(max_workers=effective_workers) as pool:
+            future_to_idx = {
+                pool.submit(
+                    _process_single_scenario,
+                    sc,
+                    statute_lib_ver=statute_lib_ver,
+                    client=client,
+                    threshold=threshold,
+                    dry_run=dry_run,
+                ): idx
+                for idx, sc in enumerate(scenarios)
+            }
+            for fut in as_completed(future_to_idx):
+                idx = future_to_idx[fut]
+                status, rec = fut.result()
+                _record_outcome(idx, status, rec)
+
+    exported = [ordered_records[i] for i in range(total_scenarios) if i in ordered_records]
 
     leaks = sum(1 for item in exported if has_ppkht_2004_citation(item))
     payload = {
         "schema_version": "qa_collection_prewarm_v1",
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),
         "dry_run": dry_run,
+        "workers": effective_workers,
         "grounding_threshold": threshold,
         "statute_library_version": statute_lib_ver,
         "summary": {
-            "total_scenarios_loaded": len(scenarios),
+            "total_scenarios_loaded": total_scenarios,
             "counts_by_source": counts_by_source,
             "exported_count": len(exported),
             "rejected_grounding_count": rejected_grounding,
@@ -768,6 +835,12 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument("--threshold", type=float, default=0.80)
     parser.add_argument("--limit-per-source", type=int, default=None)
     parser.add_argument(
+        "--workers",
+        type=int,
+        default=8,
+        help="Bilangan pekerja selari ThreadPoolExecutor (lalai: 8)",
+    )
+    parser.add_argument(
         "--dry-run",
         action="store_true",
         help="Sahkan muatan senario, skema qa_collection & penapisan PPKHT 2004 tanpa panggilan rangkaian",
@@ -782,6 +855,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         output_path=args.output,
         threshold=args.threshold,
         limit_per_source=args.limit_per_source,
+        workers=args.workers,
         dry_run=args.dry_run,
     )
     print(

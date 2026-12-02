@@ -24,7 +24,7 @@ from typing import Any, Dict, List, Optional
 
 import httpx
 
-from backend.core.config import settings
+from backend.core.config import BASE_DIR, settings
 from backend.services.sample_cases import SAMPLE_CASES
 
 
@@ -2385,6 +2385,7 @@ class UIPDatabase:
 
         active_lib_ver = get_legal_library().statute_library_version
         with self._connect() as conn:
+            sql_limit = max(1500, int(limit) * 3)
             rows = conn.execute(
                 """
                 SELECT
@@ -2395,7 +2396,7 @@ class UIPDatabase:
                 ORDER BY created_at DESC
                 LIMIT ?
                 """,
-                ("ADVISOR_QA", "TANYA_PAKAR_UIP", 600),
+                ("ADVISOR_QA", "TANYA_PAKAR_UIP", sql_limit),
             ).fetchall()
 
         deduped: Dict[tuple[str, str], Dict[str, Any]] = {}
@@ -2619,6 +2620,246 @@ class UIPDatabase:
             "items": limited_items,
         }
 
+    def seed_prewarmed_qa_bank(
+        self, json_path: Optional[Path] = None
+    ) -> Dict[str, int]:
+        """Menyemai rekod Bank Q&A prapanas ke jadual Koleksi Q&A (`dev_archive_records`) secara idempoten.
+
+        Membaca `data/rujukan/prewarmed_qa_bank.json` jika wujud dan memasukkan rekod baharu
+        sahaja (melangkau `id` atau soalan ternormal yang sudah wujud) supaya tersedia terus dalam
+        **Soalan Terdahulu** dan `find_similar_answered_question()`.
+        """
+        target_path = (
+            Path(json_path)
+            if json_path is not None
+            else (BASE_DIR / "data" / "rujukan" / "prewarmed_qa_bank.json")
+        )
+        if not target_path.exists():
+            return {"loaded": 0, "inserted": 0, "skipped": 0}
+
+        try:
+            raw = json.loads(target_path.read_text(encoding="utf-8"))
+        except Exception:
+            return {"loaded": 0, "inserted": 0, "skipped": 0}
+
+        if isinstance(raw, dict):
+            entries = raw.get("qa_collection") or []
+            outer_lib_ver = str(raw.get("statute_library_version") or "").strip()
+        elif isinstance(raw, list):
+            entries = raw
+            outer_lib_ver = ""
+        else:
+            return {"loaded": 0, "inserted": 0, "skipped": 0}
+
+        if not entries:
+            return {"loaded": 0, "inserted": 0, "skipped": 0}
+
+        try:
+            from backend.rag.legal_engine import get_legal_library
+
+            active_lib_ver = str(get_legal_library().statute_library_version or "").strip()
+        except Exception:
+            active_lib_ver = ""
+        default_lib_ver = outer_lib_ver or active_lib_ver or "AGC-VERBATIM-2026-V1"
+
+        try:
+            from backend.rag.agent_search_client import is_deprecated_ppkht_source
+        except Exception:
+            is_deprecated_ppkht_source = None  # type: ignore[assignment]
+
+        with self._connect() as conn:
+            existing_rows = conn.execute(
+                """
+                SELECT id, redacted_input_text
+                FROM dev_archive_records
+                WHERE category = ? AND action_type = ?
+                """,
+                ("ADVISOR_QA", "TANYA_PAKAR_UIP"),
+            ).fetchall()
+
+            existing_ids: set[str] = set()
+            existing_norm_q: set[str] = set()
+            for er in existing_rows:
+                row_d = dict(er)
+                rid = str(row_d.get("id") or "").strip()
+                if rid:
+                    existing_ids.add(rid)
+                nq = _normalize_advisor_question_key(str(row_d.get("redacted_input_text") or ""))
+                if nq:
+                    existing_norm_q.add(nq)
+
+            inserted = 0
+            skipped = 0
+            now_iso = _utc_now_iso()
+
+            for item in entries:
+                if not isinstance(item, dict):
+                    skipped += 1
+                    continue
+                question = re.sub(r"\s+", " ", str(item.get("question") or "")).strip()
+                norm_q = _normalize_advisor_question_key(question)
+                if not question or not norm_q:
+                    skipped += 1
+                    continue
+
+                rec_id = str(item.get("id") or "").strip()
+                if not rec_id:
+                    digest = hashlib.sha1(question.encode("utf-8")).hexdigest()[:12]
+                    rec_id = f"qa-pw-{digest}"
+
+                if rec_id in existing_ids or norm_q in existing_norm_q:
+                    skipped += 1
+                    continue
+
+                ans_raw = item.get("answer")
+                ans_obj = dict(ans_raw) if isinstance(ans_raw, dict) else {}
+                akta_utama = str(
+                    item.get("akta_disyorkan")
+                    or item.get("akta_group")
+                    or ans_obj.get("akta_disyorkan")
+                    or "Akta Lain / Rujukan Silang"
+                ).strip()
+
+                if is_deprecated_ppkht_source is not None and is_deprecated_ppkht_source(
+                    source_ref=f"{rec_id} {ans_obj.get('scenario_id', '')}",
+                    title_or_section=f"{akta_utama} {item.get('seksyen_utama', '')}",
+                    text=f"{ans_obj.get('keputusan_tindakan', '')} {ans_obj.get('alasan_keputusan', '')}",
+                    check_text_strict=True,
+                ):
+                    skipped += 1
+                    continue
+
+                lib_ver = (
+                    str(ans_obj.get("statute_library_version") or "").strip()
+                    or str(item.get("statute_library_version") or "").strip()
+                    or default_lib_ver
+                )
+                keputusan = str(
+                    ans_obj.get("keputusan_tindakan")
+                    or item.get("keputusan_tindakan")
+                    or "Rujuk langkah SOP & petikan akta."
+                ).strip()
+                alasan = str(
+                    ans_obj.get("alasan_keputusan")
+                    or item.get("alasan_ringkas")
+                    or keputusan
+                ).strip()
+                engine_used = str(
+                    ans_obj.get("engine_used")
+                    or item.get("engine_used")
+                    or "Prewarm Bank Q&A UIP (Agent Search Grounded)"
+                ).strip()
+
+                ans_obj.setdefault("scenario_id", str(item.get("source_dataset") or "prewarm_qa_bank"))
+                ans_obj.setdefault("akta_disyorkan", akta_utama)
+                ans_obj.setdefault(
+                    "tajuk_nasihat",
+                    str(item.get("tajuk_nasihat") or question[:120]),
+                )
+                ans_obj.setdefault("ringkasan_keputusan", keputusan)
+                ans_obj["keputusan_tindakan"] = keputusan
+                ans_obj["alasan_keputusan"] = alasan
+                ans_obj["engine_used"] = engine_used
+                ans_obj["statute_library_version"] = lib_ver
+                ans_obj["cache_status"] = "ACTIVE"
+                ans_obj["ai_succeeded"] = True
+
+                req_json = json.dumps(
+                    {
+                        "question": question,
+                        "akta_hint": akta_utama,
+                        "use_ai": False,
+                        "seeded_prewarm": True,
+                    },
+                    ensure_ascii=False,
+                )
+                ans_json = json.dumps(ans_obj, ensure_ascii=False)
+                title = f"Tanya Pakar UIP: {question[:120]}"
+
+                conn.execute(
+                    """
+                    INSERT INTO dev_archive_records (
+                        id, category, action_type, endpoint,
+                        user_id, user_email, user_name, user_grade, district_pkd, state_jkn,
+                        akta_utama, case_id, title, preview_text,
+                        raw_input_text, redacted_input_text, raw_response_text, redacted_response_text,
+                        request_json, response_json, redacted_analysis_json, user_snapshot_json,
+                        pdpa_entities_masked, model_used, is_cloud_api, est_cost_myr, latency_ms,
+                        status_summary, has_file, file_name, file_content_type, file_size_bytes,
+                        file_sha256, payload_sha256, storage_backend, bucket_name,
+                        object_key, metadata_object_key, local_path, attachment_b64,
+                        attachment_truncated, sync_status, sync_error, created_at
+                    )
+                    VALUES (
+                        ?, ?, ?, ?,
+                        ?, ?, ?, ?, ?, ?,
+                        ?, ?, ?, ?,
+                        ?, ?, ?, ?,
+                        ?, ?, ?, ?,
+                        ?, ?, ?, ?, ?,
+                        ?, ?, ?, ?, ?,
+                        ?, ?, ?, ?,
+                        ?, ?, ?, ?,
+                        ?, ?, ?, ?
+                    )
+                    ON CONFLICT (id) DO NOTHING
+                    """,
+                    (
+                        rec_id,
+                        "ADVISOR_QA",
+                        "TANYA_PAKAR_UIP",
+                        "/api/advisor/consult",
+                        "system-prewarm-seeder",
+                        "system@iuip-pkdkn.local",
+                        "Bank Q&A Agent Search (UIP)",
+                        "U7",
+                        "PKD Kuala Nerus",
+                        "JKN Terengganu",
+                        akta_utama,
+                        "",
+                        title[:300],
+                        keputusan[:500],
+                        question,
+                        question,
+                        alasan,
+                        alasan,
+                        req_json,
+                        ans_json,
+                        ans_json,
+                        "{}",
+                        0,
+                        engine_used[:120],
+                        0,
+                        0.0,
+                        0,
+                        keputusan[:240],
+                        0,
+                        "",
+                        "",
+                        0,
+                        "",
+                        "",
+                        "sqlite_local_vault",
+                        "",
+                        "",
+                        "",
+                        "",
+                        "",
+                        0,
+                        "seeded_local",
+                        "",
+                        now_iso,
+                    ),
+                )
+                existing_ids.add(rec_id)
+                existing_norm_q.add(norm_q)
+                inserted += 1
+
+            if inserted > 0:
+                conn.commit()
+
+        return {"loaded": len(entries), "inserted": inserted, "skipped": skipped}
+
     def find_similar_answered_question(
         self,
         question: str,
@@ -2637,7 +2878,7 @@ class UIPDatabase:
 
         data = self.list_advisor_answered_questions(
             akta=akta_hint if akta_hint and akta_hint != "Semua" else None,
-            limit=200,
+            limit=1000,
         )
         candidates = data.get("items") or []
         if not candidates:
