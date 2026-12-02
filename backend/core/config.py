@@ -117,6 +117,38 @@ class Settings:
         "DEV_ADMIN_EMAILS", DEFAULT_DEV_ADMIN_EMAILS
     )
 
+    # Google Cloud Agent Search (Discovery Engine) — lalai false (Fasa 1 / luar talian)
+    enable_agent_search: bool = (
+        os.getenv("ENABLE_AGENT_SEARCH", "false").strip().lower() in ("1", "true", "yes", "on")
+    )
+    gcp_project_id: str = os.getenv("GCP_PROJECT_ID", "").strip()
+    gcp_location: str = os.getenv("GCP_LOCATION", "global").strip() or "global"
+    agent_search_statute_data_store_id: str = (
+        os.getenv("AGENT_SEARCH_STATUTE_DATA_STORE_ID")
+        or os.getenv("AGENT_SEARCH_STATUTE_STORE_ID")
+        or "uip-statut-agc-v1"
+    ).strip()
+    agent_search_sop_data_store_id: str = (
+        os.getenv("AGENT_SEARCH_SOP_DATA_STORE_ID")
+        or os.getenv("AGENT_SEARCH_SOP_STORE_ID")
+        or "uip-sop-sip-2024-v1"
+    ).strip()
+    agent_search_bkkm_data_store_id: str = (
+        os.getenv("AGENT_SEARCH_BKKM_DATA_STORE_ID")
+        or os.getenv("AGENT_SEARCH_BKKM_STORE_ID")
+        or "uip-rujukan-bkkm-v1"
+    ).strip()
+    agent_search_ranking_model: str = (
+        os.getenv("AGENT_SEARCH_RANKING_MODEL", "semantic-ranker-default@latest").strip()
+        or "semantic-ranker-default@latest"
+    )
+    agent_search_grounding_threshold: float = float(
+        os.getenv("AGENT_SEARCH_GROUNDING_THRESHOLD", "0.80")
+    )
+    agent_search_timeout_seconds: float = float(
+        os.getenv("AGENT_SEARCH_TIMEOUT_SECONDS", "8.0")
+    )
+
     @property
     def dev_admin_emails(self) -> List[str]:
         return [

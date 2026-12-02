@@ -1,5 +1,37 @@
 export type WorkflowMode = "audit_ip" | "ip_builder" | "notis_kompaun";
 
+export interface AgentSearchCitationItem {
+  document_id: string;
+  title: string;
+  uri: string;
+  snippet: string;
+  authority_tier: string;
+  data_store_id: string;
+  relevance_score: number;
+  metadata?: Record<string, unknown>;
+}
+
+export interface AgentSearchGroundingClaim {
+  claim_text: string;
+  supported: boolean;
+  citation_indices: number[];
+  start_pos?: number | null;
+  end_pos?: number | null;
+}
+
+export interface AgentSearchGroundingResult {
+  enabled: boolean;
+  fallback_used: boolean;
+  support_score?: number | null;
+  threshold: number;
+  passed: boolean;
+  status: "LULUS" | "AMARAN_SEMAK" | "DILANGKAU" | string;
+  claims?: AgentSearchGroundingClaim[];
+  unsupported_claims?: string[];
+  reason?: string;
+  context_label?: string;
+}
+
 export interface SystemStatus {
   system: string;
   version: string;
@@ -38,6 +70,7 @@ export interface SystemStatus {
     temperature: number;
     context_cache_enabled: boolean;
   };
+  agent_search_enabled?: boolean;
 }
 
 export interface RuntimeSettings {
@@ -211,6 +244,7 @@ export interface IPAuditReport {
   models_used: Record<string, string>;
   extracted_text: string;
   sop_audit_pra_tpr?: SopAuditPraTprReport | null;
+  agent_search_grounding?: AgentSearchGroundingResult | null;
 }
 
 export interface EvidenceExtractionResponse {
@@ -811,6 +845,8 @@ export interface AdvisorConsultResult {
   sop_references?: SopReferenceItem[];
   nota_pindaan?: string | null;
   jawapan_4_lapisan_sop?: string | null;
+  bkkm_puu_citations?: AgentSearchCitationItem[];
+  agent_search_grounding?: AgentSearchGroundingResult | null;
 }
 
 export interface AdvisorAnsweredItem {

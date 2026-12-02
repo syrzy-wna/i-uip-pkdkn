@@ -435,6 +435,7 @@ def get_status(
             }
     payload["cloud_run_revision"] = os.getenv("K_REVISION") or "local"
     payload["statute_library_version"] = get_legal_library().statute_library_version
+    payload["agent_search_enabled"] = bool(settings.enable_agent_search)
     try:
         from backend.services.sop_brain import get_sop_brain
 
@@ -724,6 +725,7 @@ async def audit_ip_endpoint(
         "models_used": report.models_used,
         "extracted_text": report.extracted_text,
         "sop_audit_pra_tpr": report.sop_audit_pra_tpr,
+        "agent_search_grounding": report.agent_search_grounding,
     }
 
     if case_id:

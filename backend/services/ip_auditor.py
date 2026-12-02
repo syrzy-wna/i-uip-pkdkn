@@ -273,6 +273,7 @@ class IPAuditReport:
     models_used: Dict[str, str]
     extracted_text: str
     sop_audit_pra_tpr: Optional[Dict[str, Any]] = None
+    agent_search_grounding: Optional[Dict[str, Any]] = None
 
 
 ALLOWED_UPLOAD_TEXT_EXTS = (".pdf", ".docx", ".txt", ".md")
@@ -532,6 +533,28 @@ class IPTechnicalAuditor:
 
         ip_folder_checklist = self._build_ip_folder_checklist(criteria_results)
 
+        agent_search_grounding_dict: Optional[Dict[str, Any]] = None
+        if not fast_mode:
+            try:
+                from backend.core.config import settings
+                from backend.rag.agent_search_client import get_agent_search_client
+
+                agent_search = get_agent_search_client()
+                if agent_search.is_active and tpr_notes and citations_dict:
+                    g_audit = agent_search.check_grounding(
+                        answer_candidate="\n".join(tpr_notes),
+                        facts=citations_dict[:10],
+                        threshold=settings.agent_search_grounding_threshold,
+                        context_label="Audit Pra-TPR",
+                    )
+                    agent_search_grounding_dict = g_audit.to_dict()
+                    if not g_audit.passed and not g_audit.fallback_used:
+                        tpr_notes.append(
+                            f"AMARAN GROUNDING AUDIT ({g_audit.support_score:.2f} < {g_audit.threshold:.2f}): {g_audit.reason}"
+                        )
+            except Exception:
+                agent_search_grounding_dict = None
+
         return IPAuditReport(
             filename=filename,
             akta_utama=akta_utama,
@@ -560,6 +583,7 @@ class IPTechnicalAuditor:
             },
             extracted_text=raw_text,
             sop_audit_pra_tpr=sop_audit_pra_tpr,
+            agent_search_grounding=agent_search_grounding_dict,
         )
 
     @staticmethod

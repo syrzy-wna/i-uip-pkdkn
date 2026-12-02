@@ -1,0 +1,810 @@
+"""Suite ujian pytest offline bagi pakej integrasi Google Cloud Agent Search (i-UIP-PKDKN).
+
+Menggunakan `unittest.mock` sepenuhnya supaya semua ujian dapat dijalankan secara offline
+di dalam VM tanpa memerlukan sambungan internet atau panggilan API GCP sebenar.
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import MagicMock
+
+import pytest
+
+PKG_ROOT = Path(__file__).resolve().parents[2]
+if str(PKG_ROOT) not in sys.path:
+    sys.path.insert(0, str(PKG_ROOT))
+
+from backend.rag.agent_search_client import (
+    AgentSearchClient,
+    AgentSearchConfig,
+    is_deprecated_ppkht_source,
+)
+from scripts.benchmark_grounding_eval import run_benchmark
+from scripts.ingest_and_export_layout import (
+    collect_clean_documents,
+    export_layout_to_local_archive,
+    is_clean_ingestion_candidate,
+    load_and_validate_manifest_jsonl,
+)
+from scripts.prewarm_qa_bank_agent_search import (
+    DEFAULT_GOLDEN_EVAL_PATH,
+    DEFAULT_MAKMAL_PATH,
+    DEFAULT_MATRIX_PATH,
+    has_ppkht_2004_citation,
+    run_prewarm,
+)
+
+
+@dataclass
+class FakeStatuteChunk:
+    """Replika serasi 100% dengan `backend.rag.statutory_store.StatuteChunk`."""
+
+    chunk_id: str
+    akta_code: str
+    akta_title: str
+    section: str
+    text: str
+    source_file: str
+    score: float = 0.0
+    max_fine_hint: str = ""
+    is_compoundable_hint: str = ""
+
+
+def _sample_chunks() -> list[FakeStatuteChunk]:
+    return [
+        FakeStatuteChunk(
+            chunk_id="ak852_s17",
+            akta_code="Akta 852",
+            akta_title="Akta Kawalan Produk Merokok Demi Kesihatan Awam 2024",
+            section="Seksyen 17(1)",
+            text="Larangan merokok bagi orang belum dewasa di bawah umur 18 tahun.",
+            source_file="data/akta/AKTA_852.pdf",
+            score=0.71,
+        ),
+        FakeStatuteChunk(
+            chunk_id="ak852_s10",
+            akta_code="Akta 852",
+            akta_title="Akta Kawalan Produk Merokok Demi Kesihatan Awam 2024",
+            section="Seksyen 10(1)",
+            text="Larangan mempamerkan produk merokok secara terbuka di tempat jualan.",
+            source_file="data/akta/AKTA_852.pdf",
+            score=0.68,
+        ),
+    ]
+
+
+# ---------------------------------------------------------------------------
+# 1. Ujian Mod ENABLE_AGENT_SEARCH=false (Fallback Selamat)
+# ---------------------------------------------------------------------------
+def test_disabled_mode_safe_fallback() -> None:
+    cfg = AgentSearchConfig(enabled=False, project_id="proj-iuip-test", location="global")
+    mock_rank = MagicMock()
+    mock_search = MagicMock()
+    mock_grounding = MagicMock()
+
+    client = AgentSearchClient(
+        config=cfg,
+        rank_client=mock_rank,
+        search_client=mock_search,
+        grounding_client=mock_grounding,
+    )
+    assert client.is_active is False
+
+    # (a) Rerank fallback mengekalkan susunan asal tanpa panggil API
+    chunks = _sample_chunks()
+    reranked = client.rerank_candidates("pamer vape di kaunter", chunks, top_n=2)
+    assert [c.chunk_id for c in reranked] == ["ak852_s17", "ak852_s10"]
+    mock_rank.rank.assert_not_called()
+
+    # (b) Carian BKKM/PUU pulangkan senarai kosong secara selamat
+    hits = client.search_bkkm_and_puu("garis panduan premis makanan BKKM", include_sop_store=True)
+    assert hits == []
+    mock_search.search.assert_not_called()
+
+    # (c) CheckGrounding pulangkan status DILANGKAU & passed=True (tidak menyekat aliran tempatan)
+    g_res = client.check_grounding(
+        answer_candidate="Seksyen 10(1) Akta 852 melarang pameran terbuka produk merokok.",
+        facts=["Seksyen 10(1) Akta 852: Larangan pameran produk merokok."],
+        threshold=0.80,
+    )
+    assert g_res.enabled is False
+    assert g_res.fallback_used is True
+    assert g_res.passed is True
+    assert g_res.status == "DILANGKAU"
+    assert g_res.support_score is None
+    mock_grounding.check_grounding.assert_not_called()
+
+
+# ---------------------------------------------------------------------------
+# 2. Ujian Reranking (RankService semantic-ranker-default@latest)
+# ---------------------------------------------------------------------------
+def test_rerank_candidates_reorders_statute_chunks_and_updates_scores() -> None:
+    cfg = AgentSearchConfig(
+        enabled=True,
+        project_id="proj-iuip-test",
+        location="global",
+        ranking_model="semantic-ranker-default@latest",
+    )
+    mock_rank = MagicMock()
+    mock_rank.rank.return_value = SimpleNamespace(
+        records=[
+            SimpleNamespace(id="ak852_s10", score=0.94),
+            SimpleNamespace(id="ak852_s17", score=0.41),
+        ]
+    )
+
+    client = AgentSearchClient(config=cfg, rank_client=mock_rank)
+    assert client.is_active is True
+
+    chunks = _sample_chunks()
+    reranked = client.rerank_candidates("kedai serbaneka pamer vape di kaunter", chunks, top_n=2)
+
+    assert [c.chunk_id for c in reranked] == ["ak852_s10", "ak852_s17"]
+    assert reranked[0].score == pytest.approx(0.94)
+    assert reranked[1].score == pytest.approx(0.41)
+    # Pastikan dataclass asal tidak dimutasi secara in-place
+    assert chunks[0].score == pytest.approx(0.71)
+    mock_rank.rank.assert_called_once()
+
+
+def test_rerank_candidates_api_error_graceful_fallback() -> None:
+    cfg = AgentSearchConfig(enabled=True, project_id="proj-iuip-test")
+    mock_rank = MagicMock()
+    mock_rank.rank.side_effect = RuntimeError("Simulated GCP 503 Unavailable")
+
+    client = AgentSearchClient(config=cfg, rank_client=mock_rank)
+    chunks = _sample_chunks()
+    reranked = client.rerank_candidates("pamer vape", chunks, top_n=2)
+
+    assert [c.chunk_id for c in reranked] == ["ak852_s17", "ak852_s10"]
+
+
+# ---------------------------------------------------------------------------
+# 3. Ujian Carian BKKM & PUU (dan opsyenal SOP SIP 2024) + authority_tier
+# ---------------------------------------------------------------------------
+def test_search_bkkm_and_puu_with_authority_tier_and_optional_sop_store() -> None:
+    cfg = AgentSearchConfig(
+        enabled=True,
+        project_id="proj-iuip-test",
+        location="global",
+        bkkm_data_store_id="uip-rujukan-bkkm-v1",
+        sop_data_store_id="uip-sop-sip-2024-v1",
+    )
+
+    bkkm_doc = SimpleNamespace(
+        id="bkkm_gp_01",
+        struct_data={
+            "title": "Garis Panduan Penggredan Premis Makanan BKKM 2024",
+            "uri": "gs://iuip-bucket/03_rujukan_bkkm_puu/gp_premis_bkkm_2024.pdf",
+            "authority_tier": 3,
+        },
+        derived_struct_data={
+            "snippets": [{"snippet": "Premis makanan wajib mematuhi PPKM 2009 dan pensijilan BeSS."}]
+        },
+    )
+    sop_doc = SimpleNamespace(
+        id="sop_umum_02_07",
+        struct_data={
+            "title": "UIP-UMUM-02-07 Penyediaan Kertas Siasatan (Pindaan 2024)",
+            "uri": "gs://iuip-bucket/02_sop_sip_2024/UIP-UMUM-02-07.md",
+            "authority_tier": 2,
+        },
+        derived_struct_data={
+            "snippets": [{"snippet": "Susunan Folio A hingga D Kertas Siasatan sebelum hantar TPR."}]
+        },
+    )
+
+    mock_search = MagicMock()
+    mock_search.search.side_effect = [
+        SimpleNamespace(results=[SimpleNamespace(document=bkkm_doc, model_scores={"relevance_score": 0.91})]),
+        SimpleNamespace(results=[SimpleNamespace(document=bkkm_doc, model_scores={"relevance_score": 0.91})]),
+        SimpleNamespace(results=[SimpleNamespace(document=sop_doc, model_scores={"relevance_score": 0.87})]),
+        SimpleNamespace(results=[SimpleNamespace(document=bkkm_doc, model_scores={"relevance_score": 0.88})]),
+        SimpleNamespace(results=[SimpleNamespace(document=bkkm_doc, model_scores={"relevance_score": 0.85})]),
+    ]
+
+    client = AgentSearchClient(config=cfg, search_client=mock_search)
+    # 1. Lalai authority_tier=None tidak menghantar penapis
+    default_hits = client.search_bkkm_and_puu(
+        query="penggredan premis makanan",
+        include_sop_store=False,
+        page_size=3,
+    )
+    assert len(default_hits) == 1
+    req_default = mock_search.search.call_args_list[0].kwargs["request"]
+    filter_default = req_default["filter"] if isinstance(req_default, dict) else req_default.filter
+    assert filter_default == ""
+
+    # 2. Carian bersama sop_store + alias string "TIER_3_BKKM_PUU" menormal ke integer 3
+    hits = client.search_bkkm_and_puu(
+        query="penggredan premis makanan dan susunan folio kertas siasatan",
+        include_sop_store=True,
+        authority_tier="TIER_3_BKKM_PUU",
+        page_size=3,
+    )
+
+    assert len(hits) == 2
+    assert hits[0].document_id == "bkkm_gp_01"
+    assert hits[0].data_store_id == "uip-rujukan-bkkm-v1"
+    assert hits[0].authority_tier == "3"
+    assert "PPKM 2009" in hits[0].snippet
+    assert hits[1].document_id == "sop_umum_02_07"
+    assert hits[1].data_store_id == "uip-sop-sip-2024-v1"
+    assert hits[1].authority_tier == "2"
+
+    # Sahkan penapis authority_tier integer dihantar dalam permintaan carian
+    second_call_req = mock_search.search.call_args_list[1].kwargs["request"]
+    filter_expr = second_call_req["filter"] if isinstance(second_call_req, dict) else second_call_req.filter
+    assert filter_expr == "authority_tier = 3"
+
+    # 3. Carian menggunakan integer eksplisit 3 & senarai [1, 2]
+    client.search_bkkm_and_puu(query="rujukan puu", authority_tier=3, page_size=2)
+    req_int = mock_search.search.call_args_list[3].kwargs["request"]
+    assert (req_int["filter"] if isinstance(req_int, dict) else req_int.filter) == "authority_tier = 3"
+
+    client.search_bkkm_and_puu(query="statut sop", authority_tier=[1, 2], page_size=2)
+    req_multi = mock_search.search.call_args_list[4].kwargs["request"]
+    assert (req_multi["filter"] if isinstance(req_multi, dict) else req_multi.filter) == "(authority_tier = 1 OR authority_tier = 2)"
+
+
+# ---------------------------------------------------------------------------
+# 4. Ujian CheckGrounding (< 0.80 vs >= 0.80)
+# ---------------------------------------------------------------------------
+def test_check_grounding_below_threshold_flags_warning() -> None:
+    cfg = AgentSearchConfig(enabled=True, project_id="proj-iuip-test", grounding_threshold=0.80)
+    mock_grounding = MagicMock()
+    mock_grounding.check_grounding.return_value = SimpleNamespace(
+        support_score=0.62,
+        claims=[
+            SimpleNamespace(
+                claim_text="Borang Sitaan ialah Seksyen 38 Akta 852.",
+                citation_indices=[],
+                grounding_check_required=True,
+                start_pos=0,
+                end_pos=40,
+            ),
+            SimpleNamespace(
+                claim_text="Seksyen 10(1) Akta 852 melarang pameran terbuka.",
+                citation_indices=[0],
+                grounding_check_required=True,
+                start_pos=41,
+                end_pos=90,
+            ),
+        ],
+    )
+
+    client = AgentSearchClient(config=cfg, grounding_client=mock_grounding)
+    res = client.check_grounding(
+        answer_candidate="Borang Sitaan ialah Seksyen 38 Akta 852. Seksyen 10(1) Akta 852 melarang pameran terbuka.",
+        facts=["Seksyen 36 Akta 852 ialah Senarai Benda Disita; Seksyen 10(1) melarang pameran terbuka."],
+        threshold=0.80,
+        context_label="Audit Pra-TPR",
+    )
+
+    assert res.fallback_used is False
+    assert res.support_score == pytest.approx(0.62)
+    assert res.passed is False
+    assert res.status == "AMARAN_SEMAK"
+    assert res.unsupported_claims == ["Borang Sitaan ialah Seksyen 38 Akta 852."]
+    assert res.context_label == "Audit Pra-TPR"
+
+
+def test_check_grounding_at_or_above_threshold_passes() -> None:
+    cfg = AgentSearchConfig(enabled=True, project_id="proj-iuip-test", grounding_threshold=0.80)
+    mock_grounding = MagicMock()
+    mock_grounding.check_grounding.return_value = SimpleNamespace(
+        support_score=0.92,
+        claims=[
+            SimpleNamespace(
+                claim_text="Senarai benda disita dikeluarkan di bawah Seksyen 36 Akta 852.",
+                citation_indices=[0],
+                grounding_check_required=True,
+                start_pos=0,
+                end_pos=62,
+            )
+        ],
+    )
+
+    client = AgentSearchClient(config=cfg, grounding_client=mock_grounding)
+    res = client.check_grounding(
+        answer_candidate="Senarai benda disita dikeluarkan di bawah Seksyen 36 Akta 852.",
+        facts=["Seksyen 36 Akta 852: Senarai benda yang disita hendaklah disediakan."],
+        threshold=0.80,
+        context_label="Tanya Pakar UIP",
+    )
+
+    assert res.fallback_used is False
+    assert res.support_score == pytest.approx(0.92)
+    assert res.passed is True
+    assert res.status == "LULUS"
+    assert res.unsupported_claims == []
+
+
+# ---------------------------------------------------------------------------
+# 5. Ujian Penolakan Fail & Sumber PPKHT 2004 Mansuh
+# ---------------------------------------------------------------------------
+def test_rejects_deprecated_ppkht_2004_in_rerank_search_and_ingestion(tmp_path: Path) -> None:
+    # (i) Pengesanan terus
+    assert is_deprecated_ppkht_source("data/sop_kkm_2024/sops_arkib_deprecated/UIP-PPKHT-01-16.md") is True
+    assert is_deprecated_ppkht_source("doc_ppkht", "Peraturan 11 PPKHT 2004 [P.U. (A) 324/2004]") is True
+    assert is_deprecated_ppkht_source("data/sop_kkm_2024/sops_aktif/UIP-AKPMDKA-01-24.md") is False
+
+    # (ii) Penolakan dalam rerank_candidates
+    cfg = AgentSearchConfig(enabled=False)
+    client = AgentSearchClient(config=cfg)
+    mixed = [
+        FakeStatuteChunk(
+            chunk_id="ppkht_old",
+            akta_code="PPKHT 2004",
+            akta_title="Peraturan-Peraturan Kawalan Hasil Tembakau 2004",
+            section="Peraturan 11(1)",
+            text="Larangan merokok di bawah P.U. (A) 324/2004.",
+            source_file="data/sop_kkm_2024/sops_arkib_deprecated/UIP-PPKHT-01-16.md",
+            score=0.99,
+        ),
+        _sample_chunks()[1],
+    ]
+    cleaned = client.rerank_candidates("larangan merokok", mixed, top_n=5)
+    assert [c.chunk_id for c in cleaned] == ["ak852_s10"]
+
+    # (iii) Penolakan dalam search_bkkm_and_puu
+    cfg_on = AgentSearchConfig(enabled=True, project_id="proj-iuip-test")
+    deprecated_doc = SimpleNamespace(
+        id="uip_ppkht_02_16",
+        struct_data={
+            "title": "UIP-PPKHT-02-16 Penguatkuasaan PPKHT 2004",
+            "uri": "gs://iuip-bucket/sops_arkib_deprecated/UIP-PPKHT-02-16.md",
+            "authority_tier": "TIER_2_SOP_KKM_2024",
+        },
+        derived_struct_data={"snippets": [{"snippet": "Rujuk Peraturan 13 PPKHT 2004."}]},
+    )
+    active_doc = SimpleNamespace(
+        id="ak852_rujukan_01",
+        struct_data={
+            "title": "Rujukan Pelaksanaan Akta 852 (2024)",
+            "uri": "gs://iuip-bucket/03_rujukan_bkkm_puu/akta852_2024.pdf",
+            "authority_tier": "TIER_3_BKKM_PUU",
+        },
+        derived_struct_data={"snippets": [{"snippet": "Pelaksanaan Notis Seksyen 47 Akta 852."}]},
+    )
+    mock_search = MagicMock()
+    mock_search.search.return_value = SimpleNamespace(
+        results=[
+            SimpleNamespace(document=deprecated_doc),
+            SimpleNamespace(document=active_doc),
+        ]
+    )
+    client_on = AgentSearchClient(config=cfg_on, search_client=mock_search)
+    search_hits = client_on.search_bkkm_and_puu("larangan merokok")
+    assert [h.document_id for h in search_hits] == ["ak852_rujukan_01"]
+
+    # (iv) Penolakan dalam skrip ingest_and_export_layout.py + eksport arkib lokal
+    akta_dir = tmp_path / "data" / "akta"
+    aktif_dir = tmp_path / "data" / "sop_kkm_2024" / "sops_aktif"
+    dep_dir = tmp_path / "data" / "sop_kkm_2024" / "sops_arkib_deprecated"
+    akta_dir.mkdir(parents=True)
+    aktif_dir.mkdir(parents=True)
+    dep_dir.mkdir(parents=True)
+
+    (akta_dir / "AKTA_852_RINGKAS.txt").write_text("Seksyen 10(1) Akta 852", encoding="utf-8")
+    (aktif_dir / "UIP-AKPMDKA-01-24.md").write_text("# SOP Aktif\n| Kod | Status |\n| --- | --- |\n| S10 | Aktif |\n", encoding="utf-8")
+    dep_file = dep_dir / "UIP-PPKHT-01-16.md"
+    dep_file.write_text("# SOP Mansuh PPKHT 2004", encoding="utf-8")
+
+    ok, reason = is_clean_ingestion_candidate(dep_file)
+    assert ok is False
+    assert "mansuh" in reason.lower() or "terlarang" in reason.lower()
+
+    accepted, rejected = collect_clean_documents(tmp_path)
+    accepted_rels = {r.relative_path for r in accepted}
+    assert "data/akta/AKTA_852_RINGKAS.txt" in accepted_rels
+    assert "data/sop_kkm_2024/sops_aktif/UIP-AKPMDKA-01-24.md" in accepted_rels
+    assert all("UIP-PPKHT" not in r.relative_path for r in accepted)
+    assert any("UIP-PPKHT-01-16.md" in item["path"] for item in rejected)
+
+    export_dir = tmp_path / "exported_layout"
+    manifest = export_layout_to_local_archive(accepted, export_dir)
+    assert manifest["total_exported"] == 2
+    assert manifest["post_2027_retention_ready"] is True
+    assert (export_dir / "manifest.json").exists()
+
+
+# ---------------------------------------------------------------------------
+# 6. Ujian Penanda Aras Automatik (benchmark_grounding_eval.py)
+# ---------------------------------------------------------------------------
+def test_benchmark_grounding_eval_generates_json_and_csv(tmp_path: Path) -> None:
+    matrix_file = tmp_path / "master_offences_matrix.json"
+    matrix_file.write_text(
+        json.dumps(
+            [
+                {
+                    "offence_id": "AKTA_852_S10_1",
+                    "statute_id": "AKTA_852",
+                    "offence_section": "Seksyen 10(1)",
+                    "read_together_with": ["P.U. (A) 260/2024"],
+                    "offence_title": "Mempamerkan produk merokok secara terbuka di kaunter jualan",
+                    "mandatory_elements": [
+                        {
+                            "element_no": 1,
+                            "description": "Produk merokok dipamerkan secara terbuka.",
+                            "must_prove": "Gambar foto dan Borang Seksyen 36 Akta 852.",
+                        }
+                    ],
+                },
+                {
+                    "offence_id": "AKTA_154_S13_1",
+                    "statute_id": "AKTA_154",
+                    "offence_section": "Seksyen 13(1)",
+                    "read_together_with": [],
+                    "offence_title": "Membiakkan serangga pembawa penyakit",
+                    "mandatory_elements": [],
+                },
+            ],
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
+
+    cfg = AgentSearchConfig(enabled=True, project_id="proj-iuip-test")
+    mock_rank = MagicMock()
+    mock_rank.rank.side_effect = [
+        SimpleNamespace(records=[SimpleNamespace(id="AKTA_852_S10_1", score=0.95)]),
+        SimpleNamespace(records=[SimpleNamespace(id="AKTA_154_S13_1", score=0.91)]),
+    ]
+    mock_grounding = MagicMock()
+    mock_grounding.check_grounding.side_effect = [
+        SimpleNamespace(support_score=0.90, claims=[]),
+        SimpleNamespace(support_score=0.72, claims=[]),
+    ]
+    client = AgentSearchClient(
+        config=cfg, rank_client=mock_rank, grounding_client=mock_grounding
+    )
+
+    out_json = tmp_path / "bench.json"
+    out_csv = tmp_path / "bench.csv"
+    report = run_benchmark(
+        matrix_path=matrix_file,
+        client=client,
+        threshold=0.80,
+        limit=2,
+        output_json=out_json,
+        output_csv=out_csv,
+    )
+
+    assert report["summary"]["total_cases"] == 2
+    assert report["summary"]["top1_rank_hits"] == 2
+    assert report["summary"]["grounding_passed_count"] == 1
+    assert report["summary"]["average_grounding_score"] == pytest.approx(0.81)
+    assert out_json.exists()
+    assert out_csv.exists()
+    csv_lines = out_csv.read_text(encoding="utf-8").strip().splitlines()
+    assert len(csv_lines) == 3  # 1 header + 2 kes
+
+
+# ---------------------------------------------------------------------------
+# 7. Ujian Penapisan Fail Sokongan Case-Insensitive & Manifest JSONL
+# ---------------------------------------------------------------------------
+def test_ingest_case_insensitive_support_exclusions_and_manifest_jsonl(tmp_path: Path) -> None:
+    akta_dir = tmp_path / "data" / "akta"
+    aktif_dir = tmp_path / "data" / "sop_kkm_2024" / "sops_aktif"
+    rujukan_dir = tmp_path / "data" / "rujukan"
+    akta_dir.mkdir(parents=True)
+    aktif_dir.mkdir(parents=True)
+    rujukan_dir.mkdir(parents=True)
+
+    (akta_dir / "AKTA_852.txt").write_text("Seksyen 10(1) Akta 852", encoding="utf-8")
+    (akta_dir / "PANDUAN_MUAT_NAIK_WARTA_AGC.md").write_text("# Panduan dalaman", encoding="utf-8")
+    (akta_dir / "SUMBER_WARTA_AGC.json").write_text("{}", encoding="utf-8")
+    (akta_dir / "Sumber_Warta_AGC.JSON").write_text("{}", encoding="utf-8")
+    (aktif_dir / "UIP-AKPMDKA-01-24.md").write_text("# SOP Aktif", encoding="utf-8")
+    (rujukan_dir / "makmal_capability_lookup.json").write_text('{"senarai_makmal": []}', encoding="utf-8")
+    (rujukan_dir / "drive_inventory_report.json").write_text("{}", encoding="utf-8")
+    (rujukan_dir / "discovery_engine_manifest.jsonl").write_text("", encoding="utf-8")
+    (rujukan_dir / "prewarmed_qa_bank.json").write_text("{}", encoding="utf-8")
+
+    accepted, rejected = collect_clean_documents(tmp_path)
+    accepted_rels = {r.relative_path for r in accepted}
+    rejected_names = {Path(item["path"]).name.lower() for item in rejected}
+
+    assert "data/akta/AKTA_852.txt" in accepted_rels
+    assert "data/sop_kkm_2024/sops_aktif/UIP-AKPMDKA-01-24.md" in accepted_rels
+    assert "data/rujukan/makmal_capability_lookup.json" in accepted_rels
+    assert len(accepted) == 3
+
+    for excluded_name in (
+        "panduan_muat_naik_warta_agc.md",
+        "sumber_warta_agc.json",
+        "drive_inventory_report.json",
+        "discovery_engine_manifest.jsonl",
+        "prewarmed_qa_bank.json",
+    ):
+        assert excluded_name in rejected_names
+
+    # Sahkan integer authority_tier
+    tiers = {r.relative_path: r.authority_tier for r in accepted}
+    assert tiers["data/akta/AKTA_852.txt"] == 1
+    assert tiers["data/sop_kkm_2024/sops_aktif/UIP-AKPMDKA-01-24.md"] == 2
+    assert tiers["data/rujukan/makmal_capability_lookup.json"] == 3
+
+    # Ujian mod metadata JSONL + kuarantin PPKHT 2004
+    manifest_path = tmp_path / "manifest.jsonl"
+    manifest_rows = [
+        {
+            "id": "agc_AKTA_852",
+            "dataStoreId": "uip-statut-agc-v1",
+            "structData": {"title": "Akta 852", "authority_tier": 1, "repo_path": "data/akta/AKTA_852.pdf"},
+        },
+        {
+            "id": "sop_UIP_PPKHT_01_16",
+            "dataStoreId": "uip-sop-sip-2024-v1",
+            "structData": {
+                "title": "SOP PPKHT 2004 Mansuh",
+                "authority_tier": 2,
+                "repo_path": "data/sop_kkm_2024/sops_arkib_deprecated/UIP-PPKHT-01-16.md",
+            },
+        },
+        {
+            "id": "bkkm_makmal",
+            "dataStoreId": "uip-rujukan-bkkm-v1",
+            "structData": {"title": "Rujukan Makmal", "authority_tier": "TIER_3_BKKM_PUU"},
+        },
+    ]
+    manifest_path.write_text("\n".join(json.dumps(r) for r in manifest_rows), encoding="utf-8")
+
+    grouped, man_rejected = load_and_validate_manifest_jsonl(manifest_path)
+    assert len(grouped["uip-statut-agc-v1"]) == 1
+    assert len(grouped["uip-rujukan-bkkm-v1"]) == 1
+    assert "uip-sop-sip-2024-v1" not in grouped
+    assert grouped["uip-rujukan-bkkm-v1"][0]["structData"]["authority_tier"] == 3
+    assert len(man_rejected) == 1
+    assert man_rejected[0]["id"] == "sop_UIP_PPKHT_01_16"
+
+
+# ---------------------------------------------------------------------------
+# 8. Ujian Pengasingan use_ai=False, fast_mode & from_qa_collection
+# ---------------------------------------------------------------------------
+def test_advisor_and_auditor_skip_agent_search_on_offline_fast_and_qa_collection(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    from backend.core.database import UIPDatabase
+    from backend.core.model_router import UIPModelRouter
+    from backend.rag.agent_search_client import GroundingCheckResult
+    from backend.services.ip_auditor import IPTechnicalAuditor
+    from backend.services.uip_advisor import UIPAdvisorService
+
+    fake_client = MagicMock()
+    fake_client.is_active = True
+    fake_client.rerank_candidates.side_effect = lambda query, candidates, top_n=5: list(candidates)[:top_n]
+    fake_client.search_bkkm_and_puu.return_value = []
+    fake_client.check_grounding.return_value = GroundingCheckResult(
+        enabled=True,
+        fallback_used=False,
+        support_score=0.91,
+        threshold=0.80,
+        passed=True,
+        status="LULUS",
+        context_label="Ujian",
+    )
+
+    import backend.rag.agent_search_client as as_mod
+
+    monkeypatch.setattr(as_mod, "get_agent_search_client", lambda reset=False: fake_client)
+
+    router = UIPModelRouter()
+    db = UIPDatabase(db_path=tmp_path / "qa_test.db")
+    advisor = UIPAdvisorService(router=router, db=db)
+
+    # (a) use_ai=False tidak boleh memanggil search_bkkm_and_puu atau check_grounding
+    res_fast = advisor.consult(
+        question="kedai serbaneka pamer vape secara terbuka di kaunter",
+        akta_hint="Akta 852",
+        use_ai=False,
+    )
+    assert res_fast["akta_disyorkan"] == "Akta 852"
+    fake_client.search_bkkm_and_puu.assert_not_called()
+    fake_client.check_grounding.assert_not_called()
+
+    # (b) Laluan pulang awal from_qa_collection juga mesti langkau Agent Search
+    monkeypatch.setattr(
+        db,
+        "find_similar_answered_question",
+        lambda question, akta_hint="Semua", min_score=0.85: {
+            "id": "qa-mock-1",
+            "question": question,
+            "akta_group": "Akta 852",
+            "ask_count": 2,
+            "is_ai_answered": False,
+            "similarity_percent": 100,
+            "answer": {
+                **res_fast,
+                "from_qa_collection": False,
+            },
+        },
+    )
+    res_qa = advisor.consult(
+        question="kedai serbaneka pamer vape secara terbuka di kaunter",
+        akta_hint="Akta 852",
+        use_ai=False,
+    )
+    assert res_qa["from_qa_collection"] is True
+    fake_client.search_bkkm_and_puu.assert_not_called()
+    fake_client.check_grounding.assert_not_called()
+
+    # (c) ip_auditor.py fast_mode=True melangkau check_grounding; fast_mode=False guna tpr_notes
+    auditor = IPTechnicalAuditor(router=router)
+    sample_ip = (
+        "KESALAHAN: Pameran vape Seksyen 10(1) Akta 852 di Kuala Terengganu.\n"
+        "Diari Siasatan (DS) Seksyen 119 KTJ dan rakaman percakapan Seksyen 112 KTJ lengkap.\n"
+        "Senarai Benda Disita Seksyen 36 Akta 852 dan Sijil Seksyen 90A Akta Keterangan 1950 disertakan."
+    )
+    rep_fast = auditor.audit_ip(
+        raw_text=sample_ip,
+        akta_utama="Akta 852",
+        use_ollama_redaction=False,
+        fast_mode=True,
+    )
+    assert rep_fast.agent_search_grounding is None
+    fake_client.check_grounding.assert_not_called()
+
+    monkeypatch.setattr(router, "run_compliance_decision", lambda **kwargs: (None, "offline-mock"))
+    rep_full = auditor.audit_ip(
+        raw_text=sample_ip,
+        akta_utama="Akta 852",
+        use_ollama_redaction=False,
+        fast_mode=False,
+    )
+    assert rep_full.agent_search_grounding is not None
+    assert rep_full.agent_search_grounding["status"] == "LULUS"
+    fake_client.check_grounding.assert_called_once()
+    called_answer = fake_client.check_grounding.call_args.kwargs["answer_candidate"]
+    assert called_answer == "\n".join(rep_full.tpr_summary_notes)
+
+
+# ---------------------------------------------------------------------------
+# 9. Ujian --dry-run & Gerbang Grounding/PPKHT Skrip Prewarm Bank Q&A
+# ---------------------------------------------------------------------------
+def test_prewarm_qa_bank_dry_run_and_grounding_ppkht_gate(tmp_path: Path) -> None:
+    from backend.rag.agent_search_client import SearchCitationResult
+
+    # (a) --dry-run pada data repositori sebenar (luar talian sepenuhnya, 0 kebocoran PPKHT 2004)
+    out_repo_dry = tmp_path / "repo_dry_run.json"
+    repo_dry = run_prewarm(
+        matrix_path=PKG_ROOT / DEFAULT_MATRIX_PATH,
+        golden_eval_path=PKG_ROOT / DEFAULT_GOLDEN_EVAL_PATH,
+        makmal_path=PKG_ROOT / DEFAULT_MAKMAL_PATH,
+        output_path=out_repo_dry,
+        limit_per_source=2,
+        dry_run=True,
+    )
+    assert repo_dry["dry_run"] is True
+    assert repo_dry["summary"]["total_scenarios_loaded"] == 6
+    assert repo_dry["summary"]["ppkht_2004_leaks"] == 0
+    assert out_repo_dry.exists()
+    first_item = repo_dry["qa_collection"][0]
+    assert first_item["statute_library_version"]
+    assert first_item["cache_status"] == "ACTIVE"
+    assert first_item["answer"]["statute_library_version"] == first_item["statute_library_version"]
+
+    # (b) Mod langsung (mock): lulus >= 0.80 dieksport, < 0.80 ditolak, sitasi PPKHT 2004 ditolak
+    matrix_file = tmp_path / "matrix.json"
+    matrix_file.write_text(
+        json.dumps(
+            [
+                {
+                    "offence_id": "AKTA_852_S10_1",
+                    "statute_id": "AKTA_852",
+                    "offence_section": "Seksyen 10(1)",
+                    "read_together_with": ["P.U. (A) 260/2024"],
+                    "offence_title": "Mempamerkan produk merokok secara terbuka",
+                    "mandatory_elements": [],
+                    "penalty_section": "Seksyen 10(2)",
+                    "penalty_first_offence": {"verbatim_penalty": "Denda tidak melebihi RM20,000"},
+                    "compound_info": {"is_compoundable": False},
+                },
+                {
+                    "offence_id": "AKTA_281_S11",
+                    "statute_id": "AKTA_281",
+                    "offence_section": "Seksyen 11",
+                    "read_together_with": [],
+                    "offence_title": "Gagal mematuhi perintah penutupan premis makanan tidak suci",
+                    "mandatory_elements": [],
+                    "penalty_section": "Seksyen 11",
+                    "penalty_first_offence": {"verbatim_penalty": "Penjara tidak melebihi 5 tahun atau denda"},
+                    "compound_info": {"is_compoundable": False},
+                },
+                {
+                    "offence_id": "AKTA_154_S13_1",
+                    "statute_id": "AKTA_154",
+                    "offence_section": "Seksyen 13(1)",
+                    "read_together_with": [],
+                    "offence_title": "Membiakkan serangga pembawa penyakit",
+                    "mandatory_elements": [],
+                    "penalty_section": "Seksyen 23",
+                    "penalty_first_offence": {"verbatim_penalty": "Denda tidak melebihi RM10,000"},
+                    "compound_info": {"is_compoundable": True},
+                },
+            ],
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
+    golden_file = tmp_path / "golden.json"
+    golden_file.write_text(json.dumps({"scenarios": []}), encoding="utf-8")
+    makmal_file = tmp_path / "makmal.json"
+    makmal_file.write_text(json.dumps({"senarai_makmal": [], "ringkasan_kategori": [], "keupayaan_ujian": []}), encoding="utf-8")
+
+    cfg = AgentSearchConfig(enabled=True, project_id="proj-iuip-test", grounding_threshold=0.80)
+    mock_search = MagicMock()
+    # Kes 1: bersih; Kes 2: menyuntik sitasi PPKHT 2004 walaupun skor tinggi; Kes 3: bersih
+    mock_search.search.side_effect = [
+        SimpleNamespace(
+            results=[
+                SimpleNamespace(
+                    document=SimpleNamespace(
+                        id="gp_852_ok",
+                        struct_data={"title": "Panduan Akta 852", "authority_tier": 3},
+                        derived_struct_data={"snippets": [{"snippet": "Seksyen 10(1) Akta 852 melarang pameran."}]},
+                    )
+                )
+            ]
+        ),
+        SimpleNamespace(
+            results=[
+                SimpleNamespace(
+                    document=SimpleNamespace(
+                        id="doc_leaked_ppkht",
+                        struct_data={"title": "Pekeliling Lama", "authority_tier": 3},
+                        derived_struct_data={"snippets": [{"snippet": "Rujuk P.U. (A) 324/2004."}]},
+                    )
+                )
+            ]
+        ),
+        SimpleNamespace(results=[]),
+    ]
+    mock_grounding = MagicMock()
+    mock_grounding.check_grounding.side_effect = [
+        SimpleNamespace(support_score=0.88, claims=[]),  # Lulus >= 0.80 & bebas PPKHT
+        SimpleNamespace(support_score=0.95, claims=[]),  # Ditolak sebab sitasi PPKHT 2004
+        SimpleNamespace(support_score=0.72, claims=[]),  # Ditolak sebab < 0.80
+    ]
+
+    # Nyahaktifkan penapis search dalam mock untuk buktikan penapis prewarm menolak sitasi PPKHT 2004
+    client = AgentSearchClient(config=cfg, search_client=mock_search, grounding_client=mock_grounding)
+    client.search_bkkm_and_puu = lambda **kwargs: (  # type: ignore[method-assign]
+        [
+            SearchCitationResult(
+                document_id="gp_ppkht_leak",
+                title="Rujukan PPKHT 2004",
+                uri="gs://bucket/UIP-PPKHT-01-16.md",
+                snippet="Peraturan 11 PPKHT 2004 [P.U. (A) 324/2004].",
+                authority_tier="3",
+                data_store_id="uip-rujukan-bkkm-v1",
+                relevance_score=0.90,
+            )
+        ]
+        if "penutupan" in kwargs.get("query", "").lower()
+        else []
+    )
+
+    out_live = tmp_path / "live_prewarm.json"
+    live_res = run_prewarm(
+        matrix_path=matrix_file,
+        golden_eval_path=golden_file,
+        makmal_path=makmal_file,
+        output_path=out_live,
+        client=client,
+        threshold=0.80,
+        dry_run=False,
+    )
+    assert out_live.exists()
+    assert live_res["summary"]["exported_count"] == 1
+    assert live_res["summary"]["ppkht_2004_rejected_count"] == 1
+    assert live_res["summary"]["rejected_grounding_count"] == 1
+    assert live_res["summary"]["ppkht_2004_leaks"] == 0
+    assert live_res["qa_collection"][0]["answer"]["scenario_id"] == "MATRIX_AKTA_852_S10_1"
+    assert has_ppkht_2004_citation({"akta_disyorkan": "PPKHT 2004"}) is True

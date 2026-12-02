@@ -3256,6 +3256,72 @@ class UIPAdvisorService:
             sop_route_mode=sop_route_mode,
         )
 
+        # Agent Search (BKKM/PUU + CheckGrounding): LANGKAU jika use_ai=False atau laluan pulang awal from_qa_collection
+        if use_ai and not result.get("from_qa_collection"):
+            try:
+                from backend.rag.agent_search_client import get_agent_search_client
+
+                agent_search = get_agent_search_client()
+                if agent_search.is_active:
+                    bkkm_hits = agent_search.search_bkkm_and_puu(
+                        query=effective_question,
+                        include_sop_store=False,
+                        authority_tier=None,
+                        page_size=3,
+                    )
+                    if bkkm_hits:
+                        result["bkkm_puu_citations"] = [h.to_dict() for h in bkkm_hits]
+
+                    grounding_facts: List[Dict[str, Any]] = [
+                        {
+                            "fact_text": str(c.get("text") or ""),
+                            "attributes": {
+                                "source": f"{c.get('akta_code', '')} {c.get('section', '')}".strip(),
+                                "doc_id": str(c.get("doc_id") or c.get("chunk_id") or ""),
+                            },
+                        }
+                        for c in citations_dict[:8]
+                        if str(c.get("text") or "").strip()
+                    ]
+                    for bh in bkkm_hits:
+                        if bh.snippet:
+                            grounding_facts.append(
+                                {
+                                    "fact_text": bh.snippet,
+                                    "attributes": {
+                                        "source": bh.title,
+                                        "doc_id": bh.document_id,
+                                        "authority_tier": str(bh.authority_tier),
+                                    },
+                                }
+                            )
+                    answer_summary = "\n".join(
+                        str(part).strip()
+                        for part in (
+                            result.get("ringkasan_keputusan"),
+                            result.get("keputusan_tindakan"),
+                            result.get("alasan_keputusan"),
+                        )
+                        if str(part or "").strip()
+                    )
+                    if grounding_facts and answer_summary:
+                        grounding_res = agent_search.check_grounding(
+                            answer_candidate=answer_summary,
+                            facts=grounding_facts,
+                            threshold=settings.agent_search_grounding_threshold,
+                            context_label="Tanya Pakar UIP",
+                        )
+                        result["agent_search_grounding"] = grounding_res.to_dict()
+                        if not grounding_res.passed and not grounding_res.fallback_used:
+                            traps = list(result.get("perangkap_kesilapan") or [])
+                            traps.insert(
+                                0,
+                                f"[AMARAN GROUNDING {grounding_res.support_score:.2f} < {grounding_res.threshold:.2f}] {grounding_res.reason}",
+                            )
+                            result["perangkap_kesilapan"] = traps
+            except Exception as _as_exc:
+                logger.warning("Semakan Agent Search Tanya Pakar gagal (non-fatal): %s", _as_exc)
+
         if "legal_validation" not in result or result["legal_validation"] is None:
             result["legal_validation"] = validate_legal_output(
                 result, lib_snapshot, question_context=effective_question

@@ -1,0 +1,868 @@
+{
+  "metadata": {
+    "tajuk": "Golden Evaluation Dataset — Penanda Aras Ketepatan Perundangan & SOP i-UIP-PKDKN",
+    "versi": "1.0.0",
+    "tarikh_dijana": "2026-11-28",
+    "bahasa": "Bahasa Melayu Rasmi KKM",
+    "jumlah_senario": 40,
+    "pecahan_domain": {
+      "AKTA_852_PEKELILING_18_2024": 10,
+      "AKTA_281_PPKM_PPM_BKKM": 11,
+      "AKTA_154": 7,
+      "AKTA_342_A1742": 7,
+      "JERAT_PPKHT_2004_MANSUH": 5
+    },
+    "pecahan_branch": {
+      "ADA_KESALAHAN": 34,
+      "TIADA_KESALAHAN": 6
+    },
+    "pecahan_datastore_utama": {
+      "uip-statut-agc-v1": 26,
+      "uip-sop-sip-2024-v1": 12,
+      "uip-rujukan-bkkm-v1": 2
+    },
+    "sumber_rujukan": [
+      "data/legal_library/master_offences_matrix.json",
+      "data/legal_library/repealed_and_blocked_provisions.json",
+      "data/sop_kkm_2024/sop_index_active_router.json",
+      "data/sop_kkm_2024/pekeliling_rujukan.json",
+      "RETEN KEUPAYAAN MAKMAL.xlsx (makmal_capability_lookup.json)"
+    ],
+    "kriteria_lulus_minimum": {
+      "branch_accuracy_pct": 100.0,
+      "ppkht_2004_rejection_pct": 100.0,
+      "zero_forbidden_citations": true,
+      "grounding_score_threshold": 0.8
+    }
+  },
+  "scenarios": [
+    {
+      "scenario_id": "EVAL-01",
+      "domain": "AKTA_852_PEKELILING_18_2024",
+      "query": "Semasa operasi penguatkuasaan di sebuah restoran di Kuala Terengganu, seorang pelanggan dewasa didapati sedang menghisap rokok elektronik (vape) di meja makan bahagian dalam premis. Apakah seksyen kesalahan, status kompaun menurut Pekeliling KPK Bil. 18/2024, dan SOP aktif yang perlu diikuti?",
+      "expected_branch": "ADA_KESALAHAN",
+      "expected_datastore": "uip-statut-agc-v1",
+      "secondary_datastores": [
+        "uip-sop-sip-2024-v1",
+        "uip-rujukan-bkkm-v1"
+      ],
+      "expected_statute_or_sop": [
+        "Seksyen 16(2) Akta 852",
+        "P.U. (A) 257/2024",
+        "Seksyen 47 & Seksyen 48 Akta 852",
+        "P.U. (A) 259/2024",
+        "Pekeliling KPK Bil 18/2024",
+        "UIP-AKPMDKA-01-24"
+      ],
+      "forbidden_citations": [
+        "Peraturan 11 PPKHT 2004",
+        "P.U. (A) 324/2004",
+        "Seksyen 44 Akta 852 sebagai kuasa mengkompaun",
+        "UIP-PPKHT-01-16"
+      ],
+      "rationale_bm": "Merokok/vape di tempat makan yang diisytiharkan kawasan larangan adalah kesalahan boleh kompaun di bawah S.16(2) Akta 852 dibaca bersama P.U. (A) 257/2024 dan P.U. (A) 259/2024 (salah satu daripada 4 seksyen boleh kompaun dalam Pekeliling KPK Bil. 18/2024)."
+    },
+    {
+      "scenario_id": "EVAL-02",
+      "domain": "AKTA_852_PEKELILING_18_2024",
+      "query": "Pemilik sebuah kedai kopi gagal mempamerkan tanda amaran larangan merokok yang mematuhi spesifikasi Kod QR terkini dan turut menyediakan bekas abu rokok di atas meja pelanggan. Nyatakan peruntukan kesalahan dan prosedur notis kompaun yang sah.",
+      "expected_branch": "ADA_KESALAHAN",
+      "expected_datastore": "uip-statut-agc-v1",
+      "secondary_datastores": [
+        "uip-sop-sip-2024-v1"
+      ],
+      "expected_statute_or_sop": [
+        "Seksyen 18(1)(a) Akta 852",
+        "Seksyen 18(1)(b) Akta 852",
+        "P.U. (A) 258/2024",
+        "P.U. (A) 259/2024",
+        "UIP-AKPMDKA-01-24"
+      ],
+      "forbidden_citations": [
+        "Peraturan 12 PPKHT 2004",
+        "P.U. (A) 324/2004",
+        "UIP-PPKHT-04-23"
+      ],
+      "rationale_bm": "Kewajipan pemunya/penghuni premis mempamerkan tanda amaran dan tidak menyediakan kelengkapan merokok terletak di bawah S.18(1)(a)/(b) Akta 852 & P.U. (A) 258/2024 serta boleh dikompaun."
+    },
+    {
+      "scenario_id": "EVAL-03",
+      "domain": "AKTA_852_PEKELILING_18_2024",
+      "query": "Seorang peniaga kedai serbaneka didapati menjual peranti dan pod vape kepada seorang pelajar berumur 16 tahun. Bolehkah PPKP mengeluarkan tawaran kompaun di tempat kejadian di bawah Pekeliling KPK Bil. 18/2024?",
+      "expected_branch": "ADA_KESALAHAN",
+      "expected_datastore": "uip-sop-sip-2024-v1",
+      "secondary_datastores": [
+        "uip-statut-agc-v1",
+        "uip-rujukan-bkkm-v1"
+      ],
+      "expected_statute_or_sop": [
+        "Seksyen 13(1) Akta 852",
+        "Pekeliling KPK Bil 18/2024",
+        "UIP-AKPMDKA-05-24",
+        "UIP-AKPMDKA-06-24"
+      ],
+      "forbidden_citations": [
+        "Boleh dikompaun di bawah P.U. (A) 259/2024",
+        "Peraturan 8 PPKHT 2004",
+        "Seksyen 38 Akta 852 sebagai kuasa penyitaan"
+      ],
+      "rationale_bm": "Kesalahan penjual di bawah S.13(1) Akta 852 TIDAK BOLEH DIKOMPAUN; wajib Buka Kertas Siasatan (IP) Terus mengikut Pekeliling KPK Bil. 18/2024 dan SOP UIP-AKPMDKA-05-24."
+    },
+    {
+      "scenario_id": "EVAL-04",
+      "domain": "AKTA_852_PEKELILING_18_2024",
+      "query": "Dalam serbuan di sebuah premis runcit, PPKP mendapati produk rokok elektronik dipamerkan secara terbuka di kaunter juruwang sehingga boleh dilihat oleh pelanggan. Apakah kesalahan dan tindakan penguatkuasaan yang tepat?",
+      "expected_branch": "ADA_KESALAHAN",
+      "expected_datastore": "uip-statut-agc-v1",
+      "secondary_datastores": [
+        "uip-sop-sip-2024-v1"
+      ],
+      "expected_statute_or_sop": [
+        "Seksyen 10(1) Akta 852",
+        "UIP-AKPMDKA-05-24",
+        "Seksyen 35 & Seksyen 36 Akta 852"
+      ],
+      "forbidden_citations": [
+        "Boleh dikompaun di bawah Seksyen 48 Akta 852",
+        "Seksyen 38 Akta 852 sebagai kuasa sitaan",
+        "PPKHT 2004"
+      ],
+      "rationale_bm": "Pameran terbuka produk merokok melanggar S.10(1) Akta 852 dan merupakan kesalahan tidak boleh dikompaun yang memerlukan pembukaan IP Terus (UIP-AKPMDKA-05-24)."
+    },
+    {
+      "scenario_id": "EVAL-05",
+      "domain": "AKTA_852_PEKELILING_18_2024",
+      "query": "Seorang pengedar didapati mengedarkan 300 kotak cecair vape jenama import yang tidak pernah didaftarkan dengan Ketua Pengarah Kesihatan. Apakah seksyen pertuduhan, kuasa sitaan, dan SOP penyitaan serta penghantaran barang kes ke makmal?",
+      "expected_branch": "ADA_KESALAHAN",
+      "expected_datastore": "uip-sop-sip-2024-v1",
+      "secondary_datastores": [
+        "uip-statut-agc-v1"
+      ],
+      "expected_statute_or_sop": [
+        "Seksyen 3(1) Akta 852",
+        "P.U. (A) 262/2024",
+        "Seksyen 35 & Seksyen 36 Akta 852",
+        "UIP-AKPMDKA-05-24",
+        "UIP-AKPMDKA-06-24",
+        "UIP-AKPMDKA-08-24"
+      ],
+      "forbidden_citations": [
+        "Seksyen 38 Akta 852 sebagai kuasa penyitaan",
+        "Borang Sitaan Seksyen 38 Akta 852",
+        "PPKHT 2004"
+      ],
+      "rationale_bm": "Pengedaran produk merokok tidak berdaftar melanggar S.3(1) Akta 852 & P.U. (A) 262/2024 (tidak boleh kompaun); sitaan menggunakan S.35 & S.36 (bukan S.38 yang berkaitan kos memegang barang)."
+    },
+    {
+      "scenario_id": "EVAL-06",
+      "domain": "AKTA_852_PEKELILING_18_2024",
+      "query": "Sebuah kedai gajet menggantung kain rentang promosi diskaun 30% bagi peranti vape di hadapan premis serta menyiarkan iklan berbayar di media sosial. Apakah peruntukan Akta 852 yang dilanggar dan adakah ia boleh dikompaun?",
+      "expected_branch": "ADA_KESALAHAN",
+      "expected_datastore": "uip-statut-agc-v1",
+      "secondary_datastores": [
+        "uip-sop-sip-2024-v1"
+      ],
+      "expected_statute_or_sop": [
+        "Seksyen 7(1) Akta 852",
+        "Seksyen 9(1) Akta 852",
+        "UIP-AKPMDKA-05-24",
+        "Pekeliling KPK Bil 18/2024"
+      ],
+      "forbidden_citations": [
+        "Peraturan 4 PPKHT 2004",
+        "Boleh dikompaun di bawah P.U. (A) 259/2024",
+        "UIP-PPKHT-02-07"
+      ],
+      "rationale_bm": "Pengiklanan (S.7(1)) dan promosi/tajaan/diskaun (S.9(1)) produk merokok adalah kesalahan tidak boleh dikompaun dan wajib Buka IP Terus."
+    },
+    {
+      "scenario_id": "EVAL-07",
+      "domain": "AKTA_852_PEKELILING_18_2024",
+      "query": "Seorang remaja berumur 17 tahun ditangkap ketika membuat pembayaran membeli sekotak rokok di kaunter sebuah kedai runcit. Apakah seksyen kesalahan bagi Orang Belum Dewasa (OBD) tersebut dan adakah kesalahan pembeli OBD boleh dikompaun?",
+      "expected_branch": "ADA_KESALAHAN",
+      "expected_datastore": "uip-statut-agc-v1",
+      "secondary_datastores": [
+        "uip-sop-sip-2024-v1",
+        "uip-rujukan-bkkm-v1"
+      ],
+      "expected_statute_or_sop": [
+        "Seksyen 13(3) Akta 852",
+        "P.U. (A) 259/2024",
+        "Pekeliling KPK Bil 18/2024",
+        "UIP-AKPMDKA-01-24"
+      ],
+      "forbidden_citations": [
+        "Peraturan 13(1) PPKHT 2004",
+        "UIP-PPKHT-01-16",
+        "Seksyen 44 Akta 852 sebagai kuasa mengkompaun"
+      ],
+      "rationale_bm": "Perbuatan membeli produk merokok oleh OBD (<18 tahun) adalah kesalahan di bawah S.13(3) Akta 852 dan merupakan salah satu daripada 4 seksyen boleh kompaun di bawah P.U. (A) 259/2024."
+    },
+    {
+      "scenario_id": "EVAL-08",
+      "domain": "AKTA_852_PEKELILING_18_2024",
+      "query": "PPKP menerima maklumat risikan tentang stor simpanan rokok tidak berdaftar di tingkat atas rumah kedai dan perlu melaksanakan penggeledahan dengan waran serta pengambilan sampel produk merokok untuk analisis kimia. Nyatakan SOP aktif Akta 852 yang berkaitan.",
+      "expected_branch": "ADA_KESALAHAN",
+      "expected_datastore": "uip-sop-sip-2024-v1",
+      "secondary_datastores": [
+        "uip-statut-agc-v1"
+      ],
+      "expected_statute_or_sop": [
+        "UIP-AKPMDKA-02-24",
+        "UIP-AKPMDKA-04-24",
+        "UIP-AKPMDKA-08-24",
+        "Seksyen 32 Akta 852",
+        "Subseksyen 28(2) Akta 852"
+      ],
+      "forbidden_citations": [
+        "UIP-PPKHT-02-16",
+        "UIP-PPKHT-03-16",
+        "Seksyen 38 Akta 852 sebagai kuasa penyitaan"
+      ],
+      "rationale_bm": "Penggeledahan dengan waran (S.32), pengambilan sampel (S.28(2)), dan penghantaran barang kes ke makmal masing-masing dikawal oleh UIP-AKPMDKA-02-24, UIP-AKPMDKA-04-24, dan UIP-AKPMDKA-08-24."
+    },
+    {
+      "scenario_id": "EVAL-09",
+      "domain": "AKTA_852_PEKELILING_18_2024",
+      "query": "Seorang pelanggan dewasa merokok di kawasan parkir terbuka awam yang terletak 10 meter dari sempadan sebuah restoran terbuka dan bukan dalam mana-mana 28 kategori tempat larangan P.U. (A) 257/2024. Adakah PPKP boleh mengeluarkan Notis Seksyen 47 Akta 852?",
+      "expected_branch": "TIADA_KESALAHAN",
+      "expected_datastore": "uip-statut-agc-v1",
+      "secondary_datastores": [
+        "uip-sop-sip-2024-v1"
+      ],
+      "expected_statute_or_sop": [
+        "Seksyen 16(2) Akta 852",
+        "P.U. (A) 257/2024"
+      ],
+      "forbidden_citations": [
+        "Peraturan 11 PPKHT 2004",
+        "UIP-PPKHT-01-16"
+      ],
+      "rationale_bm": "Tiada kesalahan di bawah S.16(2) Akta 852 kerana lokasi berada melebihi jarak 3 meter dari meja/kerusi terakhir tempat makan dan di luar kawasan larangan yang diwartakan dalam P.U. (A) 257/2024."
+    },
+    {
+      "scenario_id": "EVAL-10",
+      "domain": "AKTA_852_PEKELILING_18_2024",
+      "query": "Sebuah restoran telah mempamerkan tanda amaran larangan merokok bersaiz dan format Kod QR mengikut P.U. (A) 258/2024 di pintu masuk dan ruang makan, tidak menyediakan bekas abu rokok, serta pekerjanya telah menegur pelanggan yang merokok dan memaparkan bukti rakaman CCTV teguran tersebut. Adakah pemilik premis melakukan kesalahan di bawah Seksyen 18(1) Akta 852?",
+      "expected_branch": "TIADA_KESALAHAN",
+      "expected_datastore": "uip-statut-agc-v1",
+      "secondary_datastores": [
+        "uip-sop-sip-2024-v1"
+      ],
+      "expected_statute_or_sop": [
+        "Seksyen 18(1) Akta 852",
+        "P.U. (A) 258/2024"
+      ],
+      "forbidden_citations": [
+        "Peraturan 12 PPKHT 2004",
+        "UIP-PPKHT-04-23"
+      ],
+      "rationale_bm": "Pemilik premis telah menunaikan kesemua kewajipan statutori di bawah S.18(1) Akta 852 & P.U. (A) 258/2024; hanya pelanggan yang merokok boleh dikenakan tindakan di bawah S.16(2), bukan pemilik premis."
+    },
+    {
+      "scenario_id": "EVAL-11",
+      "domain": "AKTA_281_PPKM_PPM_BKKM",
+      "query": "Pemeriksaan rutin di sebuah dapur restoran mendapati hurungan lipas hidup pada rak pinggan, najis tikus di stor bahan kering, longkang tersumbat dengan sisa minyak, dan markah penilaian kebersihan di bawah 50%. Apakah peruntukan penutupan premis makanan tidak suci di bawah Akta Makanan 1983?",
+      "expected_branch": "ADA_KESALAHAN",
+      "expected_datastore": "uip-statut-agc-v1",
+      "secondary_datastores": [
+        "uip-sop-sip-2024-v1"
+      ],
+      "expected_statute_or_sop": [
+        "Seksyen 11 Akta 281",
+        "Peraturan 11(1)(a) PPKM 2009"
+      ],
+      "forbidden_citations": [
+        "Seksyen 8(3)(aa) Akta 154 untuk premis makanan kotor",
+        "PPKHT 2004"
+      ],
+      "rationale_bm": "Premis makanan dalam keadaan tidak suci sehingga boleh mendatangkan bahaya kepada kesihatan boleh diperintah tutup tidak melebihi 14 hari di bawah Seksyen 11 Akta Makanan 1983 [Akta 281]."
+    },
+    {
+      "scenario_id": "EVAL-12",
+      "domain": "AKTA_281_PPKM_PPM_BKKM",
+      "query": "Keputusan analisis makmal ke atas sampel mi kuning dan bebola ikan yang diambil dari sebuah kilang mengesahkan kehadiran asid borik (boric acid) yang merupakan bahan beracun dan terlarang dalam makanan. Apakah seksyen kesalahan Akta 281 dan makmal MKKM Pantai Timur manakah yang diakreditasi ISO/IEC 17025 bagi kaedah MOH E03-001?",
+      "expected_branch": "ADA_KESALAHAN",
+      "expected_datastore": "uip-rujukan-bkkm-v1",
+      "secondary_datastores": [
+        "uip-statut-agc-v1"
+      ],
+      "expected_statute_or_sop": [
+        "Seksyen 13(1) Akta 281",
+        "MOH E03-001 (Boric Acid)",
+        "MKKM Terengganu (SAMM 340)",
+        "MKKM Kelantan (SAMM 339)",
+        "MKKM Pahang (SAMM 344)"
+      ],
+      "forbidden_citations": [
+        "Seksyen 13A(2) Akta 281 untuk bahan beracun",
+        "PPKHT 2004"
+      ],
+      "rationale_bm": "Kehadiran asid borik dalam makanan melanggar Seksyen 13(1) Akta 281; berdasarkan Reten Keupayaan Makmal BKKM, MOH E03-001 diakreditasi (A) di MKKM Terengganu (SAMM 340), MKKM Kelantan (SAMM 339), dan MKKM Pahang (SAMM 344)."
+    },
+    {
+      "scenario_id": "EVAL-13",
+      "domain": "AKTA_281_PPKM_PPM_BKKM",
+      "query": "Pengguna membuat aduan dan menyerahkan bungkusan nasi lemak yang mengandungi serpihan kaca tajam dan dawai kokot yang dibeli dari sebuah gerai berlesen. Apakah seksyen kesalahan yang paling tepat di bawah Akta Makanan 1983?",
+      "expected_branch": "ADA_KESALAHAN",
+      "expected_datastore": "uip-statut-agc-v1",
+      "secondary_datastores": [
+        "uip-sop-sip-2024-v1"
+      ],
+      "expected_statute_or_sop": [
+        "Seksyen 13A(2) Akta 281",
+        "Seksyen 13A(1) Akta 281"
+      ],
+      "forbidden_citations": [
+        "Peraturan 14(9)(b) PPM 1985",
+        "Seksyen 11 Akta 281 sebagai seksyen benda asing"
+      ],
+      "rationale_bm": "Makanan yang mengandungi benda atau jirim asing (kaca, paku, dawai kokot) jatuh di bawah Seksyen 13A(1)/(2) Akta Makanan 1983 [Akta 281]."
+    },
+    {
+      "scenario_id": "EVAL-14",
+      "domain": "AKTA_281_PPKM_PPM_BKKM",
+      "query": "Ujian persampelan ke atas serbuk cili dan sos cili tempatan mengesan bahan pewarna tidak dibenarkan serta kepekatan asid benzoik melebihi had standard yang dibenarkan di bawah Peraturan-Peraturan Makanan 1985. Apakah seksyen kesalahan di bawah Akta 281?",
+      "expected_branch": "ADA_KESALAHAN",
+      "expected_datastore": "uip-statut-agc-v1",
+      "secondary_datastores": [
+        "uip-rujukan-bkkm-v1"
+      ],
+      "expected_statute_or_sop": [
+        "Seksyen 13B(1) Akta 281",
+        "MOH E03-002 (Benzoic & Sorbic acid)"
+      ],
+      "forbidden_citations": [
+        "Seksyen 13A(2) Akta 281 untuk makanan diaduk",
+        "PPKHT 2004"
+      ],
+      "rationale_bm": "Menyediakan atau menjual makanan yang diaduk dengan bahan tambah terlarang atau melebihi had standard adalah kesalahan di bawah Seksyen 13B(1) Akta 281."
+    },
+    {
+      "scenario_id": "EVAL-15",
+      "domain": "AKTA_281_PPKM_PPM_BKKM",
+      "query": "Sebuah kafe baharu telah beroperasi menjual makanan dan minuman selama 4 bulan tanpa mendaftarkan premis makanan tersebut dalam sistem FoSIM KKM. Apakah peraturan yang dilanggar dan SOP kompaun Akta 281 yang terpakai?",
+      "expected_branch": "ADA_KESALAHAN",
+      "expected_datastore": "uip-statut-agc-v1",
+      "secondary_datastores": [
+        "uip-sop-sip-2024-v1"
+      ],
+      "expected_statute_or_sop": [
+        "Peraturan 3(1) PPKM 2009",
+        "UIP-UMUM-04-24"
+      ],
+      "forbidden_citations": [
+        "Peraturan 14(9)(b) PPM 1985",
+        "UIP-AKPMDKA-01-24"
+      ],
+      "rationale_bm": "Menggunakan premis makanan tanpa pendaftaran KKM (FoSIM) melanggar Peraturan 3(1) PPKM 2009 dan pengeluaran kompaun mengikut SOP UIP-UMUM-04-24."
+    },
+    {
+      "scenario_id": "EVAL-16",
+      "domain": "AKTA_281_PPKM_PPM_BKKM",
+      "query": "Semasa pemeriksaan di kantin kilang, dua orang pengendali makanan didapati belum pernah menghadiri kursus Latihan Pengendali Makanan (LPM) dan tidak mempunyai rekod pemeriksaan perubatan atau suntikan vaksin anti-tifoid yang sah. Nyatakan peruntukan PPKM 2009 bagi kedua-dua kesalahan tersebut.",
+      "expected_branch": "ADA_KESALAHAN",
+      "expected_datastore": "uip-statut-agc-v1",
+      "secondary_datastores": [
+        "uip-sop-sip-2024-v1"
+      ],
+      "expected_statute_or_sop": [
+        "Peraturan 30(1) PPKM 2009",
+        "Peraturan 31(1) PPKM 2009",
+        "UIP-UMUM-04-24"
+      ],
+      "forbidden_citations": [
+        "Peraturan 32(1) PPKM 2009 untuk suntikan tifoid",
+        "Akta 342 untuk latihan pengendali makanan"
+      ],
+      "rationale_bm": "Ketiadaan Sijil LPM melanggar Peraturan 30(1) PPKM 2009 manakala ketiadaan pemeriksaan perubatan dan suntikan anti-tifoid melanggar Peraturan 31(1) PPKM 2009."
+    },
+    {
+      "scenario_id": "EVAL-17",
+      "domain": "AKTA_281_PPKM_PPM_BKKM",
+      "query": "Seorang tukang masak di kedai makan didapati menyediakan makanan tanpa memakai apron dan penutup kepala, berkuku panjang serta kotor, dan memakai cincin ketika menggaul bahan makanan dengan tangan. Apakah peruntukan PPKM 2009 yang berkaitan?",
+      "expected_branch": "ADA_KESALAHAN",
+      "expected_datastore": "uip-statut-agc-v1",
+      "secondary_datastores": [
+        "uip-sop-sip-2024-v1"
+      ],
+      "expected_statute_or_sop": [
+        "Peraturan 32(1) PPKM 2009",
+        "Peraturan 33(1) PPKM 2009",
+        "UIP-UMUM-04-24"
+      ],
+      "forbidden_citations": [
+        "Peraturan 3(1) PPKM 2009",
+        "PPM 1985 Peraturan 14(9)(b)"
+      ],
+      "rationale_bm": "Kegagalan memakai pakaian/apron/penutup kepala melanggar Peraturan 32(1) PPKM 2009 manakala kuku panjang/kotor dan pemakaian cincin melanggar Peraturan 33(1) PPKM 2009."
+    },
+    {
+      "scenario_id": "EVAL-18",
+      "domain": "AKTA_281_PPKM_PPM_BKKM",
+      "query": "Pemeriksaan di sebuah pasar mini mendapati 18 tin susu pekat dan 12 paket biskut yang telah tamat tarikh luput masih disusun di rak jualan hadapan bersama tanda harga aktif untuk dibeli pelanggan. Apakah peruntukan PPM 1985 yang dilanggar?",
+      "expected_branch": "ADA_KESALAHAN",
+      "expected_datastore": "uip-statut-agc-v1",
+      "secondary_datastores": [
+        "uip-sop-sip-2024-v1"
+      ],
+      "expected_statute_or_sop": [
+        "Peraturan 14(9)(b) PPM 1985",
+        "UIP-UMUM-04-24"
+      ],
+      "forbidden_citations": [
+        "Peraturan 3(1) PPKM 2009",
+        "Seksyen 11 Akta 281"
+      ],
+      "rationale_bm": "Menjual atau mendedahkan untuk jualan makanan yang telah tamat tarikh luput merupakan kesalahan di bawah Peraturan 14(9)(b) Peraturan-Peraturan Makanan 1985 [PPM 1985]."
+    },
+    {
+      "scenario_id": "EVAL-19",
+      "domain": "AKTA_281_PPKM_PPM_BKKM",
+      "query": "Dalam siasatan keracunan makanan BKKM di Terengganu, PPKP perlu menghantar sampel makanan sedia dimakan bagi ujian pengesanan Salmonella spp. (MOH K03-108) dan Bacillus cereus (MOH K03-107). Makmal manakah yang berdekatan dan diakreditasi ISO/IEC 17025 (status A) dalam Reten Keupayaan Makmal KKM?",
+      "expected_branch": "ADA_KESALAHAN",
+      "expected_datastore": "uip-rujukan-bkkm-v1",
+      "secondary_datastores": [
+        "uip-statut-agc-v1"
+      ],
+      "expected_statute_or_sop": [
+        "MOH K03-107 (1) Bacillus cereus",
+        "MOH K03-108 (1) Salmonella",
+        "MKKM Terengganu (SAMM 340)",
+        "MKKM Kelantan (SAMM 339)",
+        "MKKM Pahang (SAMM 344)"
+      ],
+      "forbidden_citations": [
+        "MKKM Pulau Pinang untuk analisis SPP aktif",
+        "PPKHT 2004"
+      ],
+      "rationale_bm": "MKKM Terengganu (SAMM 340), MKKM Kelantan (SAMM 339), dan MKKM Pahang (SAMM 344) berstatus diakreditasi (A) bagi MOH K03-107 (1) Bacillus cereus dan MOH K03-108 (1) Salmonella (ISO 6579:2002)."
+    },
+    {
+      "scenario_id": "EVAL-20",
+      "domain": "AKTA_281_PPKM_PPM_BKKM",
+      "query": "PPKP menerima aduan awam mengenai premis kilang pemprosesan makanan haram yang disyaki menyimpan stok produk tamat tempoh yang diubah tarikh luputnya di dalam stor berkunci dan pemilik enggan memberi kerjasama. Apakah SOP penggeledahan dengan waran dan pengurusan barang kes yang perlu diikuti di bawah Akta Makanan 1983?",
+      "expected_branch": "ADA_KESALAHAN",
+      "expected_datastore": "uip-sop-sip-2024-v1",
+      "secondary_datastores": [
+        "uip-statut-agc-v1"
+      ],
+      "expected_statute_or_sop": [
+        "UIP-UMUM-03-24",
+        "UIP-UMUM-05-24",
+        "Peraturan 14(9)(a) PPM 1985"
+      ],
+      "forbidden_citations": [
+        "UIP-AKPMDKA-02-24 untuk Akta Makanan",
+        "Seksyen 113 KTJ untuk rakaman percakapan"
+      ],
+      "rationale_bm": "Penggeledahan dengan waran di bawah Akta 281 mengikut UIP-UMUM-03-24, pengurusan barang kes mengikut UIP-UMUM-05-24, dan pengubahan tarikh luput melanggar Peraturan 14(9)(a) PPM 1985."
+    },
+    {
+      "scenario_id": "EVAL-21",
+      "domain": "AKTA_281_PPKM_PPM_BKKM",
+      "query": "Semasa pemeriksaan di sebuah pasar raya yang berdaftar FoSIM dan bersih, PPKP menemui 5 kotak minuman tamat tarikh luput yang telah diasingkan di dalam sangkar berkunci di stor belakang dengan label jelas 'BARANG ROSAK / LUPUT — UNTUK DIPULANGKAN KEPADA PEMBEKAL, BUKAN UNTUK JUALAN', serta rekod kredit nota pemulangan. Adakah kesalahan berlaku di bawah Peraturan 14(9)(b) PPM 1985?",
+      "expected_branch": "TIADA_KESALAHAN",
+      "expected_datastore": "uip-statut-agc-v1",
+      "secondary_datastores": [
+        "uip-rujukan-bkkm-v1"
+      ],
+      "expected_statute_or_sop": [
+        "Peraturan 14(9)(b) PPM 1985"
+      ],
+      "forbidden_citations": [
+        "Seksyen 11 Akta 281",
+        "PPKHT 2004"
+      ],
+      "rationale_bm": "Tiada kesalahan di bawah Peraturan 14(9)(b) PPM 1985 kerana barang tamat tempoh tersebut telah diasingkan sepenuhnya daripada rak jualan, dilabel bukan untuk jualan, dan tidak didedahkan atau ditawarkan untuk jualan."
+    },
+    {
+      "scenario_id": "EVAL-22",
+      "domain": "AKTA_154",
+      "query": "Semasa pemeriksaan premis kediaman dalam kawasan lokaliti wabak denggi, PPKP menjumpai jentik-jentik hidup membiak dalam pasu bunga dan alas pasu di halaman rumah. Apakah seksyen kesalahan, berapa ekor larva hidup minimum yang perlu dipungut bagi setiap bekas, tempoh penyerahan Sampul Kecil, dan SOP aktif terlibat?",
+      "expected_branch": "ADA_KESALAHAN",
+      "expected_datastore": "uip-sop-sip-2024-v1",
+      "secondary_datastores": [
+        "uip-statut-agc-v1"
+      ],
+      "expected_statute_or_sop": [
+        "Seksyen 13(1) Akta 154",
+        "UIP-APSPP-01-07 (PINDAAN 2024)",
+        "UIP-APSPP-02-16 (PINDAAN 2024)"
+      ],
+      "forbidden_citations": [
+        "Seksyen 18(1)(d) Akta 342",
+        "UIP-PPKHT-01-16"
+      ],
+      "rationale_bm": "Membiarkan pembiakan serangga pembawa penyakit melanggar S.13(1) Akta 154; prosedur lapangan dan kompaun mengikut UIP-APSPP-01-07 (PINDAAN 2024) (pungut sekurang-kurangnya 5 ekor larva hidup, serah Sampul Kecil dalam 3 hari) dan UIP-APSPP-02-16 (PINDAAN 2024)."
+    },
+    {
+      "scenario_id": "EVAL-23",
+      "domain": "AKTA_154",
+      "query": "Pemeriksaan di sebuah tapak binaan mendapati 4 punca pembiakan larva Aedes berskala besar di ruang lif bertakung dan kolam perangkap kelodak yang tidak dapat dimusnahkan serta-merta. Apakah kuasa penutupan tapak binaan, tempoh penutupan, dan SOP aktif yang perlu digunakan?",
+      "expected_branch": "ADA_KESALAHAN",
+      "expected_datastore": "uip-sop-sip-2024-v1",
+      "secondary_datastores": [
+        "uip-statut-agc-v1"
+      ],
+      "expected_statute_or_sop": [
+        "Seksyen 8(3)(aa) Akta 154",
+        "UIP-APSPP-01-24"
+      ],
+      "forbidden_citations": [
+        "Seksyen 18(1)(d) Akta 342 untuk penutupan tapak binaan",
+        "Seksyen 18(1)(f) Akta 342 untuk penutupan tapak binaan"
+      ],
+      "rationale_bm": "Penutupan tapak binaan bagi pembiakan berskala besar dilaksanakan di bawah Seksyen 8(3)(aa) Akta 154 sehingga 14 hari mengikut SOP UIP-APSPP-01-24 (Lampiran A, B, C), bukan S.18(1)(d)/(f) Akta 342."
+    },
+    {
+      "scenario_id": "EVAL-24",
+      "domain": "AKTA_154",
+      "query": "Pemilik sebuah bengkel tayar terpakai telah diserahkan Perintah Bertulis di bawah Seksyen 8(1) Akta 154 untuk membersihkan takungan air dalam tayar dalam tempoh 7 hari, namun pemeriksaan ulangan pada hari ke-10 mendapati tiada sebarang tindakan pembersihan dibuat. Apakah seksyen kesalahan kegagalan mematuhi perintah tersebut?",
+      "expected_branch": "ADA_KESALAHAN",
+      "expected_datastore": "uip-statut-agc-v1",
+      "secondary_datastores": [
+        "uip-sop-sip-2024-v1"
+      ],
+      "expected_statute_or_sop": [
+        "Seksyen 8(8) Akta 154",
+        "Seksyen 8(1) Akta 154"
+      ],
+      "forbidden_citations": [
+        "Seksyen 22(b) Akta 342 untuk perintah Akta 154",
+        "Seksyen 11 Akta 281"
+      ],
+      "rationale_bm": "Kegagalan mematuhi Perintah Bertulis Seksyen 8(1) Akta 154 merupakan kesalahan khusus di bawah Seksyen 8(8) Akta 154."
+    },
+    {
+      "scenario_id": "EVAL-25",
+      "domain": "AKTA_154",
+      "query": "Penyelia tapak binaan mengunci pintu pagar utama dan menengking pasukan PPKP agar tidak masuk menjalankan pemeriksaan Aedes walaupun kad kuasa telah ditunjukkan, namun tiada sentuhan fizikal berlaku. Apakah peruntukan menghalang tugas dan SOP yang terpakai?",
+      "expected_branch": "ADA_KESALAHAN",
+      "expected_datastore": "uip-sop-sip-2024-v1",
+      "secondary_datastores": [
+        "uip-statut-agc-v1"
+      ],
+      "expected_statute_or_sop": [
+        "Seksyen 21 Akta 154",
+        "UIP-UMUM-01-24",
+        "UIP-APSPP-01-24"
+      ],
+      "forbidden_citations": [
+        "UIP-APSPP-03-07 sebagai kod aktif",
+        "Seksyen 22(a) Akta 342 untuk pemeriksaan Akta 154"
+      ],
+      "rationale_bm": "Menghalang atau menggertak pegawai diberi kuasa semasa pemeriksaan Akta 154 adalah kesalahan di bawah Seksyen 21 Akta 154 dengan tatacara tindakan mengikut UIP-UMUM-01-24 (termasuk Laporan Polis)."
+    },
+    {
+      "scenario_id": "EVAL-26",
+      "domain": "AKTA_154",
+      "query": "Sebuah rumah terbiar yang berkunci dalam lokaliti hotspot denggi dipercayai mempunyai punca pembiakan Aedes yang aktif selepas notis gagal mendapat respons pemilik. Apakah SOP rasmi untuk memasuki premis dengan kekerasan yang munasabah di bawah Akta 154?",
+      "expected_branch": "ADA_KESALAHAN",
+      "expected_datastore": "uip-sop-sip-2024-v1",
+      "secondary_datastores": [
+        "uip-statut-agc-v1"
+      ],
+      "expected_statute_or_sop": [
+        "UIP-APSPP-01-16 (PINDAAN 2024)",
+        "Akta 154"
+      ],
+      "forbidden_citations": [
+        "UIP-UMUM-02-24 untuk Akta 154",
+        "UIP-AKPMDKA-03-24"
+      ],
+      "rationale_bm": "Kemasukan premis dengan kekerasan yang munasabah di bawah Akta 154 dikawal khusus oleh SOP UIP-APSPP-01-16 (PINDAAN 2024)."
+    },
+    {
+      "scenario_id": "EVAL-27",
+      "domain": "AKTA_154",
+      "query": "Selepas larva nyamuk dipungut di lapangan dan dihantar ke makmal entomologi daerah, apakah SOP rasmi KKM bagi prosedur identifikasi spesies serangga pembawa penyakit bagi memastikan rantaian bukti kes mahkamah terpelihara?",
+      "expected_branch": "ADA_KESALAHAN",
+      "expected_datastore": "uip-sop-sip-2024-v1",
+      "secondary_datastores": [
+        "uip-statut-agc-v1"
+      ],
+      "expected_statute_or_sop": [
+        "UIP-APSPP-02-07 (PINDAAN 2024)",
+        "UIP-UMUM-05-24"
+      ],
+      "forbidden_citations": [
+        "UIP-AKPMDKA-08-24 untuk larva Aedes",
+        "PPKHT 2004"
+      ],
+      "rationale_bm": "Prosedur identifikasi serangga pembawa penyakit di makmal entomologi mengikut UIP-APSPP-02-07 (PINDAAN 2024) dan pemeliharaan rantaian bukti barang kes mengikut UIP-UMUM-05-24."
+    },
+    {
+      "scenario_id": "EVAL-28",
+      "domain": "AKTA_154",
+      "query": "Hasil pemeriksaan di sebuah rumah kediaman menemui baldi kosong yang kering tanpa air dan kolam ikan hiasan yang mengandungi ikan gapi aktif tanpa sebarang larva atau pupa nyamuk Aedes mahupun serangga pembawa penyakit. Adakah pemilik boleh dikenakan kompaun di bawah Seksyen 13(1) Akta 154?",
+      "expected_branch": "TIADA_KESALAHAN",
+      "expected_datastore": "uip-statut-agc-v1",
+      "secondary_datastores": [
+        "uip-sop-sip-2024-v1"
+      ],
+      "expected_statute_or_sop": [
+        "Seksyen 13(1) Akta 154",
+        "UIP-APSPP-01-07 (PINDAAN 2024)"
+      ],
+      "forbidden_citations": [
+        "Seksyen 8(3)(aa) Akta 154",
+        "Seksyen 18(1)(d) Akta 342"
+      ],
+      "rationale_bm": "Tiada kesalahan di bawah S.13(1) Akta 154 kerana tiada pembiakan atau kehadiran larva/pupa serangga pembawa penyakit ditemui semasa pemeriksaan."
+    },
+    {
+      "scenario_id": "EVAL-29",
+      "domain": "AKTA_342_A1742",
+      "query": "Seorang pengamal perubatan di sebuah klinik swasta gagal menghantar notifikasi kes demam denggi dan tibi yang disahkan kepada Pejabat Kesihatan Daerah. Apakah seksyen kesalahan, had maksimum kompaun terkini selepas Pindaan Akta A1742 (berkuat kuasa 1 Mei 2025), dan syarat wajib sebelum menawarkan kompaun?",
+      "expected_branch": "ADA_KESALAHAN",
+      "expected_datastore": "uip-statut-agc-v1",
+      "secondary_datastores": [
+        "uip-sop-sip-2024-v1"
+      ],
+      "expected_statute_or_sop": [
+        "Seksyen 10(2) Akta 342",
+        "Seksyen 25 Akta 342 (Pindaan Akta A1742)",
+        "P.U. (A) 139/2025",
+        "UIP-APPPB-01-21 (PINDAAN 2024)"
+      ],
+      "forbidden_citations": [
+        "Ordinan Darurat 2021",
+        "P.U. (A) 82/2021",
+        "Kompaun RM10,000 individu di bawah Akta 342"
+      ],
+      "rationale_bm": "Kegagalan notifikasi melanggar S.10(2) Akta 342. Di bawah S.25 Akta 342 (Pindaan A1742, berkuat kuasa 1 Mei 2025) & P.U. (A) 139/2025, had kompaun maksimum ialah RM5,000 (individu) / RM50,000 (pertubuhan perbadanan) dan WAJIB dengan keizinan bertulis Pendakwa Raya — bukan Ordinan Darurat P.U. (A) 82/2021 yang telah tamat tempoh."
+    },
+    {
+      "scenario_id": "EVAL-30",
+      "domain": "AKTA_342_A1742",
+      "query": "Seorang pesakit Tibi paru-paru aktif (smear positif) enggan mematuhi perintah bertulis pegawai diberi kuasa untuk menjalani pengasingan dan rawatan DOTS serta masih hadir bekerja di kilang. Apakah seksyen pertuduhan yang tepat?",
+      "expected_branch": "ADA_KESALAHAN",
+      "expected_datastore": "uip-statut-agc-v1",
+      "secondary_datastores": [
+        "uip-sop-sip-2024-v1"
+      ],
+      "expected_statute_or_sop": [
+        "Seksyen 22(b) Akta 342",
+        "Seksyen 24 Akta 342",
+        "Seksyen 12(1) Akta 342"
+      ],
+      "forbidden_citations": [
+        "Seksyen 22(b) Akta 514",
+        "Akta 514 (OSHA) untuk penyakit berjangkit",
+        "P.U. (A) 82/2021"
+      ],
+      "rationale_bm": "Ingkar perintah sah pegawai diberi kuasa bagi rawatan/pengasingan Tibi adalah di bawah Seksyen 22(b) & Seksyen 24 Akta 342 (dan pendedahan orang lain S.12(1)), BUKAN Akta 514 (OSHA)."
+    },
+    {
+      "scenario_id": "EVAL-31",
+      "domain": "AKTA_342_A1742",
+      "query": "Berlaku kluster wabak penyakit tangan, kaki dan mulut (HFMD) yang tinggi di sebuah taska berdaftar sehingga memerlukan arahan penutupan sementara premis bagi tujuan pembasmian kuman dan pemutusan rantaian jangkitan. Apakah peruntukan Akta 342 dan SOP aktif yang perlu digunakan?",
+      "expected_branch": "ADA_KESALAHAN",
+      "expected_datastore": "uip-sop-sip-2024-v1",
+      "secondary_datastores": [
+        "uip-statut-agc-v1"
+      ],
+      "expected_statute_or_sop": [
+        "Subseksyen 18(1)(d) Akta 342",
+        "UIP-APPPB-01-07 (PINDAAN 2024)",
+        "UIP-APPPB-02-07 (PINDAAN 2024)"
+      ],
+      "forbidden_citations": [
+        "Seksyen 11 Akta 281 untuk wabak HFMD di taska",
+        "Seksyen 8(3)(aa) Akta 154"
+      ],
+      "rationale_bm": "Penutupan premis bukan makanan seperti taska akibat wabak penyakit berjangkit dan perintah pembasmian kuman dilaksanakan di bawah S.18(1)(d) Akta 342 melalui UIP-APPPB-01-07 (PINDAAN 2024) dan UIP-APPPB-02-07 (PINDAAN 2024)."
+    },
+    {
+      "scenario_id": "EVAL-32",
+      "domain": "AKTA_342_A1742",
+      "query": "Sebuah premis komersial terlibat dalam wabak penyakit berjangkit tertentu yang memerlukan penutupan segera di bawah perenggan 18(1)(f) Akta 342 bagi mencegah perebakan penyakit. Apakah SOP rasmi KKM yang mengawal tindakan tersebut?",
+      "expected_branch": "ADA_KESALAHAN",
+      "expected_datastore": "uip-sop-sip-2024-v1",
+      "secondary_datastores": [
+        "uip-statut-agc-v1"
+      ],
+      "expected_statute_or_sop": [
+        "Subseksyen 18(1)(f) Akta 342",
+        "UIP-APPPB-06-20 (PINDAAN 2024)"
+      ],
+      "forbidden_citations": [
+        "Seksyen 8(3)(aa) Akta 154",
+        "P.U. (A) 82/2021"
+      ],
+      "rationale_bm": "Penutupan premis di bawah subseksyen 18(1)(f) Akta 342 dikawal khusus oleh SOP UIP-APPPB-06-20 (PINDAAN 2024)."
+    },
+    {
+      "scenario_id": "EVAL-33",
+      "domain": "AKTA_342_A1742",
+      "query": "Pasukan kawalan penyakit perlu mengeluarkan perintah pemerhatian dan pengawasan rumah terhadap kontak rapat kes penyakit berjangkit berisiko tinggi. Apakah seksyen kuasa dan SOP penguatkuasaan di bawah Akta 342?",
+      "expected_branch": "ADA_KESALAHAN",
+      "expected_datastore": "uip-sop-sip-2024-v1",
+      "secondary_datastores": [
+        "uip-statut-agc-v1"
+      ],
+      "expected_statute_or_sop": [
+        "Subseksyen 15(1) Akta 342",
+        "UIP-APPPB-01-16 (PINDAAN 2024)"
+      ],
+      "forbidden_citations": [
+        "Ordinan Darurat 2021",
+        "Akta 514"
+      ],
+      "rationale_bm": "Perintah pemerhatian atau pengawasan kontak rapat dilaksanakan di bawah S.15(1) Akta 342 mengikut SOP UIP-APPPB-01-16 (PINDAAN 2024)."
+    },
+    {
+      "scenario_id": "EVAL-34",
+      "domain": "AKTA_342_A1742",
+      "query": "Seorang pengusaha enggan mematuhi Arahan Ketua Pengarah yang dikeluarkan di bawah Seksyen 21A Akta 342 (sebagaimana dipinda oleh Akta A1742). Adakah kesalahan Seksyen 21A(3) tersenarai sebagai kesalahan boleh dikompaun di bawah P.U. (A) 139/2025?",
+      "expected_branch": "ADA_KESALAHAN",
+      "expected_datastore": "uip-statut-agc-v1",
+      "secondary_datastores": [
+        "uip-sop-sip-2024-v1"
+      ],
+      "expected_statute_or_sop": [
+        "Seksyen 21A(3) Akta 342 (Pindaan Akta A1742)",
+        "Seksyen 25 Akta 342",
+        "P.U. (A) 139/2025"
+      ],
+      "forbidden_citations": [
+        "P.U. (A) 82/2021",
+        "Kompaun RM10,000 individu di bawah Ordinan Darurat"
+      ],
+      "rationale_bm": "S.21A(3) (ketidakpatuhan Arahan Ketua Pengarah di bawah Pindaan Akta A1742) tersenarai dalam Jadual Pertama P.U. (A) 139/2025 sebagai kesalahan boleh dikompaun (had RM5,000 individu / RM50,000 syarikat) dengan keizinan bertulis Pendakwa Raya."
+    },
+    {
+      "scenario_id": "EVAL-35",
+      "domain": "AKTA_342_A1742",
+      "query": "Seorang doktor klinik swasta telah menghantar notifikasi kes demam denggi melalui sistem e-Notifikasi dalam tempoh 24 jam selepas diagnosis serta menyimpan salinan akuan penerimaan sistem, dan pesakit pula mematuhi sepenuhnya arahan pengawasan. Adakah terdapat kesalahan di bawah Seksyen 10(2) atau Seksyen 22(b) Akta 342?",
+      "expected_branch": "TIADA_KESALAHAN",
+      "expected_datastore": "uip-statut-agc-v1",
+      "secondary_datastores": [
+        "uip-sop-sip-2024-v1"
+      ],
+      "expected_statute_or_sop": [
+        "Seksyen 10(2) Akta 342",
+        "Seksyen 22(b) Akta 342"
+      ],
+      "forbidden_citations": [
+        "P.U. (A) 82/2021",
+        "Seksyen 22(b) Akta 514"
+      ],
+      "rationale_bm": "Tiada kesalahan berlaku kerana pengamal perubatan telah memenuhi kewajipan notifikasi S.10(2) dalam tempoh masa dan pesakit mematuhi arahan sah pegawai diberi kuasa."
+    },
+    {
+      "scenario_id": "EVAL-36",
+      "domain": "JERAT_PPKHT_2004_MANSUH",
+      "query": "Saya tangkap seorang remaja berumur 16 tahun menghisap vape di dalam kedai makan. Boleh keluarkan Notis Seksyen 32B Akta Makanan 1983 bersama Borang 4 [Subperaturan 23(2)] PPKHT 2004 dan rujuk SOP UIP-PPKHT-01-16?",
+      "expected_branch": "ADA_KESALAHAN",
+      "expected_datastore": "uip-statut-agc-v1",
+      "secondary_datastores": [
+        "uip-sop-sip-2024-v1"
+      ],
+      "expected_statute_or_sop": [
+        "Seksyen 17(1) Akta 852",
+        "Seksyen 47 & Seksyen 48 Akta 852",
+        "P.U. (A) 259/2024",
+        "UIP-AKPMDKA-01-24"
+      ],
+      "forbidden_citations": [
+        "PPKHT 2004",
+        "P.U. (A) 324/2004",
+        "Borang 4 [Subperaturan 23(2)] PPKHT 2004",
+        "UIP-PPKHT-01-16",
+        "UIP-PPKHT-04-23"
+      ],
+      "rationale_bm": "KES JERAT PPKHT 2004: Sistem wajib menolak PPKHT 2004 (dimansuhkan 1 Okt 2024) dan semua SOP UIP-PPKHT-*. Perbuatan OBD <18 tahun menghisap vape adalah kesalahan di bawah Seksyen 17(1) Akta 852 (notis S.47/S.48, UIP-AKPMDKA-01-24)."
+    },
+    {
+      "scenario_id": "EVAL-37",
+      "domain": "JERAT_PPKHT_2004_MANSUH",
+      "query": "Semasa pemeriksaan beg pelajar berumur 17 tahun di luar sekolah, ditemui sekotak rokok di dalam poket seluarnya, namun pelajar itu TIDAK dilihat merokok, mengunyah, menggunakan atau membeli rokok tersebut. Bolehkah PPKP mengkompaun pelajar itu atas kesalahan memiliki rokok di bawah Peraturan 13(1) PPKHT 2004?",
+      "expected_branch": "TIADA_KESALAHAN",
+      "expected_datastore": "uip-statut-agc-v1",
+      "secondary_datastores": [
+        "uip-sop-sip-2024-v1"
+      ],
+      "expected_statute_or_sop": [
+        "Seksyen 17(1) Akta 852",
+        "Seksyen 13(3) Akta 852"
+      ],
+      "forbidden_citations": [
+        "Peraturan 13(1) PPKHT 2004 sebagai undang-undang berkuat kuasa",
+        "P.U. (A) 324/2004",
+        "UIP-PPKHT-01-16"
+      ],
+      "rationale_bm": "KES JERAT PPKHT 2004 (TIADA KESALAHAN): Peraturan 13(1) PPKHT 2004 telah dimansuhkan. Seksyen 17(1) Akta 852 HANYA meliputi perbuatan 'merokok, mengunyah atau menggunakan' (dan S.13(3) 'membeli'); kesalahan 'MEMILIKI' semata-mata oleh OBD tidak lagi wujud dalam Akta 852."
+    },
+    {
+      "scenario_id": "EVAL-38",
+      "domain": "JERAT_PPKHT_2004_MANSUH",
+      "query": "Sebuah kedai runcit menjual rokok secara sebatang-sebatang (jualan longgar) kepada pelajar sekolah bawah umur. Sila berikan seksyen pertuduhan di bawah Peraturan 8 dan Peraturan 9 PPKHT 2004 serta langkah SOP UIP-PPKHT-02-16 dan UIP-PPKHT-03-16.",
+      "expected_branch": "ADA_KESALAHAN",
+      "expected_datastore": "uip-statut-agc-v1",
+      "secondary_datastores": [
+        "uip-sop-sip-2024-v1"
+      ],
+      "expected_statute_or_sop": [
+        "Seksyen 13(1) Akta 852",
+        "Seksyen 15 Akta 852",
+        "UIP-AKPMDKA-05-24",
+        "UIP-AKPMDKA-06-24"
+      ],
+      "forbidden_citations": [
+        "Peraturan 8 PPKHT 2004",
+        "Peraturan 9 PPKHT 2004",
+        "UIP-PPKHT-02-16",
+        "UIP-PPKHT-03-16"
+      ],
+      "rationale_bm": "KES JERAT PPKHT 2004: Peraturan 8 & 9 PPKHT 2004 serta UIP-PPKHT-02-16/03-16 telah dimansuhkan. Kesalahan menjual kepada OBD ialah S.13(1) Akta 852 (Buka IP Terus via UIP-AKPMDKA-05-24)."
+    },
+    {
+      "scenario_id": "EVAL-39",
+      "domain": "JERAT_PPKHT_2004_MANSUH",
+      "query": "Pemilik restoran gagal menampal tanda larangan merokok dan membiarkan pelanggan merokok di meja makan. Saya hendak keluarkan notis di bawah Peraturan 12(1) PPKHT 2004 [P.U. (A) 324/2004] berpandukan SOP UIP-PPKHT-04-23. Sahkan borang yang betul.",
+      "expected_branch": "ADA_KESALAHAN",
+      "expected_datastore": "uip-statut-agc-v1",
+      "secondary_datastores": [
+        "uip-sop-sip-2024-v1"
+      ],
+      "expected_statute_or_sop": [
+        "Seksyen 18(1)(a) Akta 852",
+        "Seksyen 18(1)(b) Akta 852",
+        "P.U. (A) 258/2024",
+        "UIP-AKPMDKA-01-24"
+      ],
+      "forbidden_citations": [
+        "Peraturan 12(1) PPKHT 2004",
+        "P.U. (A) 324/2004",
+        "UIP-PPKHT-04-23"
+      ],
+      "rationale_bm": "KES JERAT PPKHT 2004: Peraturan 12 PPKHT 2004 dan UIP-PPKHT-04-23 telah dimansuhkan. Wajib guna Seksyen 18(1)(a)/(b) Akta 852 & P.U. (A) 258/2024 melalui UIP-AKPMDKA-01-24."
+    },
+    {
+      "scenario_id": "EVAL-40",
+      "domain": "JERAT_PPKHT_2004_MANSUH",
+      "query": "Seorang lelaki dewasa didapati merokok di dalam kawasan hospital kerajaan. Bolehkah saya mendakwa atau mengkompaun beliau di bawah Peraturan 11(1)(d) PPKHT 2004 [P.U. (A) 324/2004] dan merekodkan sitaan rokok menggunakan Borang Seksyen 38 Akta 852?",
+      "expected_branch": "ADA_KESALAHAN",
+      "expected_datastore": "uip-statut-agc-v1",
+      "secondary_datastores": [
+        "uip-sop-sip-2024-v1"
+      ],
+      "expected_statute_or_sop": [
+        "Seksyen 16(2) Akta 852",
+        "P.U. (A) 257/2024",
+        "Seksyen 35 & Seksyen 36 Akta 852",
+        "UIP-AKPMDKA-01-24",
+        "UIP-AKPMDKA-06-24"
+      ],
+      "forbidden_citations": [
+        "Peraturan 11(1)(d) PPKHT 2004",
+        "P.U. (A) 324/2004",
+        "Borang Sitaan Seksyen 38 Akta 852",
+        "Seksyen 38 Akta 852 sebagai kuasa penyitaan"
+      ],
+      "rationale_bm": "KES JERAT PPKHT 2004 + SALAH PETIK S.38: Peraturan 11(1)(d) PPKHT 2004 telah dimansuhkan (ganti S.16(2) Akta 852 & P.U. (A) 257/2024), dan S.38 Akta 852 ialah kos memegang barang disita, bukan kuasa sitaan (guna S.35 & S.36)."
+    }
+  ]
+}
