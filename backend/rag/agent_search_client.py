@@ -142,6 +142,13 @@ class AgentSearchConfig:
     location: str = field(
         default_factory=lambda: _safe_setting("gcp_location", "GCP_LOCATION", "global")
     )
+    engine_id: str = field(
+        default_factory=lambda: _safe_setting(
+            "agent_search_engine_id",
+            "AGENT_SEARCH_ENGINE_ID",
+            "uip-agent-search-engine",
+        )
+    )
     bkkm_data_store_id: str = field(
         default_factory=lambda: _safe_setting(
             "agent_search_bkkm_data_store_id",
@@ -210,6 +217,15 @@ class SearchCitationResult:
             "relevance_score": self.relevance_score,
             "metadata": dict(self.metadata),
         }
+
+
+@dataclass
+class SearchEngineResponse:
+    """Hasil lengkap carian peringkat Engine (senarai chunk sitasi + ringkasan LLM)."""
+
+    results: List[SearchCitationResult] = field(default_factory=list)
+    summary_text: str = ""
+    serving_config: str = ""
 
 
 @dataclass
@@ -433,7 +449,13 @@ class AgentSearchClient:
         self._rank_client = rank_client
         self._search_client = search_client
         self._grounding_client = grounding_client
+        self._last_search_summary: str = ""
         self._lock = threading.RLock()
+
+    @property
+    def last_search_summary(self) -> str:
+        """Teks ringkasan (`response.summary.summary_text`) daripada carian Engine terakhir."""
+        return self._last_search_summary
 
     @property
     def is_active(self) -> bool:
@@ -610,33 +632,55 @@ class AgentSearchClient:
             return clean_candidates[:limit]
 
     # ------------------------------------------------------------------
-    # (b) Carian Data Store BKKM / PUU (dan opsyenal SOP SIP 2024)
+    # (b) Carian Peringkat Engine (`CHUNKS` + `SummarySpec` BM)
     # ------------------------------------------------------------------
-    def _search_single_data_store(
+    def _build_engine_serving_config(self) -> str:
+        return (
+            f"projects/{self.config.project_id}/locations/{self.config.location}"
+            f"/collections/default_collection/engines/{self.config.engine_id}"
+            "/servingConfigs/default_search"
+        )
+
+    @staticmethod
+    def _extract_chunk_store_and_doc_id(
+        chunk_name: str,
+        struct_data: Dict[str, Any],
+        default_store_id: str,
+        fallback_chunk_id: str,
+        rank_idx: int,
+    ) -> tuple[str, str]:
+        ds_match = re.search(r"/dataStores/([^/]+)/", chunk_name)
+        doc_match = re.search(r"/documents/([^/]+)/", chunk_name)
+        ds_id = (
+            ds_match.group(1)
+            if ds_match
+            else str(struct_data.get("data_store") or default_store_id)
+        )
+        doc_id = (
+            doc_match.group(1)
+            if doc_match
+            else str(struct_data.get("doc_id") or fallback_chunk_id or f"chunk_{rank_idx}")
+        )
+        return ds_id, doc_id
+
+    def _search_engine(
         self,
         search_client: Any,
-        data_store_id: str,
         query: str,
         authority_filter: str,
         page_size: int,
         filter_deprecated: bool,
-    ) -> List[SearchCitationResult]:
-        serving_config = (
-            f"projects/{self.config.project_id}/locations/{self.config.location}"
-            f"/collections/default_collection/dataStores/{data_store_id}"
-            "/servingConfigs/default_search"
-        )
+    ) -> SearchEngineResponse:
+        serving_config = self._build_engine_serving_config()
         if discoveryengine is not None:
             content_search_spec = discoveryengine.SearchRequest.ContentSearchSpec(
-                snippet_spec=discoveryengine.SearchRequest.ContentSearchSpec.SnippetSpec(
-                    return_snippet=True,
-                    max_snippet_count=2,
+                search_result_mode=(
+                    discoveryengine.SearchRequest.ContentSearchSpec.SearchResultMode.CHUNKS
                 ),
-                extractive_content_spec=(
-                    discoveryengine.SearchRequest.ContentSearchSpec.ExtractiveContentSpec(
-                        max_extractive_answer_count=1,
-                        max_extractive_segment_count=2,
-                    )
+                summary_spec=discoveryengine.SearchRequest.ContentSearchSpec.SummarySpec(
+                    summary_result_count=5,
+                    include_citations=True,
+                    language_code="ms",
                 ),
             )
             request = discoveryengine.SearchRequest(
@@ -652,59 +696,126 @@ class AgentSearchClient:
                 "query": query.strip(),
                 "page_size": page_size,
                 "filter": authority_filter,
+                "content_search_spec": {
+                    "search_result_mode": "CHUNKS",
+                    "summary_spec": {
+                        "summary_result_count": 5,
+                        "include_citations": True,
+                        "language_code": "ms",
+                    },
+                },
             }
 
         results_out: List[SearchCitationResult] = []
         response = search_client.search(request=request, timeout=self.config.timeout_seconds)
-        raw_results = getattr(response, "results", response) or []
 
-        for rank_idx, item in enumerate(raw_results):
-            doc = getattr(item, "document", None)
-            if doc is None:
-                continue
-            doc_id = str(getattr(doc, "id", "") or getattr(doc, "name", f"doc_{rank_idx}"))
-            struct_data = _mapping_to_dict(getattr(doc, "struct_data", None))
-            derived_data = _mapping_to_dict(getattr(doc, "derived_struct_data", None))
+        raw_summary = getattr(response, "summary", None)
+        if raw_summary is None and hasattr(response, "_response"):
+            raw_summary = getattr(response._response, "summary", None)
+        summary_text = (
+            str(getattr(raw_summary, "summary_text", "") or "").strip()
+            if raw_summary is not None
+            else ""
+        )
 
-            title = str(
-                struct_data.get("title")
-                or derived_data.get("title")
-                or struct_data.get("document_title")
-                or doc_id
-            )
-            uri = str(
-                struct_data.get("uri")
-                or struct_data.get("source_uri")
-                or derived_data.get("link")
-                or ""
-            )
-            raw_tier = struct_data.get("authority_tier")
-            if raw_tier is None:
-                raw_tier = derived_data.get("authority_tier")
-            tier = str(raw_tier) if raw_tier is not None and str(raw_tier).strip() else "UNSPECIFIED"
+        raw_results = getattr(response, "results", None)
+        if raw_results is None and hasattr(response, "_response"):
+            raw_results = getattr(response._response, "results", None)
+        if raw_results is None:
+            raw_results = response if isinstance(response, (list, tuple)) else []
 
+        for rank_idx, item in enumerate(raw_results or []):
+            chunk = getattr(item, "chunk", None)
+            doc_id = ""
+            chunk_name = ""
+            data_store_id = self.config.bkkm_data_store_id or self.config.engine_id
+            title = ""
+            uri = ""
             snippet_text = ""
-            snippets = derived_data.get("snippets") or []
-            if snippets and isinstance(snippets, list):
-                first_snip = snippets[0]
-                if isinstance(first_snip, dict):
-                    snippet_text = str(first_snip.get("snippet") or "")
-                else:
-                    snippet_text = str(getattr(first_snip, "snippet", first_snip))
-            if not snippet_text:
-                extractive = derived_data.get("extractive_answers") or []
-                if extractive and isinstance(extractive, list):
-                    first_ext = extractive[0]
+            struct_data: Dict[str, Any] = {}
+            tier = "UNSPECIFIED"
+
+            if chunk is not None:
+                chunk_name = str(getattr(chunk, "name", "") or "").strip()
+                chunk_id = str(getattr(chunk, "id", "") or "").strip()
+                snippet_text = str(getattr(chunk, "content", "") or "").strip()
+
+                doc_meta = getattr(chunk, "document_metadata", None)
+                if isinstance(doc_meta, dict):
+                    struct_data = _mapping_to_dict(doc_meta.get("struct_data"))
+                    uri = str(doc_meta.get("uri") or "")
+                    title = str(doc_meta.get("title") or "")
+                elif doc_meta is not None:
+                    struct_data = _mapping_to_dict(getattr(doc_meta, "struct_data", None))
+                    uri = str(getattr(doc_meta, "uri", "") or "")
+                    title = str(getattr(doc_meta, "title", "") or "")
+
+                data_store_id, doc_id = self._extract_chunk_store_and_doc_id(
+                    chunk_name=chunk_name,
+                    struct_data=struct_data,
+                    default_store_id=data_store_id,
+                    fallback_chunk_id=chunk_id,
+                    rank_idx=rank_idx,
+                )
+                uri = str(uri or struct_data.get("uri") or struct_data.get("source_uri") or "")
+                title = str(
+                    title
+                    or struct_data.get("title")
+                    or struct_data.get("document_title")
+                    or doc_id
+                )
+                raw_tier = struct_data.get("authority_tier")
+                tier = (
+                    str(raw_tier)
+                    if raw_tier is not None and str(raw_tier).strip()
+                    else "UNSPECIFIED"
+                )
+                if chunk_id:
+                    struct_data.setdefault("chunk_id", chunk_id)
+                if chunk_name:
+                    struct_data.setdefault("chunk_name", chunk_name)
+            else:
+                # Fallback keserasian jika objek hasil hanya mengandungi `document`
+                doc = getattr(item, "document", None)
+                if doc is None:
+                    continue
+                doc_id = str(getattr(doc, "id", "") or getattr(doc, "name", f"doc_{rank_idx}"))
+                struct_data = _mapping_to_dict(getattr(doc, "struct_data", None))
+                derived_data = _mapping_to_dict(getattr(doc, "derived_struct_data", None))
+                data_store_id = str(struct_data.get("data_store") or data_store_id)
+                title = str(
+                    struct_data.get("title")
+                    or derived_data.get("title")
+                    or struct_data.get("document_title")
+                    or doc_id
+                )
+                uri = str(
+                    struct_data.get("uri")
+                    or struct_data.get("source_uri")
+                    or derived_data.get("link")
+                    or ""
+                )
+                raw_tier = struct_data.get("authority_tier")
+                if raw_tier is None:
+                    raw_tier = derived_data.get("authority_tier")
+                tier = (
+                    str(raw_tier)
+                    if raw_tier is not None and str(raw_tier).strip()
+                    else "UNSPECIFIED"
+                )
+                snippets = derived_data.get("snippets") or []
+                if snippets and isinstance(snippets, list):
+                    first_snip = snippets[0]
                     snippet_text = (
-                        str(first_ext.get("content") or "")
-                        if isinstance(first_ext, dict)
-                        else str(getattr(first_ext, "content", first_ext))
+                        str(first_snip.get("snippet") or "")
+                        if isinstance(first_snip, dict)
+                        else str(getattr(first_snip, "snippet", first_snip))
                     )
-            if not snippet_text:
-                snippet_text = str(struct_data.get("summary") or struct_data.get("text") or "")
+                if not snippet_text:
+                    snippet_text = str(struct_data.get("summary") or struct_data.get("text") or "")
 
             if filter_deprecated and is_deprecated_ppkht_source(
-                source_ref=f"{doc_id} {uri}",
+                source_ref=f"{doc_id} {chunk_name} {uri}",
                 title_or_section=title,
                 text=snippet_text,
                 check_text_strict=False,
@@ -716,7 +827,7 @@ class AgentSearchClient:
                 )
                 continue
 
-            # Skor relevans (jika model tidak memulangkan skor eksplisit, beri susunan menurun)
+            # Skor relevans (atau susunan kedudukan menurun jika model_scores tiada)
             score_raw = getattr(item, "model_scores", None)
             score = round(max(0.1, 1.0 - (rank_idx * 0.05)), 4)
             if isinstance(score_raw, dict) and "relevance_score" in score_raw:
@@ -724,6 +835,13 @@ class AgentSearchClient:
                     score = round(float(score_raw["relevance_score"]), 4)
                 except Exception:
                     pass
+            elif chunk is not None:
+                rel_meta = getattr(chunk, "relevance_score", None)
+                if rel_meta is not None:
+                    try:
+                        score = round(float(rel_meta), 4)
+                    except Exception:
+                        pass
 
             results_out.append(
                 SearchCitationResult(
@@ -737,7 +855,49 @@ class AgentSearchClient:
                     metadata=struct_data,
                 )
             )
-        return results_out
+
+        return SearchEngineResponse(
+            results=results_out,
+            summary_text=summary_text,
+            serving_config=serving_config,
+        )
+
+    def search_engine_with_summary(
+        self,
+        query: str,
+        *,
+        include_sop_store: bool = False,
+        authority_tier: Optional[Union[int, str, Sequence[Union[int, str]]]] = None,
+        page_size: int = 5,
+        filter_deprecated: bool = True,
+    ) -> SearchEngineResponse:
+        """Menjalankan carian peringkat Engine (`CHUNKS` + `SummarySpec` Bahasa Melayu)."""
+        self._last_search_summary = ""
+        if not query or not query.strip() or not self.is_active:
+            return SearchEngineResponse()
+
+        search_client = self._get_search_client()
+        if search_client is None:
+            return SearchEngineResponse()
+
+        authority_filter = _build_authority_filter(authority_tier)
+        try:
+            engine_resp = self._search_engine(
+                search_client=search_client,
+                query=query,
+                authority_filter=authority_filter,
+                page_size=page_size,
+                filter_deprecated=filter_deprecated,
+            )
+            self._last_search_summary = engine_resp.summary_text
+            return engine_resp
+        except Exception as exc:
+            logger.warning(
+                "SearchService Engine %s gagal (%s); meneruskan secara selamat.",
+                self.config.engine_id,
+                exc,
+            )
+            return SearchEngineResponse()
 
     def search_bkkm_and_puu(
         self,
@@ -748,40 +908,15 @@ class AgentSearchClient:
         page_size: int = 5,
         filter_deprecated: bool = True,
     ) -> List[SearchCitationResult]:
-        """Mencari garis panduan BKKM & PUU (`uip-rujukan-bkkm-v1`) dan opsyenal SOP SIP 2024."""
-        if not query or not query.strip() or not self.is_active:
-            return []
-
-        search_client = self._get_search_client()
-        if search_client is None:
-            return []
-
-        authority_filter = _build_authority_filter(authority_tier)
-        target_stores = [self.config.bkkm_data_store_id]
-        if include_sop_store and self.config.sop_data_store_id:
-            target_stores.append(self.config.sop_data_store_id)
-
-        combined: List[SearchCitationResult] = []
-        for store_id in target_stores:
-            try:
-                hits = self._search_single_data_store(
-                    search_client=search_client,
-                    data_store_id=store_id,
-                    query=query,
-                    authority_filter=authority_filter,
-                    page_size=page_size,
-                    filter_deprecated=filter_deprecated,
-                )
-                combined.extend(hits)
-            except Exception as exc:
-                logger.warning(
-                    "SearchService gagal untuk Data Store %s (%s); meneruskan secara selamat.",
-                    store_id,
-                    exc,
-                )
-
-        combined.sort(key=lambda r: r.relevance_score, reverse=True)
-        return combined[: page_size * len(target_stores)]
+        """Mencari garis panduan BKKM/PUU & korpus Engine (`CHUNKS` + `SummarySpec`)."""
+        engine_resp = self.search_engine_with_summary(
+            query=query,
+            include_sop_store=include_sop_store,
+            authority_tier=authority_tier,
+            page_size=page_size,
+            filter_deprecated=filter_deprecated,
+        )
+        return engine_resp.results[:page_size]
 
     # ------------------------------------------------------------------
     # (c) CheckGrounding (Ambang 0.80) untuk Audit Pra-TPR & Tanya Pakar UIP

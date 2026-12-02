@@ -126,6 +126,8 @@ def has_ppkht_2004_citation(item: Dict[str, Any]) -> bool:
         str(ans.get("alasan_keputusan") or ""),
         str(ans.get("sebab_tidak_menyalahi") or ""),
         str(ans.get("templat_ringkas") or ""),
+        str(item.get("agent_search_summary") or ""),
+        str(ans.get("agent_search_summary") or ""),
     ]
     for ch in ans.get("cadangan_pertuduhan") or []:
         if isinstance(ch, dict):
@@ -522,6 +524,7 @@ def _scenario_to_qa_record(
     grounding_dict: Dict[str, Any],
     grounding_score: Optional[float],
     dry_run: bool,
+    agent_search_summary: str = "",
 ) -> Dict[str, Any]:
     now_iso = datetime.now(timezone.utc).isoformat()
     rec_id = _stable_record_id(sc.source_dataset, sc.scenario_id, sc.question)
@@ -574,6 +577,7 @@ def _scenario_to_qa_record(
         "cache_status": "ACTIVE",
         "statutory_citations": citations,
         "bkkm_puu_citations": bkkm_dicts,
+        "agent_search_summary": agent_search_summary,
         "agent_search_grounding": grounding_dict,
     }
 
@@ -596,6 +600,7 @@ def _scenario_to_qa_record(
         "last_asked_at": now_iso,
         "source_dataset": sc.source_dataset,
         "grounding_score": grounding_score,
+        "agent_search_summary": agent_search_summary,
         "answer": answer_obj,
     }
 
@@ -658,13 +663,26 @@ def run_prewarm(
             continue
 
         assert client is not None
-        bkkm_hits = client.search_bkkm_and_puu(
-            query=sc.question,
-            include_sop_store=sc.include_sop_store,
-            authority_tier=None,
-            page_size=4,
-            filter_deprecated=True,
-        )
+        if hasattr(client, "search_engine_with_summary"):
+            search_resp = client.search_engine_with_summary(
+                query=sc.question,
+                include_sop_store=sc.include_sop_store,
+                authority_tier=None,
+                page_size=5,
+                filter_deprecated=True,
+            )
+            bkkm_hits = list(search_resp.results)
+            summary_text = str(search_resp.summary_text or "").strip()
+        else:
+            bkkm_hits = client.search_bkkm_and_puu(
+                query=sc.question,
+                include_sop_store=sc.include_sop_store,
+                authority_tier=None,
+                page_size=5,
+                filter_deprecated=True,
+            )
+            summary_text = str(getattr(client, "last_search_summary", "") or "").strip()
+
         combined_facts: List[Dict[str, Any]] = list(sc.facts)
         for hit in bkkm_hits:
             if hit.snippet:
@@ -679,7 +697,10 @@ def run_prewarm(
                     }
                 )
 
-        answer_candidate = "\n".join([sc.keputusan_tindakan, sc.alasan_keputusan]).strip()
+        candidate_parts = [sc.keputusan_tindakan, sc.alasan_keputusan]
+        if summary_text:
+            candidate_parts.append(summary_text)
+        answer_candidate = "\n".join(part for part in candidate_parts if part).strip()
         g_res = client.check_grounding(
             answer_candidate=answer_candidate,
             facts=combined_facts,
@@ -698,6 +719,7 @@ def run_prewarm(
             grounding_dict=g_res.to_dict(),
             grounding_score=score,
             dry_run=False,
+            agent_search_summary=summary_text,
         )
         if has_ppkht_2004_citation(record):
             rejected_ppkht += 1

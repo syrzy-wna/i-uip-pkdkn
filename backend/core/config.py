@@ -123,6 +123,10 @@ class Settings:
     )
     gcp_project_id: str = os.getenv("GCP_PROJECT_ID", "").strip()
     gcp_location: str = os.getenv("GCP_LOCATION", "global").strip() or "global"
+    agent_search_engine_id: str = (
+        os.getenv("AGENT_SEARCH_ENGINE_ID", "uip-agent-search-engine").strip()
+        or "uip-agent-search-engine"
+    )
     agent_search_statute_data_store_id: str = (
         os.getenv("AGENT_SEARCH_STATUTE_DATA_STORE_ID")
         or os.getenv("AGENT_SEARCH_STATUTE_STORE_ID")

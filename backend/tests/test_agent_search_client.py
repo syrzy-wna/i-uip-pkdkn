@@ -172,62 +172,109 @@ def test_search_bkkm_and_puu_with_authority_tier_and_optional_sop_store() -> Non
         enabled=True,
         project_id="proj-iuip-test",
         location="global",
+        engine_id="uip-agent-search-engine",
         bkkm_data_store_id="uip-rujukan-bkkm-v1",
         sop_data_store_id="uip-sop-sip-2024-v1",
     )
 
-    bkkm_doc = SimpleNamespace(
-        id="bkkm_gp_01",
-        struct_data={
-            "title": "Garis Panduan Penggredan Premis Makanan BKKM 2024",
-            "uri": "gs://iuip-bucket/03_rujukan_bkkm_puu/gp_premis_bkkm_2024.pdf",
-            "authority_tier": 3,
-        },
-        derived_struct_data={
-            "snippets": [{"snippet": "Premis makanan wajib mematuhi PPKM 2009 dan pensijilan BeSS."}]
-        },
+    bkkm_chunk_item = SimpleNamespace(
+        chunk=SimpleNamespace(
+            id="chunk_bkkm_01",
+            name=(
+                "projects/proj-iuip-test/locations/global/collections/default_collection"
+                "/dataStores/uip-rujukan-bkkm-v1/branches/default_branch"
+                "/documents/bkkm_gp_01/chunks/chunk_bkkm_01"
+            ),
+            content="Premis makanan wajib mematuhi PPKM 2009 dan pensijilan BeSS.",
+            document_metadata=SimpleNamespace(
+                uri="gs://iuip-bucket/03_rujukan_bkkm_puu/gp_premis_bkkm_2024.pdf",
+                title="Garis Panduan Penggredan Premis Makanan BKKM 2024",
+                struct_data={"authority_tier": 3},
+            ),
+        ),
+        model_scores={"relevance_score": 0.91},
     )
-    sop_doc = SimpleNamespace(
-        id="sop_umum_02_07",
-        struct_data={
-            "title": "UIP-UMUM-02-07 Penyediaan Kertas Siasatan (Pindaan 2024)",
-            "uri": "gs://iuip-bucket/02_sop_sip_2024/UIP-UMUM-02-07.md",
-            "authority_tier": 2,
-        },
-        derived_struct_data={
-            "snippets": [{"snippet": "Susunan Folio A hingga D Kertas Siasatan sebelum hantar TPR."}]
-        },
+    sop_chunk_item = SimpleNamespace(
+        chunk=SimpleNamespace(
+            id="chunk_sop_01",
+            name=(
+                "projects/proj-iuip-test/locations/global/collections/default_collection"
+                "/dataStores/uip-sop-sip-2024-v1/branches/default_branch"
+                "/documents/sop_umum_02_07/chunks/chunk_sop_01"
+            ),
+            content="Susunan Folio A hingga D Kertas Siasatan sebelum hantar TPR.",
+            document_metadata=SimpleNamespace(
+                uri="gs://iuip-bucket/02_sop_sip_2024/UIP-UMUM-02-07.md",
+                title="UIP-UMUM-02-07 Penyediaan Kertas Siasatan (Pindaan 2024)",
+                struct_data={"authority_tier": 2},
+            ),
+        ),
+        model_scores={"relevance_score": 0.87},
     )
 
     mock_search = MagicMock()
     mock_search.search.side_effect = [
-        SimpleNamespace(results=[SimpleNamespace(document=bkkm_doc, model_scores={"relevance_score": 0.91})]),
-        SimpleNamespace(results=[SimpleNamespace(document=bkkm_doc, model_scores={"relevance_score": 0.91})]),
-        SimpleNamespace(results=[SimpleNamespace(document=sop_doc, model_scores={"relevance_score": 0.87})]),
-        SimpleNamespace(results=[SimpleNamespace(document=bkkm_doc, model_scores={"relevance_score": 0.88})]),
-        SimpleNamespace(results=[SimpleNamespace(document=bkkm_doc, model_scores={"relevance_score": 0.85})]),
+        SimpleNamespace(
+            results=[bkkm_chunk_item],
+            summary=SimpleNamespace(summary_text="Premis makanan tertakluk kepada PPKM 2009."),
+        ),
+        SimpleNamespace(
+            results=[bkkm_chunk_item, sop_chunk_item],
+            summary=SimpleNamespace(
+                summary_text="Ringkasan BKKM & SOP: patuhi PPKM 2009 dan susun Folio A-D."
+            ),
+        ),
+        SimpleNamespace(results=[bkkm_chunk_item], summary=SimpleNamespace(summary_text="")),
+        SimpleNamespace(results=[bkkm_chunk_item, sop_chunk_item], summary=SimpleNamespace(summary_text="")),
     ]
 
     client = AgentSearchClient(config=cfg, search_client=mock_search)
-    # 1. Lalai authority_tier=None tidak menghantar penapis
+    # 1. Lalai authority_tier=None memanggil servingConfig Engine dengan CHUNKS + SummarySpec
     default_hits = client.search_bkkm_and_puu(
         query="penggredan premis makanan",
         include_sop_store=False,
         page_size=3,
     )
     assert len(default_hits) == 1
+    assert client.last_search_summary == "Premis makanan tertakluk kepada PPKM 2009."
+
     req_default = mock_search.search.call_args_list[0].kwargs["request"]
-    filter_default = req_default["filter"] if isinstance(req_default, dict) else req_default.filter
+    if isinstance(req_default, dict):
+        serving_cfg = req_default["serving_config"]
+        filter_default = req_default["filter"]
+        c_spec = req_default["content_search_spec"]
+        assert c_spec["search_result_mode"] == "CHUNKS"
+        assert "extractive_content_spec" not in c_spec
+        assert c_spec["summary_spec"] == {
+            "summary_result_count": 5,
+            "include_citations": True,
+            "language_code": "ms",
+        }
+    else:
+        serving_cfg = req_default.serving_config
+        filter_default = req_default.filter
+        c_spec = req_default.content_search_spec
+        assert "CHUNKS" in str(c_spec.search_result_mode)
+        assert c_spec.summary_spec.summary_result_count == 5
+        assert c_spec.summary_spec.include_citations is True
+        assert c_spec.summary_spec.language_code == "ms"
+        assert not getattr(c_spec, "extractive_content_spec", None)
+
+    assert (
+        serving_cfg
+        == "projects/proj-iuip-test/locations/global/collections/default_collection/engines/uip-agent-search-engine/servingConfigs/default_search"
+    )
     assert filter_default == ""
 
-    # 2. Carian bersama sop_store + alias string "TIER_3_BKKM_PUU" menormal ke integer 3
-    hits = client.search_bkkm_and_puu(
+    # 2. Carian Engine bersama summary_text + penormalan alias string "TIER_3_BKKM_PUU" -> integer 3
+    engine_resp = client.search_engine_with_summary(
         query="penggredan premis makanan dan susunan folio kertas siasatan",
         include_sop_store=True,
         authority_tier="TIER_3_BKKM_PUU",
         page_size=3,
     )
-
+    hits = engine_resp.results
+    assert engine_resp.summary_text == "Ringkasan BKKM & SOP: patuhi PPKM 2009 dan susun Folio A-D."
     assert len(hits) == 2
     assert hits[0].document_id == "bkkm_gp_01"
     assert hits[0].data_store_id == "uip-rujukan-bkkm-v1"
@@ -237,18 +284,17 @@ def test_search_bkkm_and_puu_with_authority_tier_and_optional_sop_store() -> Non
     assert hits[1].data_store_id == "uip-sop-sip-2024-v1"
     assert hits[1].authority_tier == "2"
 
-    # Sahkan penapis authority_tier integer dihantar dalam permintaan carian
     second_call_req = mock_search.search.call_args_list[1].kwargs["request"]
     filter_expr = second_call_req["filter"] if isinstance(second_call_req, dict) else second_call_req.filter
     assert filter_expr == "authority_tier = 3"
 
     # 3. Carian menggunakan integer eksplisit 3 & senarai [1, 2]
     client.search_bkkm_and_puu(query="rujukan puu", authority_tier=3, page_size=2)
-    req_int = mock_search.search.call_args_list[3].kwargs["request"]
+    req_int = mock_search.search.call_args_list[2].kwargs["request"]
     assert (req_int["filter"] if isinstance(req_int, dict) else req_int.filter) == "authority_tier = 3"
 
     client.search_bkkm_and_puu(query="statut sop", authority_tier=[1, 2], page_size=2)
-    req_multi = mock_search.search.call_args_list[4].kwargs["request"]
+    req_multi = mock_search.search.call_args_list[3].kwargs["request"]
     assert (req_multi["filter"] if isinstance(req_multi, dict) else req_multi.filter) == "(authority_tier = 1 OR authority_tier = 2)"
 
 
@@ -352,32 +398,44 @@ def test_rejects_deprecated_ppkht_2004_in_rerank_search_and_ingestion(tmp_path: 
     cleaned = client.rerank_candidates("larangan merokok", mixed, top_n=5)
     assert [c.chunk_id for c in cleaned] == ["ak852_s10"]
 
-    # (iii) Penolakan dalam search_bkkm_and_puu
+    # (iii) Penolakan dalam search_bkkm_and_puu (format result.chunk)
     cfg_on = AgentSearchConfig(enabled=True, project_id="proj-iuip-test")
-    deprecated_doc = SimpleNamespace(
-        id="uip_ppkht_02_16",
-        struct_data={
-            "title": "UIP-PPKHT-02-16 Penguatkuasaan PPKHT 2004",
-            "uri": "gs://iuip-bucket/sops_arkib_deprecated/UIP-PPKHT-02-16.md",
-            "authority_tier": "TIER_2_SOP_KKM_2024",
-        },
-        derived_struct_data={"snippets": [{"snippet": "Rujuk Peraturan 13 PPKHT 2004."}]},
+    deprecated_chunk_item = SimpleNamespace(
+        chunk=SimpleNamespace(
+            id="chunk_dep_01",
+            name=(
+                "projects/proj-iuip-test/locations/global/collections/default_collection"
+                "/dataStores/uip-sop-sip-2024-v1/branches/default_branch"
+                "/documents/uip_ppkht_02_16/chunks/chunk_dep_01"
+            ),
+            content="Rujuk Peraturan 13 PPKHT 2004.",
+            document_metadata=SimpleNamespace(
+                uri="gs://iuip-bucket/sops_arkib_deprecated/UIP-PPKHT-02-16.md",
+                title="UIP-PPKHT-02-16 Penguatkuasaan PPKHT 2004",
+                struct_data={"authority_tier": 2},
+            ),
+        )
     )
-    active_doc = SimpleNamespace(
-        id="ak852_rujukan_01",
-        struct_data={
-            "title": "Rujukan Pelaksanaan Akta 852 (2024)",
-            "uri": "gs://iuip-bucket/03_rujukan_bkkm_puu/akta852_2024.pdf",
-            "authority_tier": "TIER_3_BKKM_PUU",
-        },
-        derived_struct_data={"snippets": [{"snippet": "Pelaksanaan Notis Seksyen 47 Akta 852."}]},
+    active_chunk_item = SimpleNamespace(
+        chunk=SimpleNamespace(
+            id="chunk_act_01",
+            name=(
+                "projects/proj-iuip-test/locations/global/collections/default_collection"
+                "/dataStores/uip-rujukan-bkkm-v1/branches/default_branch"
+                "/documents/ak852_rujukan_01/chunks/chunk_act_01"
+            ),
+            content="Pelaksanaan Notis Seksyen 47 Akta 852.",
+            document_metadata=SimpleNamespace(
+                uri="gs://iuip-bucket/03_rujukan_bkkm_puu/akta852_2024.pdf",
+                title="Rujukan Pelaksanaan Akta 852 (2024)",
+                struct_data={"authority_tier": 3},
+            ),
+        )
     )
     mock_search = MagicMock()
     mock_search.search.return_value = SimpleNamespace(
-        results=[
-            SimpleNamespace(document=deprecated_doc),
-            SimpleNamespace(document=active_doc),
-        ]
+        results=[deprecated_chunk_item, active_chunk_item],
+        summary=SimpleNamespace(summary_text="Rujuk Seksyen 47 Akta 852."),
     )
     client_on = AgentSearchClient(config=cfg_on, search_client=mock_search)
     search_hits = client_on.search_bkkm_and_puu("larangan merokok")
@@ -740,56 +798,56 @@ def test_prewarm_qa_bank_dry_run_and_grounding_ppkht_gate(tmp_path: Path) -> Non
 
     cfg = AgentSearchConfig(enabled=True, project_id="proj-iuip-test", grounding_threshold=0.80)
     mock_search = MagicMock()
-    # Kes 1: bersih; Kes 2: menyuntik sitasi PPKHT 2004 walaupun skor tinggi; Kes 3: bersih
+    # Kes 1: bersih (chunk + summary_text BM); Kes 2: summary_text memetik PPKHT 2004; Kes 3: skor rendah < 0.80
     mock_search.search.side_effect = [
         SimpleNamespace(
             results=[
                 SimpleNamespace(
-                    document=SimpleNamespace(
-                        id="gp_852_ok",
-                        struct_data={"title": "Panduan Akta 852", "authority_tier": 3},
-                        derived_struct_data={"snippets": [{"snippet": "Seksyen 10(1) Akta 852 melarang pameran."}]},
+                    chunk=SimpleNamespace(
+                        id="c_852",
+                        name="projects/p/locations/global/collections/default_collection/dataStores/uip-statut-agc-v1/branches/default_branch/documents/gp_852_ok/chunks/c_852",
+                        content="Seksyen 10(1) Akta 852 melarang pameran terbuka produk merokok.",
+                        document_metadata=SimpleNamespace(
+                            uri="gs://bucket/data/akta/AKTA_852.pdf",
+                            title="Panduan Akta 852",
+                            struct_data={"authority_tier": 1},
+                        ),
                     )
                 )
-            ]
+            ],
+            summary=SimpleNamespace(
+                summary_text="Ringkasan Akta 852: Seksyen 10(1) melarang pameran terbuka di kaunter jualan."
+            ),
         ),
         SimpleNamespace(
             results=[
                 SimpleNamespace(
-                    document=SimpleNamespace(
-                        id="doc_leaked_ppkht",
-                        struct_data={"title": "Pekeliling Lama", "authority_tier": 3},
-                        derived_struct_data={"snippets": [{"snippet": "Rujuk P.U. (A) 324/2004."}]},
+                    chunk=SimpleNamespace(
+                        id="c_281",
+                        name="projects/p/locations/global/collections/default_collection/dataStores/uip-statut-agc-v1/branches/default_branch/documents/doc_clean_281/chunks/c_281",
+                        content="Perintah penutupan premis Seksyen 11 Akta Makanan 1983.",
+                        document_metadata=SimpleNamespace(
+                            uri="gs://bucket/data/akta/AKTA_281.pdf",
+                            title="Akta 281",
+                            struct_data={"authority_tier": 1},
+                        ),
                     )
                 )
-            ]
+            ],
+            summary=SimpleNamespace(
+                summary_text="Rujuk Peraturan 11 PPKHT 2004 [P.U. (A) 324/2004] secara salah."
+            ),
         ),
-        SimpleNamespace(results=[]),
+        SimpleNamespace(results=[], summary=SimpleNamespace(summary_text="Ringkasan Akta 154.")),
     ]
     mock_grounding = MagicMock()
     mock_grounding.check_grounding.side_effect = [
         SimpleNamespace(support_score=0.88, claims=[]),  # Lulus >= 0.80 & bebas PPKHT
-        SimpleNamespace(support_score=0.95, claims=[]),  # Ditolak sebab sitasi PPKHT 2004
+        SimpleNamespace(support_score=0.95, claims=[]),  # Ditolak sebab summary_text petik PPKHT 2004
         SimpleNamespace(support_score=0.72, claims=[]),  # Ditolak sebab < 0.80
     ]
 
-    # Nyahaktifkan penapis search dalam mock untuk buktikan penapis prewarm menolak sitasi PPKHT 2004
     client = AgentSearchClient(config=cfg, search_client=mock_search, grounding_client=mock_grounding)
-    client.search_bkkm_and_puu = lambda **kwargs: (  # type: ignore[method-assign]
-        [
-            SearchCitationResult(
-                document_id="gp_ppkht_leak",
-                title="Rujukan PPKHT 2004",
-                uri="gs://bucket/UIP-PPKHT-01-16.md",
-                snippet="Peraturan 11 PPKHT 2004 [P.U. (A) 324/2004].",
-                authority_tier="3",
-                data_store_id="uip-rujukan-bkkm-v1",
-                relevance_score=0.90,
-            )
-        ]
-        if "penutupan" in kwargs.get("query", "").lower()
-        else []
-    )
 
     out_live = tmp_path / "live_prewarm.json"
     live_res = run_prewarm(
@@ -806,5 +864,12 @@ def test_prewarm_qa_bank_dry_run_and_grounding_ppkht_gate(tmp_path: Path) -> Non
     assert live_res["summary"]["ppkht_2004_rejected_count"] == 1
     assert live_res["summary"]["rejected_grounding_count"] == 1
     assert live_res["summary"]["ppkht_2004_leaks"] == 0
-    assert live_res["qa_collection"][0]["answer"]["scenario_id"] == "MATRIX_AKTA_852_S10_1"
+    exported_rec = live_res["qa_collection"][0]
+    assert exported_rec["answer"]["scenario_id"] == "MATRIX_AKTA_852_S10_1"
+    assert (
+        exported_rec["agent_search_summary"]
+        == "Ringkasan Akta 852: Seksyen 10(1) melarang pameran terbuka di kaunter jualan."
+    )
+    assert exported_rec["answer"]["agent_search_summary"] == exported_rec["agent_search_summary"]
     assert has_ppkht_2004_citation({"akta_disyorkan": "PPKHT 2004"}) is True
+    assert has_ppkht_2004_citation({"agent_search_summary": "Peraturan 11 PPKHT 2004"}) is True
