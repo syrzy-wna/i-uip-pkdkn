@@ -58,6 +58,7 @@ COPY data/sop_kkm_2024/sop_bundle_aktif_context_cache.txt /app/data/sop_kkm_2024
 COPY data/sop_kkm_2024/pekeliling_rujukan.json /app/data/sop_kkm_2024/pekeliling_rujukan.json
 COPY data/sop_kkm_2024/sops_aktif/ /app/data/sop_kkm_2024/sops_aktif/
 COPY data/sop_kkm_2024/sops_structured/ /app/data/sop_kkm_2024/sops_structured/
+COPY data/rujukan/ /app/data/rujukan/
 COPY scripts/ /app/scripts/
 COPY deploy/ /app/deploy/
 
