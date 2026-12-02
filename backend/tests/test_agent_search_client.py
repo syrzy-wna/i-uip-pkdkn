@@ -38,6 +38,13 @@ from scripts.prewarm_qa_bank_agent_search import (
     has_ppkht_2004_citation,
     run_prewarm,
 )
+from scripts.prewarm_wave2_bkkm_and_field import (
+    DEFAULT_EXISTING_BANK_PATH,
+    DEFAULT_INVENTORY_PATH,
+    merge_into_qa_bank,
+    record_or_question_has_ppkht_2004,
+    run_wave2_prewarm,
+)
 
 
 @dataclass
@@ -895,3 +902,295 @@ def test_prewarm_qa_bank_dry_run_and_grounding_ppkht_gate(tmp_path: Path) -> Non
     )
     assert matched_sim is not None
     assert matched_sim["id"] == exported_rec["id"]
+
+
+# ---------------------------------------------------------------------------
+# 10. Ujian Gelombang 2 (BKKM/PUU, Baki Matriks, Bahasa Pasar & Anti-429 Merge)
+# ---------------------------------------------------------------------------
+def test_prewarm_wave2_dry_run_sources_and_zero_ppkht_leaks() -> None:
+    existing_path = PKG_ROOT / DEFAULT_EXISTING_BANK_PATH
+    before_bytes = existing_path.read_bytes() if existing_path.exists() else None
+
+    res = run_wave2_prewarm(
+        matrix_path=PKG_ROOT / DEFAULT_MATRIX_PATH,
+        existing_bank_path=existing_path,
+        inventory_path=PKG_ROOT / DEFAULT_INVENTORY_PATH,
+        merge_into_path=existing_path,  # mesti diabaikan dalam mod --dry-run
+        grounding_threshold=0.68,
+        workers=2,
+        dry_run=True,
+    )
+    assert res["dry_run"] is True
+    assert res["grounding_threshold"] == pytest.approx(0.68)
+    counts = res["summary"]["counts_by_source"]
+    assert counts["master_offences_matrix"] >= 95
+    assert counts["bkkm_puu_drive"] >= 200
+    assert 80 <= counts["field_slang_ppkp"] <= 100
+    assert res["summary"]["exported_count"] == res["summary"]["total_scenarios_loaded"]
+    assert res["summary"]["ppkht_2004_leaks"] == 0
+    if before_bytes is not None:
+        assert existing_path.read_bytes() == before_bytes
+
+
+def test_prewarm_wave2_threshold_override_429_retry_ppkht_block_and_atomic_merge(
+    tmp_path: Path,
+) -> None:
+    from backend.core.database import UIPDatabase
+
+    # Bank sedia ada: 2 rekod (1 rekod AKTA_852_S3_1 sudah wujud supaya ditapis daripada baki matriks)
+    bank_file = tmp_path / "prewarmed_qa_bank.json"
+    existing_records = [
+        {
+            "id": "qa-pw-existing-1",
+            "question": "Apakah seksyen bagi kesalahan produk tembakau tidak berdaftar S.3(1)?",
+            "akta_group": "Akta 852",
+            "akta_disyorkan": "Akta 852",
+            "tajuk_nasihat": "S.3(1) Akta 852",
+            "keputusan_tindakan": "BUKA IP",
+            "alasan_ringkas": "Seksyen 3(1) Akta 852.",
+            "seksyen_utama": "Seksyen 3(1) Akta 852",
+            "sesuai_buka_ip": True,
+            "is_ai_answered": False,
+            "is_scenario_click": False,
+            "engine_used": "Prewarm Gelombang 1",
+            "statute_library_version": "AGC-VERBATIM-2026-V1",
+            "cache_status": "ACTIVE",
+            "source_dataset": "master_offences_matrix",
+            "answer": {
+                "scenario_id": "MATRIX_AKTA_852_S3_1",
+                "akta_disyorkan": "Akta 852",
+                "keputusan_tindakan": "BUKA IP",
+                "alasan_keputusan": "Seksyen 3(1) Akta 852.",
+                "statute_library_version": "AGC-VERBATIM-2026-V1",
+                "cache_status": "ACTIVE",
+            },
+        },
+        {
+            "id": "qa-pw-existing-2",
+            "question": "Soalan sedia ada yang mesti dikekalkan 100 peratus utuh?",
+            "akta_group": "Akta 281",
+            "akta_disyorkan": "Akta 281",
+            "tajuk_nasihat": "Seksyen 11 Akta 281",
+            "keputusan_tindakan": "PERINTAH TUTUP",
+            "alasan_ringkas": "Seksyen 11 Akta 281.",
+            "seksyen_utama": "Seksyen 11 Akta 281",
+            "sesuai_buka_ip": True,
+            "is_ai_answered": False,
+            "is_scenario_click": False,
+            "engine_used": "Prewarm Gelombang 1",
+            "statute_library_version": "AGC-VERBATIM-2026-V1",
+            "cache_status": "ACTIVE",
+            "source_dataset": "golden_eval_scenarios",
+            "answer": {
+                "scenario_id": "EVAL-99",
+                "akta_disyorkan": "Akta 281",
+                "keputusan_tindakan": "PERINTAH TUTUP",
+                "alasan_keputusan": "Seksyen 11 Akta 281.",
+                "statute_library_version": "AGC-VERBATIM-2026-V1",
+                "cache_status": "ACTIVE",
+            },
+        },
+    ]
+    bank_file.write_text(
+        json.dumps(
+            {"schema_version": "qa_collection_prewarm_v1", "qa_collection": existing_records},
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
+
+    matrix_file = tmp_path / "matrix.json"
+    matrix_file.write_text(
+        json.dumps(
+            [
+                {
+                    "offence_id": "AKTA_852_S3_1",
+                    "statute_id": "AKTA_852",
+                    "offence_section": "Seksyen 3(1)",
+                    "offence_title": "Produk tembakau tidak berdaftar",
+                    "mandatory_elements": [],
+                    "penalty_section": "Seksyen 3(2)",
+                    "penalty_first_offence": {"verbatim_penalty": "Denda RM20,000"},
+                    "compound_info": {"is_compoundable": False},
+                },
+                {
+                    "offence_id": "AKTA_852_S10_1",
+                    "statute_id": "AKTA_852",
+                    "offence_section": "Seksyen 10(1)",
+                    "offence_title": "Mempamerkan produk merokok secara terbuka",
+                    "mandatory_elements": [],
+                    "penalty_section": "Seksyen 10(2)",
+                    "penalty_first_offence": {"verbatim_penalty": "Denda RM20,000"},
+                    "compound_info": {"is_compoundable": False},
+                },
+                {
+                    "offence_id": "AKTA_281_S13",
+                    "statute_id": "AKTA_281",
+                    "offence_section": "Seksyen 13",
+                    "offence_title": "Menjual makanan beracun memudaratkan kesihatan",
+                    "mandatory_elements": [],
+                    "penalty_section": "Seksyen 13",
+                    "penalty_first_offence": {"verbatim_penalty": "Denda RM100,000"},
+                    "compound_info": {"is_compoundable": False},
+                },
+            ],
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
+
+    inv_file = tmp_path / "drive_inv.json"
+    inv_file.write_text(
+        json.dumps(
+            {
+                "drive_files": [
+                    {
+                        "drive_id": "drv_puu_01",
+                        "title": "Surat Penjelasan PUU KKM mengenai MJA.pdf",
+                        "top_subfolder": "Pandangan PUU KKM",
+                        "folder_path": "Rujukan/Pandangan PUU KKM",
+                        "target_data_store": "uip-rujukan-bkkm-v1",
+                        "index_in_manifest": True,
+                    }
+                ]
+            },
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
+
+    # Set config lalai kepada 0.80 untuk membuktikan --grounding-threshold=0.68 benar-benar menimpa lalai
+    cfg = AgentSearchConfig(enabled=True, project_id="proj-iuip-test", grounding_threshold=0.80)
+    mock_search = MagicMock()
+    # Jumlah senario dengan limit_per_source=1:
+    #   - 1 missing matrix (AKTA_852_S10_1) -> search sekali (lulus 0.71 >= 0.68)
+    #   - 1 bkkm_puu_drive -> kena 429 sekali, retry & dapat chunk bersih -> grounding kena 429 sekali, retry & dapat 0.64 (< 0.68 ditolak)
+    #   - 1 field_slang_ppkp -> summary_text memetik PPKHT 2004 -> ditolak walaupun skor 0.96
+    mock_search.search.side_effect = [
+        SimpleNamespace(
+            results=[
+                SimpleNamespace(
+                    chunk=SimpleNamespace(
+                        id="c_852_10",
+                        name="projects/p/locations/global/collections/default_collection/dataStores/uip-statut-agc-v1/branches/default_branch/documents/ak852_s10/chunks/c_852_10",
+                        content="Seksyen 10(1) Akta 852 melarang pameran produk merokok secara terbuka.",
+                        document_metadata=SimpleNamespace(
+                            uri="gs://b/data/akta/AKTA_852.pdf",
+                            title="Akta 852",
+                            struct_data={"authority_tier": 1},
+                        ),
+                    )
+                )
+            ],
+            summary=SimpleNamespace(summary_text="Seksyen 10(1) Akta 852 melarang pameran terbuka produk merokok."),
+        ),
+        RuntimeError("429 RATE_LIMIT_EXCEEDED quota exhausted"),
+        SimpleNamespace(
+            results=[
+                SimpleNamespace(
+                    chunk=SimpleNamespace(
+                        id="c_mja",
+                        name="projects/p/locations/global/collections/default_collection/dataStores/uip-rujukan-bkkm-v1/branches/default_branch/documents/puu_mja/chunks/c_mja",
+                        content="Penjelasan PUU KKM berhubung Mesin Jual Air (MJA) di bawah Peraturan 360C PPM 1985.",
+                        document_metadata=SimpleNamespace(
+                            uri="gs://b/03_rujukan_bkkm_puu/mja.pdf",
+                            title="Surat Penjelasan PUU KKM mengenai MJA.pdf",
+                            struct_data={"authority_tier": 3},
+                        ),
+                    )
+                )
+            ],
+            summary=SimpleNamespace(summary_text="Tuntutan tidak lengkap terhadap dokumen MJA."),
+        ),
+        SimpleNamespace(
+            results=[
+                SimpleNamespace(
+                    chunk=SimpleNamespace(
+                        id="c_ppkht_bad",
+                        name="projects/p/locations/global/collections/default_collection/dataStores/uip-statut-agc-v1/branches/default_branch/documents/ak342/chunks/c_ppkht_bad",
+                        content="Tindakan di bawah Akta 342.",
+                        document_metadata=SimpleNamespace(
+                            uri="gs://b/data/akta/AKTA_342.pdf",
+                            title="Akta 342",
+                            struct_data={"authority_tier": 1},
+                        ),
+                    )
+                )
+            ],
+            summary=SimpleNamespace(summary_text="Sila guna Peraturan 11 PPKHT 2004 [P.U. (A) 324/2004]."),
+        ),
+    ]
+    mock_grounding = MagicMock()
+    mock_grounding.check_grounding.side_effect = [
+        SimpleNamespace(support_score=0.71, claims=[]),  # Lulus sebab 0.71 >= 0.68 (< 0.80)
+        RuntimeError("429 RESOURCE_EXHAUSTED"),
+        SimpleNamespace(support_score=0.64, claims=[]),  # Ditolak sebab 0.64 < 0.68
+        SimpleNamespace(support_score=0.96, claims=[]),  # Ditolak sebab summary_text petik PPKHT 2004
+    ]
+
+    sleep_calls: list[float] = []
+    client = AgentSearchClient(config=cfg, search_client=mock_search, grounding_client=mock_grounding)
+
+    wave2_res = run_wave2_prewarm(
+        matrix_path=matrix_file,
+        existing_bank_path=bank_file,
+        inventory_path=inv_file,
+        merge_into_path=bank_file,
+        client=client,
+        grounding_threshold=0.68,
+        workers=1,
+        limit_per_source=1,
+        dry_run=False,
+        max_retries=3,
+        retry_base_delay=0.5,
+        sleep_fn=sleep_calls.append,
+    )
+
+    # Sahkan 0.68 menimpa 0.80 dalam panggilan CheckGrounding
+    for call in mock_grounding.check_grounding.call_args_list:
+        req = call.kwargs["request"]
+        thresh = req["grounding_spec"]["citation_threshold"] if isinstance(req, dict) else req.grounding_spec.citation_threshold
+        assert thresh == pytest.approx(0.68)
+
+    assert len(sleep_calls) == 2
+    assert wave2_res["summary"]["retries_429_count"] == 2
+    assert wave2_res["summary"]["exported_count"] == 1
+    assert wave2_res["summary"]["rejected_grounding_count"] == 1
+    assert wave2_res["summary"]["ppkht_2004_rejected_count"] == 1
+    assert wave2_res["summary"]["ppkht_2004_leaks"] == 0
+
+    merge_sum = wave2_res["merge_summary"]
+    assert merge_sum == {
+        "target_path": str(bank_file),
+        "initial_count": 2,
+        "added_count": 1,
+        "skipped_duplicates": 0,
+        "skipped_ppkht": 0,
+        "final_count": 3,
+    }
+    assert not bank_file.with_name("prewarmed_qa_bank.json.tmp").exists()
+
+    # Panggil merge_into_qa_bank sekali lagi dengan rekod sama + rekod PPKHT untuk sahkan anti-duplikat & anti-PPKHT
+    second_merge = merge_into_qa_bank(
+        bank_file,
+        wave2_res["qa_collection"]
+        + [{"id": "bad_q", "question": "Soalan PPKHT 2004 [P.U. (A) 324/2004]?"}],
+        grounding_threshold=0.68,
+    )
+    assert second_merge["added_count"] == 0
+    assert second_merge["skipped_duplicates"] == 1
+    assert second_merge["skipped_ppkht"] == 1
+    assert second_merge["final_count"] == 3
+    assert record_or_question_has_ppkht_2004({"question": "Guna Peraturan 11 PPKHT 2004?"}) is True
+
+    # Sahkan seed_prewarmed_qa_bank memuatkan kesemua 3 rekod ke Soalan Terdahulu & find_similar_answered_question
+    seed_db = UIPDatabase(db_path=tmp_path / "wave2_seed.db")
+    seeded = seed_db.seed_prewarmed_qa_bank(bank_file)
+    assert seeded == {"loaded": 3, "inserted": 3, "skipped": 0}
+    listed = seed_db.list_advisor_answered_questions()
+    assert listed["total_questions"] == 3
+    matched = seed_db.find_similar_answered_question(
+        wave2_res["qa_collection"][0]["question"], akta_hint="Akta 852"
+    )
+    assert matched is not None
+    assert matched["id"] == wave2_res["qa_collection"][0]["id"]

@@ -51,6 +51,29 @@ DEPRECATED_PPKHT_CONTENT_PATTERNS = (
 )
 
 
+def is_rate_limit_error(exc: Exception) -> bool:
+    """Mengesan sama ada pengecualian API berpunca daripada had kadar HTTP 429 / quota."""
+    code = getattr(exc, "code", None)
+    if callable(code):
+        try:
+            code = code()
+        except Exception:
+            code = None
+    code_str = str(code or "").upper()
+    msg_up = f"{type(exc).__name__} {exc} {code_str}".upper()
+    return any(
+        tok in msg_up
+        for tok in (
+            "429",
+            "RATE_LIMIT_EXCEEDED",
+            "RESOURCE_EXHAUSTED",
+            "TOOMANYREQUESTS",
+            "TOO MANY REQUESTS",
+            "QUOTA EXCEEDED",
+        )
+    )
+
+
 def _env_bool(name: str, default: bool = False) -> bool:
     raw = os.getenv(name)
     if raw is None:
@@ -870,6 +893,7 @@ class AgentSearchClient:
         authority_tier: Optional[Union[int, str, Sequence[Union[int, str]]]] = None,
         page_size: int = 5,
         filter_deprecated: bool = True,
+        raise_on_rate_limit: bool = False,
     ) -> SearchEngineResponse:
         """Menjalankan carian peringkat Engine (`CHUNKS` + `SummarySpec` Bahasa Melayu)."""
         self._last_search_summary = ""
@@ -892,6 +916,8 @@ class AgentSearchClient:
             self._last_search_summary = engine_resp.summary_text
             return engine_resp
         except Exception as exc:
+            if raise_on_rate_limit and is_rate_limit_error(exc):
+                raise
             logger.warning(
                 "SearchService Engine %s gagal (%s); meneruskan secara selamat.",
                 self.config.engine_id,
@@ -928,6 +954,7 @@ class AgentSearchClient:
         *,
         threshold: Optional[float] = None,
         context_label: str = "Tanya Pakar UIP",
+        raise_on_rate_limit: bool = False,
     ) -> GroundingCheckResult:
         """Menyemak sokongan fakta bagi jawapan menggunakan `GroundedGenerationService`.
 
@@ -1082,6 +1109,8 @@ class AgentSearchClient:
                 context_label=context_label,
             )
         except Exception as exc:
+            if raise_on_rate_limit and is_rate_limit_error(exc):
+                raise
             logger.warning(
                 "GroundedGenerationService.check_grounding gagal (%s); fallback selamat.",
                 exc,
