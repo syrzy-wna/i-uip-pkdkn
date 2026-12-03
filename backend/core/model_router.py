@@ -1041,6 +1041,7 @@ class UIPModelRouter:
             query=f"{akta_utama} kesalahan hukuman pertuduhan {redaction.redacted_text[:450]}",
             akta_filter=None if akta_utama == "Semua" else akta_utama,
             top_k=4,
+            use_remote_reranker=not fast_mode,
         )
 
         citations_dict = [

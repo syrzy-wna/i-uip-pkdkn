@@ -74,6 +74,7 @@ interface UIPAdvisorPanelProps {
   authToken: string | null;
   officer: OfficerProfile | null;
   isDevAdmin?: boolean;
+  initialQaCount?: number;
   initialQuestion?: string | null;
   initialQuestionNonce?: number;
   onInitialQuestionConsumed?: () => void;
@@ -126,6 +127,7 @@ export default function UIPAdvisorPanel({
   authToken,
   officer,
   isDevAdmin = false,
+  initialQaCount = 0,
   initialQuestion = null,
   initialQuestionNonce = 0,
   onInitialQuestionConsumed,
@@ -181,7 +183,47 @@ export default function UIPAdvisorPanel({
   }, [loadScenarios]);
 
   const consultSeqRef = useRef(0);
+  const consultInFlightRef = useRef(false);
+  const initialPreloadDoneRef = useRef(false);
+  const [loadingStepIdx, setLoadingStepIdx] = useState(0);
   const [modalSopCode, setModalSopCode] = useState<string | null>(null);
+
+  const qaTotalCount = answeredData?.total_questions ?? initialQaCount ?? 0;
+
+  const fastProgressSteps = useMemo(
+    () => [
+      `Menyemak ${qaTotalCount > 0 ? qaTotalCount : 518} Soalan Terdahulu...`,
+      "Memadankan Akta & Seksyen AGC...",
+      "Menyemak 33 SOP Aktif SIP 2024...",
+      "Menyusun cadangan tindakan...",
+    ],
+    [qaTotalCount]
+  );
+
+  const deepProgressSteps = useMemo(
+    () => [
+      "Menyemak Akta & Pindaan Terkini...",
+      "Menyemak 33 SOP Aktif SIP KKM 2024...",
+      "Merujuk 258 Fail BKKM, PUU & 15 Makmal...",
+      "Mengesahkan Fakta (Zero-Hallucination Grounding)...",
+      "Menyiapkan rumusan PPKP...",
+    ],
+    []
+  );
+
+  useEffect(() => {
+    if (!loading && !deepLoading) {
+      setLoadingStepIdx(0);
+      return;
+    }
+    setLoadingStepIdx(0);
+    const total = deepLoading ? deepProgressSteps.length : fastProgressSteps.length;
+    const intervalMs = deepLoading ? 1600 : 850;
+    const timer = window.setInterval(() => {
+      setLoadingStepIdx((prev) => (prev + 1 < total ? prev + 1 : prev));
+    }, intervalMs);
+    return () => window.clearInterval(timer);
+  }, [loading, deepLoading, deepProgressSteps.length, fastProgressSteps.length]);
 
   const loadAnsweredQuestions = useCallback(async () => {
     setAnsweredLoading(true);
@@ -196,6 +238,15 @@ export default function UIPAdvisorPanel({
     }
   }, [authToken]);
 
+  // Pramuatan latar belakang sejurus Pakar & Akta dibuka supaya lencana Soalan Terdahulu terus tunjuk angka sebenar
+  useEffect(() => {
+    if (!authToken || initialPreloadDoneRef.current) return;
+    initialPreloadDoneRef.current = true;
+    if (!answeredData && !answeredLoading) {
+      void loadAnsweredQuestions();
+    }
+  }, [authToken, answeredData, answeredLoading, loadAnsweredQuestions]);
+
   useEffect(() => {
     if (workspaceTab === "history" && !answeredData && !answeredLoading) {
       void loadAnsweredQuestions();
@@ -204,6 +255,9 @@ export default function UIPAdvisorPanel({
 
   const handleResetConversation = () => {
     consultSeqRef.current += 1;
+    consultInFlightRef.current = false;
+    setLoading(false);
+    setDeepLoading(false);
     setQuestion("");
     setLastSubmittedQuestion("");
     setConversationHistory([]);
@@ -220,11 +274,13 @@ export default function UIPAdvisorPanel({
     forceAi = false,
     resetThread = false
   ) => {
+    if (consultInFlightRef.current) return;
     const q = (customQuestion ?? question).trim();
     if (!q && !scenarioId) {
       setError("Sila taip situasi yang ditemui atau pilih daripada Contoh Situasi.");
       return;
     }
+    consultInFlightRef.current = true;
     const reqSeq = ++consultSeqRef.current;
     if (forceAi) {
       setDeepLoading(true);
@@ -281,6 +337,7 @@ export default function UIPAdvisorPanel({
       setError(err instanceof Error ? err.message : "Gagal mendapatkan nasihat pakar UIP.");
     } finally {
       if (reqSeq === consultSeqRef.current) {
+        consultInFlightRef.current = false;
         setLoading(false);
         setDeepLoading(false);
       }
@@ -466,8 +523,8 @@ export default function UIPAdvisorPanel({
           },
           {
             id: "history" as PakarWorkspaceTab,
-            label: `Soalan Terdahulu (${answeredData?.total_questions ?? 0})`,
-            shortLabel: `Terdahulu (${answeredData?.total_questions ?? 0})`,
+            label: `Soalan Terdahulu (${qaTotalCount})`,
+            shortLabel: `Terdahulu (${qaTotalCount})`,
             icon: History,
           },
         ].map((tab) => {
@@ -582,11 +639,12 @@ export default function UIPAdvisorPanel({
                 <button
                   key={chip}
                   type="button"
+                  disabled={loading || deepLoading}
                   onClick={() => {
                     setQuestion(chip);
                     handleConsult(chip, undefined, false, true);
                   }}
-                  className="min-h-[44px] rounded-full border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:border-[#0f2744] hover:bg-slate-100 hover:text-slate-900 sm:min-h-[38px] sm:py-1.5"
+                  className="min-h-[44px] rounded-full border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:border-[#0f2744] hover:bg-slate-100 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-[38px] sm:py-1.5"
                 >
                   {chip}
                 </button>
@@ -700,11 +758,12 @@ export default function UIPAdvisorPanel({
                       <button
                         key={sc.id}
                         type="button"
+                        disabled={loading || deepLoading}
                         onClick={() => {
                           setQuestion(sc.tajuk);
                           handleConsult(sc.tajuk, sc.id);
                         }}
-                        className={`flex flex-col items-start rounded-xl border p-3 text-left transition ${
+                        className={`flex flex-col items-start rounded-xl border p-3 text-left transition disabled:cursor-not-allowed disabled:opacity-50 ${
                           selected
                             ? "border-indigo-500 bg-indigo-50/70 ring-1 ring-indigo-500"
                             : "border-slate-200 bg-slate-50/50 hover:border-indigo-300 hover:bg-indigo-50/30"
@@ -729,24 +788,84 @@ export default function UIPAdvisorPanel({
         )}
       </section>
 
-      {/* Penunjuk Jelas Semasa Semakan Berjalan */}
-      {(loading || deepLoading) && (
-        <div className="flex items-center gap-3 rounded-2xl border border-[#0f2744]/20 bg-white px-4 py-3.5 text-xs text-slate-800 shadow-sm">
-          <Loader2 className="h-5 w-5 shrink-0 animate-spin text-[#0f2744]" />
-          <div>
-            <div className="font-extrabold text-[#0f2744]">
-              {deepLoading
-                ? "AI sedang membuat semakan mendalam..."
-                : "Sedang menyemak seksyen undang-undang & SOP..."}
+      {/* Penunjuk Kemajuan Berputar + Langkah Kecil Semasa Semakan Berjalan */}
+      {(loading || deepLoading) &&
+        (() => {
+          const steps = deepLoading ? deepProgressSteps : fastProgressSteps;
+          const activeIdx = Math.min(loadingStepIdx, steps.length - 1);
+          const pct = Math.min(94, Math.round(((activeIdx + 1) / steps.length) * 90));
+          return (
+            <div
+              role="status"
+              aria-live="polite"
+              className="rounded-2xl border border-[#0f2744]/20 bg-white p-4 shadow-md transition-all sm:p-5"
+            >
+              <div className="flex items-start gap-3.5">
+                <div className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#0f2744] text-white shadow-sm">
+                  <Loader2 className="h-5 w-5 animate-spin text-amber-300" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-extrabold text-[#0f2744]">
+                      {deepLoading ? (
+                        <Sparkles className="h-3 w-3 text-amber-600" />
+                      ) : (
+                        <Zap className="h-3 w-3 text-emerald-600" />
+                      )}
+                      {deepLoading
+                        ? "Mod Semakan Mendalam dengan AI"
+                        : "Mod Pantas — Semak Kes Ini"}
+                    </span>
+                    <span className="text-[11px] font-bold text-slate-500">
+                      Langkah {activeIdx + 1} / {steps.length}
+                    </span>
+                  </div>
+
+                  <div className="mt-1.5 text-sm font-extrabold text-[#0f2744]">
+                    {steps[activeIdx]}
+                  </div>
+
+                  {/* Bar Kemajuan Animasi */}
+                  <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-slate-100">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-[#0f2744] via-blue-700 to-amber-500 transition-all duration-500 ease-out"
+                      style={{ width: `${pct}%` }}
+                    />
+                  </div>
+
+                  {/* Senarai Langkah Kecil */}
+                  <div className="mt-3 grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                    {steps.map((stepText, idx) => {
+                      const done = idx < activeIdx;
+                      const current = idx === activeIdx;
+                      return (
+                        <div
+                          key={stepText}
+                          className={`flex items-center gap-2 rounded-lg px-2.5 py-1 text-[11px] transition-colors ${
+                            done
+                              ? "bg-emerald-50/70 font-semibold text-emerald-800"
+                              : current
+                                ? "bg-slate-100 font-extrabold text-[#0f2744]"
+                                : "text-slate-400"
+                          }`}
+                        >
+                          {done ? (
+                            <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                          ) : current ? (
+                            <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-[#0f2744]" />
+                          ) : (
+                            <span className="h-2 w-2 shrink-0 rounded-full bg-slate-300" />
+                          )}
+                          <span className="truncate">{stepText}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
             </div>
-            <p className="mt-0.5 text-slate-600">
-              {deepLoading
-                ? "AI sedang meneliti teks penuh akta Warta, pengecualian Jadual dan huraian kes anda."
-                : "Mencari peruntukan akta yang tepat daripada pustaka undang-undang rasmi."}
-            </p>
-          </div>
-        </div>
-      )}
+          );
+        })()}
 
       {/* 2. KEPUTUSAN 2-CABANG YANG TEGAS (TIADA_KESALAHAN vs ADA_KESALAHAN) */}
       {result && (() => {

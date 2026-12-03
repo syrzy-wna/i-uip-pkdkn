@@ -456,6 +456,10 @@ def get_status(
     payload["statute_library_version"] = get_legal_library().statute_library_version
     payload["agent_search_enabled"] = bool(settings.enable_agent_search)
     try:
+        payload["qa_collection_count"] = db_service.get_advisor_qa_count()
+    except Exception:
+        payload["qa_collection_count"] = 0
+    try:
         from backend.services.sop_brain import get_sop_brain
 
         payload["sop_brain"] = get_sop_brain().get_status_summary()
@@ -1539,7 +1543,7 @@ def list_advisor_scenarios(
 def list_advisor_answered_questions(
     akta: Optional[str] = Query(default=None),
     q: Optional[str] = Query(default=None),
-    limit: int = Query(default=120, ge=1, le=200),
+    limit: int = Query(default=150, ge=1, le=600),
     _officer: Dict[str, Any] = Depends(_require_authenticated_officer),
 ) -> Dict[str, Any]:
     return db_service.list_advisor_answered_questions(

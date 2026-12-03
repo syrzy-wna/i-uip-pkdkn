@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
   ArrowRight,
@@ -36,6 +36,7 @@ import OnboardingCardsModal from "@/components/OnboardingCardsModal";
 import SplashScreenModal from "@/components/SplashScreenModal";
 import TopNavbar, { type ActiveAppMode } from "@/components/TopNavbar";
 import UIPAdvisorPanel, { type PakarWorkspaceTab } from "@/components/UIPAdvisorPanel";
+import WhatsNewModal, { WHATS_NEW_STORAGE_KEY } from "@/components/WhatsNewModal";
 
 const AppGuidePanel = dynamic(() => import("@/components/AppGuidePanel"), { ssr: false });
 const DevConsoleModal = dynamic(() => import("@/components/DevConsoleModal"), { ssr: false });
@@ -470,6 +471,9 @@ export default function UIPCommandPage() {
   >("google");
   const [onboardingOpen, setOnboardingOpen] = useState(false);
   const [onboardingDontShow, setOnboardingDontShow] = useState(false);
+  const [whatsNewOpen, setWhatsNewOpen] = useState(false);
+  const [whatsNewDontShow, setWhatsNewDontShow] = useState(true);
+  const whatsNewAutoEvaluatedRef = useRef(false);
 
   const [authToken, setAuthToken] = useState<string | null>(null);
   const [officer, setOfficer] = useState<OfficerProfile | null>(null);
@@ -524,6 +528,33 @@ export default function UIPCommandPage() {
       setOnboardingDontShow(window.localStorage.getItem(getOnboardingHideKey(officer)) === "1");
     }
     setOnboardingOpen(true);
+  };
+
+  const handleToggleWhatsNewDontShow = (val: boolean) => {
+    setWhatsNewDontShow(val);
+    if (typeof window !== "undefined") {
+      if (val) window.localStorage.setItem(WHATS_NEW_STORAGE_KEY, "1");
+      else window.localStorage.removeItem(WHATS_NEW_STORAGE_KEY);
+    }
+  };
+
+  const handleCloseWhatsNew = () => {
+    if (typeof window !== "undefined") {
+      if (whatsNewDontShow) {
+        window.localStorage.setItem(WHATS_NEW_STORAGE_KEY, "1");
+      } else {
+        window.localStorage.removeItem(WHATS_NEW_STORAGE_KEY);
+      }
+      window.sessionStorage.setItem(WHATS_NEW_STORAGE_KEY, "1");
+    }
+    setWhatsNewOpen(false);
+  };
+
+  const handleOpenWhatsNewManual = () => {
+    if (typeof window !== "undefined") {
+      setWhatsNewDontShow(window.localStorage.getItem(WHATS_NEW_STORAGE_KEY) === "1");
+    }
+    setWhatsNewOpen(true);
   };
 
   const confirmDiscardIfDirty = useCallback(() => {
@@ -617,6 +648,8 @@ export default function UIPCommandPage() {
       setSettingsOpen(false);
       setDevConsoleOpen(false);
       setOnboardingOpen(false);
+      setWhatsNewOpen(false);
+      whatsNewAutoEvaluatedRef.current = false;
       setAuthToken(null);
       setOfficer(null);
       setAuthInitialTab("login");
@@ -636,6 +669,20 @@ export default function UIPCommandPage() {
       no_kad_kuasa: prev.no_kad_kuasa || officer.kkm_authority_card_no || "",
     }));
   }, [officer]);
+
+  // Papar modal "Kemas Kini Terkini & Keupayaan Sistem" sekali bagi versi ini selepas log masuk tanpa bertembung modal lain.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (!authChecked || !officer || authOpen || onboardingOpen) return;
+    if (whatsNewAutoEvaluatedRef.current) return;
+    whatsNewAutoEvaluatedRef.current = true;
+    const hiddenPersistently = window.localStorage.getItem(WHATS_NEW_STORAGE_KEY) === "1";
+    const dismissedSession = window.sessionStorage.getItem(WHATS_NEW_STORAGE_KEY) === "1";
+    if (!hiddenPersistently && !dismissedSession) {
+      setWhatsNewDontShow(true);
+      setWhatsNewOpen(true);
+    }
+  }, [authChecked, officer, authOpen, onboardingOpen]);
 
   const handleFileSelected = useCallback(
     (file: File | null) => {
@@ -1275,6 +1322,8 @@ export default function UIPCommandPage() {
 
   const handleFullLogout = () => {
     setOnboardingOpen(false);
+    setWhatsNewOpen(false);
+    whatsNewAutoEvaluatedRef.current = false;
     setRegistryOpen(false);
     setSettingsOpen(false);
     setDevConsoleOpen(false);
@@ -1436,6 +1485,7 @@ export default function UIPCommandPage() {
         }}
         onOpenSplash={() => handleSelectMode("home")}
         onOpenOnboarding={handleOpenOnboardingManual}
+        onOpenWhatsNew={handleOpenWhatsNewManual}
         onOpenDevConsole={() => setDevConsoleOpen(true)}
       />
 
@@ -1775,6 +1825,7 @@ export default function UIPCommandPage() {
             authToken={authToken}
             officer={officer}
             isDevAdmin={isDevAdmin}
+            initialQaCount={status?.qa_collection_count}
             initialQuestion={advisorInitialQuestion}
             initialQuestionNonce={advisorQueryNonce}
             onInitialQuestionConsumed={() => {
@@ -2191,6 +2242,14 @@ export default function UIPCommandPage() {
         }}
       />
 
+      <WhatsNewModal
+        open={whatsNewOpen}
+        dontShowAgain={whatsNewDontShow}
+        onToggleDontShowAgain={handleToggleWhatsNewDontShow}
+        onClose={handleCloseWhatsNew}
+        qaCount={status?.qa_collection_count}
+      />
+
       <footer className="mt-auto hidden border-t border-slate-200 bg-white/95 px-4 py-3 text-[11px] text-slate-600 lg:block">
         <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
@@ -2206,6 +2265,14 @@ export default function UIPCommandPage() {
             </span>
           </div>
           <div className="flex items-center gap-4">
+            <button
+              type="button"
+              onClick={handleOpenWhatsNewManual}
+              className="inline-flex items-center gap-1 font-semibold text-[#0f2744] hover:underline"
+            >
+              <Sparkles className="h-3.5 w-3.5 text-amber-500" />
+              <span>Info Kemas Kini</span>
+            </button>
             <button
               type="button"
               onClick={handleOpenOnboardingManual}

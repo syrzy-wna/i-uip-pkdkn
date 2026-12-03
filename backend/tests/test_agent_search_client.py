@@ -907,26 +907,42 @@ def test_prewarm_qa_bank_dry_run_and_grounding_ppkht_gate(tmp_path: Path) -> Non
 # ---------------------------------------------------------------------------
 # 10. Ujian Gelombang 2 (BKKM/PUU, Baki Matriks, Bahasa Pasar & Anti-429 Merge)
 # ---------------------------------------------------------------------------
-def test_prewarm_wave2_dry_run_sources_and_zero_ppkht_leaks() -> None:
+def test_prewarm_wave2_dry_run_sources_and_zero_ppkht_leaks(tmp_path: Path) -> None:
     existing_path = PKG_ROOT / DEFAULT_EXISTING_BANK_PATH
     before_bytes = existing_path.read_bytes() if existing_path.exists() else None
 
-    res = run_wave2_prewarm(
+    # 1) Terhadap bank kosong terasing, kesemua >=95 kesalahan matriks & >=200 BKKM/PUU & 80-100 bahasa pasar mesti dijana
+    empty_bank = tmp_path / "empty_bank.json"
+    empty_bank.write_text('{"qa_collection": []}', encoding="utf-8")
+    res_full = run_wave2_prewarm(
         matrix_path=PKG_ROOT / DEFAULT_MATRIX_PATH,
-        existing_bank_path=existing_path,
+        existing_bank_path=empty_bank,
         inventory_path=PKG_ROOT / DEFAULT_INVENTORY_PATH,
         merge_into_path=existing_path,  # mesti diabaikan dalam mod --dry-run
         grounding_threshold=0.68,
         workers=2,
         dry_run=True,
     )
+    assert res_full["dry_run"] is True
+    assert res_full["grounding_threshold"] == pytest.approx(0.68)
+    counts_full = res_full["summary"]["counts_by_source"]
+    assert counts_full["master_offences_matrix"] >= 95
+    assert counts_full["bkkm_puu_drive"] >= 200
+    assert 80 <= counts_full["field_slang_ppkp"] <= 100
+    assert res_full["summary"]["exported_count"] == res_full["summary"]["total_scenarios_loaded"]
+    assert res_full["summary"]["ppkht_2004_leaks"] == 0
+
+    # 2) Terhadap prewarmed_qa_bank.json sebenar (selepas gabungan Gelombang 2), penapisan baki berjalan bersih tanpa mengubah fail
+    res = run_wave2_prewarm(
+        matrix_path=PKG_ROOT / DEFAULT_MATRIX_PATH,
+        existing_bank_path=existing_path,
+        inventory_path=PKG_ROOT / DEFAULT_INVENTORY_PATH,
+        merge_into_path=existing_path,
+        grounding_threshold=0.68,
+        workers=2,
+        dry_run=True,
+    )
     assert res["dry_run"] is True
-    assert res["grounding_threshold"] == pytest.approx(0.68)
-    counts = res["summary"]["counts_by_source"]
-    assert counts["master_offences_matrix"] >= 95
-    assert counts["bkkm_puu_drive"] >= 200
-    assert 80 <= counts["field_slang_ppkp"] <= 100
-    assert res["summary"]["exported_count"] == res["summary"]["total_scenarios_loaded"]
     assert res["summary"]["ppkht_2004_leaks"] == 0
     if before_bytes is not None:
         assert existing_path.read_bytes() == before_bytes
@@ -1194,3 +1210,134 @@ def test_prewarm_wave2_threshold_override_429_retry_ppkht_block_and_atomic_merge
     )
     assert matched is not None
     assert matched["id"] == wave2_res["qa_collection"][0]["id"]
+
+
+# ---------------------------------------------------------------------------
+# 11. Ujian Prestasi Cache Q&A (< 100ms), Status Count & Mod Pantas Luar Talian
+# ---------------------------------------------------------------------------
+def test_fast_mode_skips_all_remote_calls_even_for_nuanced_query(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Memastikan Semak Kes Ini (use_ai=False) TIDAK memanggil rerank/BKKM/check_grounding/Gemini."""
+    from backend.core.database import UIPDatabase
+    from backend.core.model_router import UIPModelRouter
+    from backend.services.uip_advisor import UIPAdvisorService
+
+    fake_client = MagicMock()
+    fake_client.is_active = True
+
+    import backend.rag.agent_search_client as as_mod
+
+    monkeypatch.setattr(as_mod, "get_agent_search_client", lambda reset=False: fake_client)
+
+    router = UIPModelRouter()
+    monkeypatch.setattr(router, "_genai_client", object())
+    gemini_mock = MagicMock()
+    monkeypatch.setattr(router, "_call_gemini_structured_json", gemini_mock)
+
+    db = UIPDatabase(db_path=tmp_path / "fast_offline.db")
+    advisor = UIPAdvisorService(router=router, db=db)
+
+    # Soalan panjang & bernuansa yang dahulu memicu auto_ai_needed — kini mesti kekal 100% tempatan & pantas
+    res = advisor.consult(
+        question=(
+            "Pemilik premis mendakwa tanda larangan merokok sudah dipasang di kaunter pembayaran "
+            "tetapi tidak dipasang di pintu masuk utama atas alasan tuan tanah belum luluskan."
+        ),
+        akta_hint="Semua",
+        use_ai=False,
+    )
+    assert res["ai_attempted"] is False
+    assert res["ai_succeeded"] is False
+    fake_client.rerank_candidates.assert_not_called()
+    fake_client.search_bkkm_and_puu.assert_not_called()
+    fake_client.check_grounding.assert_not_called()
+    gemini_mock.assert_not_called()
+
+
+def test_qa_memory_cache_latency_invalidation_and_status_count(tmp_path: Path) -> None:
+    """Mengesahkan cache in-memory Koleksi Q&A siap < 100ms untuk ~500 rekod, terbatal automatik, dan /api/status tepat."""
+    import time
+    from fastapi.testclient import TestClient
+    from backend.core.database import UIPDatabase
+    from backend.main import app, db_service
+
+    bank_path = PKG_ROOT / DEFAULT_EXISTING_BANK_PATH
+    assert bank_path.exists()
+
+    cache_db = UIPDatabase(db_path=tmp_path / "qa_perf_cache.db")
+    seed_stats = cache_db.seed_prewarmed_qa_bank(bank_path)
+    assert seed_stats["inserted"] >= 450
+
+    initial_count = cache_db.get_advisor_qa_count()
+    assert initial_count >= 450
+
+    # Uji padanan terhadap item di hujung senarai (sebelum ini terpotong oleh had limit=200!)
+    all_list = cache_db.list_advisor_answered_questions(limit=1000)
+    assert all_list["total_questions"] == initial_count
+    assert len(all_list["items"]) == initial_count
+
+    tail_item = next(
+        (it for it in reversed(all_list["items"]) if not it.get("is_scenario_click") and it.get("question")),
+        None,
+    )
+    assert tail_item is not None
+
+    # Panaskan cache dahulu
+    _ = cache_db.get_advisor_qa_count()
+
+    t0 = time.perf_counter()
+    hit = cache_db.find_similar_answered_question(tail_item["question"], akta_hint="Semua")
+    t_hit_ms = (time.perf_counter() - t0) * 1000.0
+    assert hit is not None
+    assert hit["id"] == tail_item["id"]
+    assert t_hit_ms < 100.0
+
+    # Imbasan penuh kes tanpa padanan juga mesti siap < 100ms
+    t1 = time.perf_counter()
+    miss = cache_db.find_similar_answered_question(
+        "Ujian kepantasan imbasan penuh zzqx999 yang tiada dalam bank koleksi",
+        akta_hint="Semua",
+    )
+    t_miss_ms = (time.perf_counter() - t1) * 1000.0
+    assert miss is None
+    assert t_miss_ms < 100.0
+
+    # Pembatalan automatik cache apabila rekod ADVISOR_QA baharu dimasukkan
+    sample_ans = dict(tail_item["answer"])
+    sample_ans["statute_library_version"] = all_list["statute_library_version"]
+    sample_ans["cache_status"] = "ACTIVE"
+    sample_ans["ai_succeeded"] = True
+    sample_ans["from_qa_collection"] = False
+    unique_q = f"Apakah tindakan sitaan vape di luar sekolah zon khas cachetest987?"
+    cache_db.insert_dev_archive(
+        {
+            "category": "ADVISOR_QA",
+            "action_type": "TANYA_PAKAR_UIP",
+            "endpoint": "/api/advisor/consult",
+            "akta_utama": "Akta 852",
+            "title": unique_q,
+            "redacted_input_text": unique_q,
+            "redacted_response_text": "Tindakan sitaan di bawah Akta 852.",
+            "request_json": json.dumps({"question": unique_q, "use_ai": True}),
+            "redacted_analysis_json": json.dumps(sample_ans, ensure_ascii=False),
+            "model_used": "Ujian Cache",
+            "is_cloud_api": 1,
+            "status_summary": "BUKA IP",
+        }
+    )
+    assert cache_db.get_advisor_qa_count() == initial_count + 1
+
+    # Pembatalan cache penuh menurunkan kiraan ke 0 serta-merta
+    cache_db.invalidate_advisor_qa_cache()
+    assert cache_db.get_advisor_qa_count() == 0
+
+    # Sahkan GET /api/status mengembalikan medan integer qa_collection_count
+    client = TestClient(app)
+    resp = client.get("/api/status")
+    assert resp.status_code == 200
+    body = resp.json()
+    assert "qa_collection_count" in body
+    assert isinstance(body["qa_collection_count"], int)
+    assert body["qa_collection_count"] == db_service.get_advisor_qa_count()
+

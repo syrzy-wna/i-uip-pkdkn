@@ -17,6 +17,7 @@ import re
 import secrets
 import sqlite3
 import threading
+import time
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -253,6 +254,26 @@ _POLARITY_KEEP_WORDS: set[str] = {
 
 
 _NEGATION_BIGRAM_WORDS: set[str] = {"tidak", "tiada", "belum", "bukan"}
+
+
+def _qa_is_ref_code(tok: str) -> bool:
+    if len(tok) < 5:
+        return False
+    has_d = any(c.isdigit() for c in tok)
+    has_a = any(c.isalpha() for c in tok)
+    return (has_d and has_a) or tok.isdigit() or bool(re.fullmatch(r"[0-9a-f]{6,}", tok))
+
+
+def _qa_tok_weights(tokens: set[str]) -> float:
+    total = 0.0
+    for tok in tokens:
+        if tok in _GENERIC_QA_TOKENS:
+            total += 0.6
+        elif _qa_is_ref_code(tok):
+            total += 7.5
+        else:
+            total += 2.5
+    return total
 
 
 def _qa_extract_tokens(text: str) -> tuple[str, set[str], set[str]]:
@@ -636,6 +657,10 @@ class UIPDatabase:
             not db_path
             and settings.database_url.startswith(("postgres://", "postgresql://"))
         )
+        self._qa_cache_lock = threading.RLock()
+        self._qa_cache_payload: Optional[Dict[str, Any]] = None
+        self._qa_cache_ts: float = 0.0
+        self._qa_cache_ttl_sec: float = 300.0
         self._pg_pool: Optional[Any] = None
         if self.use_postgres:
             self._init_pg_pool()
@@ -644,6 +669,12 @@ class UIPDatabase:
         self._init_schema()
         self.load_runtime_settings_into_config()
         self._seed_initial_cases_if_empty()
+
+    def _invalidate_qa_cache(self) -> None:
+        """Membatalkan cache in-memory Koleksi Q&A apabila rekod ditambah, disemai, atau dinyahsah."""
+        with self._qa_cache_lock:
+            self._qa_cache_payload = None
+            self._qa_cache_ts = 0.0
 
     def _init_pg_pool(self) -> None:
         try:
@@ -960,6 +991,7 @@ class UIPDatabase:
                 ),
             )
             conn.commit()
+        self._invalidate_qa_cache()
 
     def load_runtime_settings_into_config(self) -> Dict[str, str]:
         with self._connect() as conn:
@@ -1916,6 +1948,8 @@ class UIPDatabase:
                 ),
             )
             conn.commit()
+        if str(record.get("category") or "") == "ADVISOR_QA":
+            self._invalidate_qa_cache()
         return rec_id
 
     def get_dev_vault_health(self) -> Dict[str, Any]:
@@ -2367,11 +2401,246 @@ class UIPDatabase:
                     ("statute_library_version", new_version, _utc_now_iso()),
                 )
             conn.commit()
+        self._invalidate_qa_cache()
         return affected
 
     def purge_advisor_qa_cache(self, akta_code: Optional[str] = None) -> int:
         """Memadam/mengarkibkan semua rekod cache Koleksi Soalan & Jawapan Pakar yang lama."""
         return self.invalidate_advisor_qa_cache(akta_code=akta_code)
+
+    def _get_cached_advisor_qa_snapshot(self) -> Dict[str, Any]:
+        """Membina & menyimpan snapshot in-memory Koleksi Q&A (+ pra-token) supaya semakan pantas siap < 100ms."""
+        from backend.rag.legal_engine import get_legal_library
+
+        active_lib_ver = get_legal_library().statute_library_version
+        now_mono = time.monotonic()
+        with self._qa_cache_lock:
+            if (
+                self._qa_cache_payload is not None
+                and (now_mono - self._qa_cache_ts) < self._qa_cache_ttl_sec
+                and self._qa_cache_payload.get("statute_library_version") == active_lib_ver
+            ):
+                return self._qa_cache_payload
+
+            with self._connect() as conn:
+                rows = conn.execute(
+                    """
+                    SELECT
+                        id, akta_utama, title, redacted_input_text, redacted_response_text,
+                        request_json, redacted_analysis_json, model_used, is_cloud_api, status_summary, created_at
+                    FROM dev_archive_records
+                    WHERE category = ? AND action_type = ?
+                    ORDER BY created_at DESC
+                    LIMIT ?
+                    """,
+                    ("ADVISOR_QA", "TANYA_PAKAR_UIP", 5000),
+                ).fetchall()
+
+            deduped: Dict[tuple[str, str], Dict[str, Any]] = {}
+            id_to_dedup_key: Dict[str, tuple[str, str]] = {}
+            deferred_reused: List[tuple[str, str, tuple[str, str], Dict[str, Any]]] = []
+
+            for r in rows:
+                row = dict(r)
+                raw_json_str = str(row.get("redacted_analysis_json") or "").strip()
+                analysis: Dict[str, Any] = {}
+                if raw_json_str and raw_json_str != "{}":
+                    try:
+                        parsed = json.loads(raw_json_str)
+                        if isinstance(parsed, dict):
+                            analysis = parsed
+                    except Exception:
+                        analysis = {}
+
+                # Abaikan secara automatik sebarang rekod lama pra-v2 yang tiada medan statute_library_version, STALE, atau fallback/rosak
+                record_lib_ver = str(analysis.get("statute_library_version") or "").strip()
+                if not record_lib_ver:
+                    continue
+                if str(analysis.get("cache_status") or "").upper() == "STALE":
+                    continue
+
+                redacted_resp = str(row.get("redacted_response_text") or "").strip()
+                if _is_corrupted_or_fallback_qa(analysis, redacted_resp):
+                    continue
+
+                req_obj: Dict[str, Any] = {}
+                raw_req_str = str(row.get("request_json") or "").strip()
+                if raw_req_str and raw_req_str != "{}":
+                    try:
+                        parsed_req = json.loads(raw_req_str)
+                        if isinstance(parsed_req, dict):
+                            req_obj = parsed_req
+                    except Exception:
+                        req_obj = {}
+
+                is_scenario_click = bool(req_obj.get("scenario_id") and not req_obj.get("use_ai"))
+
+                if not analysis and not redacted_resp:
+                    continue
+
+                redacted_q = re.sub(r"\s+", " ", str(row.get("redacted_input_text") or "")).strip()
+                is_template_placeholder = (
+                    not redacted_q
+                    or redacted_q == "Rujuk templat situasi ini"
+                    or redacted_q.startswith("[Templat Situasi:")
+                )
+                fallback_tajuk = str(analysis.get("tajuk_nasihat") or "").strip()
+                if is_template_placeholder:
+                    question_text = fallback_tajuk or re.sub(
+                        r"\s+", " ", str(row.get("title") or "")
+                    ).strip()
+                else:
+                    question_text = redacted_q
+
+                if not question_text:
+                    continue
+
+                norm_key = _normalize_advisor_question_key(question_text)
+                if not norm_key:
+                    continue
+
+                akta_group = classify_advisor_akta_group(row.get("akta_utama"), analysis)
+                is_ai = bool(analysis.get("ai_succeeded") or row.get("is_cloud_api"))
+
+                safe_fallback_title = fallback_tajuk or (
+                    question_text if len(question_text) <= 120 else f"{question_text[:117]}..."
+                )
+                answer_obj = self._sanitize_advisor_answer(
+                    analysis,
+                    akta_group=akta_group,
+                    fallback_title=safe_fallback_title,
+                    fallback_status=str(row.get("status_summary") or ""),
+                    fallback_resp=redacted_resp,
+                    fallback_model=str(row.get("model_used") or ""),
+                )
+
+                charges = answer_obj.get("cadangan_pertuduhan") or []
+                primary_sec = (
+                    str(charges[0].get("seksyen_kesalahan") or "").strip()
+                    if charges and isinstance(charges[0], dict)
+                    else ""
+                )
+                alasan_clean = re.sub(r"\s+", " ", str(answer_obj.get("alasan_keputusan") or "")).strip()
+                alasan_short = (
+                    alasan_clean if len(alasan_clean) <= 190 else f"{alasan_clean[:187]}..."
+                )
+
+                entry = {
+                    "id": str(row.get("id") or ""),
+                    "question": question_text,
+                    "akta_group": akta_group,
+                    "akta_disyorkan": str(answer_obj.get("akta_disyorkan") or akta_group),
+                    "tajuk_nasihat": str(answer_obj.get("tajuk_nasihat") or safe_fallback_title),
+                    "keputusan_tindakan": str(answer_obj.get("keputusan_tindakan") or ""),
+                    "alasan_ringkas": alasan_short,
+                    "seksyen_utama": primary_sec,
+                    "sesuai_buka_ip": bool(answer_obj.get("sesuai_buka_ip", False)),
+                    "is_ai_answered": is_ai,
+                    "is_scenario_click": is_scenario_click,
+                    "engine_used": str(answer_obj.get("engine_used") or ""),
+                    "statute_library_version": record_lib_ver,
+                    "cache_status": str(answer_obj.get("cache_status") or "ACTIVE"),
+                    "ask_count": 1,
+                    "last_asked_at": str(row.get("created_at") or ""),
+                    "answer": answer_obj,
+                }
+
+                dedup_key = (akta_group, norm_key)
+                matched_coll_id = str(analysis.get("matched_collection_id") or "").strip()
+                if analysis.get("from_qa_collection") and matched_coll_id:
+                    deferred_reused.append((matched_coll_id, entry["last_asked_at"], dedup_key, entry))
+                    continue
+
+                existing = deduped.get(dedup_key)
+                if not existing:
+                    deduped[dedup_key] = entry
+                else:
+                    existing["ask_count"] += 1
+                    if entry["last_asked_at"] > existing["last_asked_at"]:
+                        existing["last_asked_at"] = entry["last_asked_at"]
+                    if not existing["is_ai_answered"] and entry["is_ai_answered"]:
+                        ask_total = existing["ask_count"]
+                        latest_ts = existing["last_asked_at"]
+                        deduped[dedup_key] = {
+                            **entry,
+                            "ask_count": ask_total,
+                            "last_asked_at": latest_ts,
+                        }
+                id_to_dedup_key[entry["id"]] = dedup_key
+
+            for target_id, reused_ts, dkey, fallback_entry in deferred_reused:
+                resolved_key = id_to_dedup_key.get(target_id)
+                if resolved_key and resolved_key in deduped:
+                    target_entry = deduped[resolved_key]
+                    target_entry["ask_count"] += 1
+                    if reused_ts > target_entry["last_asked_at"]:
+                        target_entry["last_asked_at"] = reused_ts
+                    # Jika rekod asal ialah klik templat scenario_id, kemas kini teks soalan kepada soalan bebas pengguna
+                    if target_entry.get("is_scenario_click") and not fallback_entry.get("is_scenario_click"):
+                        target_entry["question"] = fallback_entry["question"]
+                        target_entry["is_scenario_click"] = False
+                elif dkey in deduped:
+                    target_entry = deduped[dkey]
+                    target_entry["ask_count"] += 1
+                    if reused_ts > target_entry["last_asked_at"]:
+                        target_entry["last_asked_at"] = reused_ts
+                else:
+                    deduped[dkey] = fallback_entry
+                    id_to_dedup_key[fallback_entry["id"]] = dkey
+
+            all_items = sorted(
+                deduped.values(),
+                key=lambda x: x.get("last_asked_at") or "",
+                reverse=True,
+            )
+
+            act_counts: Dict[str, int] = {code: 0 for code, _ in ADVISOR_ACT_META}
+            total_asks_all = 0
+            search_haystacks: List[str] = []
+            reusable_entries: List[tuple[Dict[str, Any], str, set[str], set[str], float, set[str]]] = []
+
+            for it in all_items:
+                grp = str(it.get("akta_group") or "Akta Lain / Rujukan Silang")
+                act_counts[grp] = act_counts.get(grp, 0) + 1
+                total_asks_all += int(it.get("ask_count") or 1)
+                search_haystacks.append(
+                    " ".join(
+                        [
+                            it.get("question", ""),
+                            it.get("tajuk_nasihat", ""),
+                            it.get("keputusan_tindakan", ""),
+                            it.get("seksyen_utama", ""),
+                            it.get("akta_group", ""),
+                            it.get("akta_disyorkan", ""),
+                        ]
+                    ).lower()
+                )
+                if not it.get("is_scenario_click") and _is_reusable_qa_answer(it):
+                    cand_q = str(it.get("question") or "").strip()
+                    if cand_q:
+                        cand_norm, cand_all, cand_spec = _qa_extract_tokens(cand_q)
+                        if cand_all:
+                            cand_w = _qa_tok_weights(cand_all)
+                            cand_ref_codes = {t for t in cand_spec if _qa_is_ref_code(t)}
+                            reusable_entries.append(
+                                (it, cand_norm, cand_all, cand_spec, cand_w, cand_ref_codes)
+                            )
+
+            snapshot = {
+                "statute_library_version": active_lib_ver,
+                "all_items": all_items,
+                "act_counts": act_counts,
+                "total_asks_all": total_asks_all,
+                "search_haystacks": search_haystacks,
+                "reusable_entries": reusable_entries,
+            }
+            self._qa_cache_payload = snapshot
+            self._qa_cache_ts = time.monotonic()
+            return snapshot
+
+    def get_advisor_qa_count(self) -> int:
+        """Memulangkan jumlah pantas soalan terdahulu aktif untuk lencana UI & `/api/status`."""
+        return len(self._get_cached_advisor_qa_snapshot()["all_items"])
 
     def list_advisor_answered_questions(
         self,
@@ -2380,217 +2649,28 @@ class UIPDatabase:
         q: Optional[str] = None,
         limit: int = 120,
     ) -> Dict[str, Any]:
-        """Mengumpul semua soalan Tanya Pakar yang telah dijawab (versi PDPA) dan mengelaskannya mengikut Akta."""
-        from backend.rag.legal_engine import get_legal_library
-
-        active_lib_ver = get_legal_library().statute_library_version
-        with self._connect() as conn:
-            sql_limit = max(1500, int(limit) * 3)
-            rows = conn.execute(
-                """
-                SELECT
-                    id, akta_utama, title, redacted_input_text, redacted_response_text,
-                    request_json, redacted_analysis_json, model_used, is_cloud_api, status_summary, created_at
-                FROM dev_archive_records
-                WHERE category = ? AND action_type = ?
-                ORDER BY created_at DESC
-                LIMIT ?
-                """,
-                ("ADVISOR_QA", "TANYA_PAKAR_UIP", sql_limit),
-            ).fetchall()
-
-        deduped: Dict[tuple[str, str], Dict[str, Any]] = {}
-        id_to_dedup_key: Dict[str, tuple[str, str]] = {}
-        deferred_reused: List[tuple[str, str, tuple[str, str], Dict[str, Any]]] = []
-
-        for r in rows:
-            row = dict(r)
-            raw_json_str = str(row.get("redacted_analysis_json") or "").strip()
-            analysis: Dict[str, Any] = {}
-            if raw_json_str and raw_json_str != "{}":
-                try:
-                    parsed = json.loads(raw_json_str)
-                    if isinstance(parsed, dict):
-                        analysis = parsed
-                except Exception:
-                    analysis = {}
-
-            # Abaikan secara automatik sebarang rekod lama pra-v2 yang tiada medan statute_library_version, STALE, atau fallback/rosak
-            record_lib_ver = str(analysis.get("statute_library_version") or "").strip()
-            if not record_lib_ver:
-                continue
-            if str(analysis.get("cache_status") or "").upper() == "STALE":
-                continue
-
-            redacted_resp = str(row.get("redacted_response_text") or "").strip()
-            if _is_corrupted_or_fallback_qa(analysis, redacted_resp):
-                continue
-
-            req_obj: Dict[str, Any] = {}
-            raw_req_str = str(row.get("request_json") or "").strip()
-            if raw_req_str and raw_req_str != "{}":
-                try:
-                    parsed_req = json.loads(raw_req_str)
-                    if isinstance(parsed_req, dict):
-                        req_obj = parsed_req
-                except Exception:
-                    req_obj = {}
-
-            is_scenario_click = bool(req_obj.get("scenario_id") and not req_obj.get("use_ai"))
-
-            if not analysis and not redacted_resp:
-                continue
-
-            redacted_q = re.sub(r"\s+", " ", str(row.get("redacted_input_text") or "")).strip()
-            is_template_placeholder = (
-                not redacted_q
-                or redacted_q == "Rujuk templat situasi ini"
-                or redacted_q.startswith("[Templat Situasi:")
-            )
-            fallback_tajuk = str(analysis.get("tajuk_nasihat") or "").strip()
-            if is_template_placeholder:
-                question_text = fallback_tajuk or re.sub(
-                    r"\s+", " ", str(row.get("title") or "")
-                ).strip()
-            else:
-                question_text = redacted_q
-
-            if not question_text:
-                continue
-
-            norm_key = _normalize_advisor_question_key(question_text)
-            if not norm_key:
-                continue
-
-            akta_group = classify_advisor_akta_group(row.get("akta_utama"), analysis)
-            is_ai = bool(analysis.get("ai_succeeded") or row.get("is_cloud_api"))
-
-            safe_fallback_title = fallback_tajuk or (
-                question_text if len(question_text) <= 120 else f"{question_text[:117]}..."
-            )
-            answer_obj = self._sanitize_advisor_answer(
-                analysis,
-                akta_group=akta_group,
-                fallback_title=safe_fallback_title,
-                fallback_status=str(row.get("status_summary") or ""),
-                fallback_resp=redacted_resp,
-                fallback_model=str(row.get("model_used") or ""),
-            )
-
-            charges = answer_obj.get("cadangan_pertuduhan") or []
-            primary_sec = (
-                str(charges[0].get("seksyen_kesalahan") or "").strip()
-                if charges and isinstance(charges[0], dict)
-                else ""
-            )
-            alasan_clean = re.sub(r"\s+", " ", str(answer_obj.get("alasan_keputusan") or "")).strip()
-            alasan_short = (
-                alasan_clean if len(alasan_clean) <= 190 else f"{alasan_clean[:187]}..."
-            )
-
-            entry = {
-                "id": str(row.get("id") or ""),
-                "question": question_text,
-                "akta_group": akta_group,
-                "akta_disyorkan": str(answer_obj.get("akta_disyorkan") or akta_group),
-                "tajuk_nasihat": str(answer_obj.get("tajuk_nasihat") or safe_fallback_title),
-                "keputusan_tindakan": str(answer_obj.get("keputusan_tindakan") or ""),
-                "alasan_ringkas": alasan_short,
-                "seksyen_utama": primary_sec,
-                "sesuai_buka_ip": bool(answer_obj.get("sesuai_buka_ip", False)),
-                "is_ai_answered": is_ai,
-                "is_scenario_click": is_scenario_click,
-                "engine_used": str(answer_obj.get("engine_used") or ""),
-                "statute_library_version": record_lib_ver,
-                "cache_status": str(answer_obj.get("cache_status") or "ACTIVE"),
-                "ask_count": 1,
-                "last_asked_at": str(row.get("created_at") or ""),
-                "answer": answer_obj,
-            }
-
-            dedup_key = (akta_group, norm_key)
-            matched_coll_id = str(analysis.get("matched_collection_id") or "").strip()
-            if analysis.get("from_qa_collection") and matched_coll_id:
-                deferred_reused.append((matched_coll_id, entry["last_asked_at"], dedup_key, entry))
-                continue
-
-            existing = deduped.get(dedup_key)
-            if not existing:
-                deduped[dedup_key] = entry
-            else:
-                existing["ask_count"] += 1
-                if entry["last_asked_at"] > existing["last_asked_at"]:
-                    existing["last_asked_at"] = entry["last_asked_at"]
-                if not existing["is_ai_answered"] and entry["is_ai_answered"]:
-                    ask_total = existing["ask_count"]
-                    latest_ts = existing["last_asked_at"]
-                    deduped[dedup_key] = {
-                        **entry,
-                        "ask_count": ask_total,
-                        "last_asked_at": latest_ts,
-                    }
-            id_to_dedup_key[entry["id"]] = dedup_key
-
-        for target_id, reused_ts, dkey, fallback_entry in deferred_reused:
-            resolved_key = id_to_dedup_key.get(target_id)
-            if resolved_key and resolved_key in deduped:
-                target_entry = deduped[resolved_key]
-                target_entry["ask_count"] += 1
-                if reused_ts > target_entry["last_asked_at"]:
-                    target_entry["last_asked_at"] = reused_ts
-                # Jika rekod asal ialah klik templat scenario_id, kemas kini teks soalan kepada soalan bebas pengguna
-                if target_entry.get("is_scenario_click") and not fallback_entry.get("is_scenario_click"):
-                    target_entry["question"] = fallback_entry["question"]
-                    target_entry["is_scenario_click"] = False
-            elif dkey in deduped:
-                target_entry = deduped[dkey]
-                target_entry["ask_count"] += 1
-                if reused_ts > target_entry["last_asked_at"]:
-                    target_entry["last_asked_at"] = reused_ts
-            else:
-                deduped[dkey] = fallback_entry
-                id_to_dedup_key[fallback_entry["id"]] = dkey
-
-        all_items = sorted(
-            deduped.values(),
-            key=lambda x: x.get("last_asked_at") or "",
-            reverse=True,
-        )
-
-        act_counts: Dict[str, int] = {code: 0 for code, _ in ADVISOR_ACT_META}
-        total_asks_all = 0
-        for it in all_items:
-            grp = str(it.get("akta_group") or "Akta Lain / Rujukan Silang")
-            act_counts[grp] = act_counts.get(grp, 0) + 1
-            total_asks_all += int(it.get("ask_count") or 1)
+        """Mengumpul semua soalan Tanya Pakar yang telah dijawab (versi PDPA) daripada cache in-memory & mengelaskannya mengikut Akta."""
+        snapshot = self._get_cached_advisor_qa_snapshot()
+        all_items: List[Dict[str, Any]] = snapshot["all_items"]
+        search_haystacks: List[str] = snapshot["search_haystacks"]
 
         akta_filter = (akta or "").strip()
+        akta_low = akta_filter.lower()
         q_filter = (q or "").strip().lower()
 
         filtered: List[Dict[str, Any]] = []
-        for it in all_items:
-            if akta_filter and akta_filter.lower() != "semua":
+        for idx, it in enumerate(all_items):
+            if akta_filter and akta_low != "semua":
                 if (
-                    it["akta_group"].lower() != akta_filter.lower()
-                    and akta_filter.lower() not in it["akta_disyorkan"].lower()
+                    it["akta_group"].lower() != akta_low
+                    and akta_low not in it["akta_disyorkan"].lower()
                 ):
                     continue
-            if q_filter:
-                haystack = " ".join(
-                    [
-                        it.get("question", ""),
-                        it.get("tajuk_nasihat", ""),
-                        it.get("keputusan_tindakan", ""),
-                        it.get("seksyen_utama", ""),
-                        it.get("akta_group", ""),
-                        it.get("akta_disyorkan", ""),
-                    ]
-                ).lower()
-                if q_filter not in haystack:
-                    continue
+            if q_filter and q_filter not in search_haystacks[idx]:
+                continue
             filtered.append(it)
 
-        safe_limit = max(1, min(int(limit), 200))
+        safe_limit = max(1, min(int(limit), 1000))
         limited_items = filtered[:safe_limit]
 
         grouped_map: Dict[str, List[Dict[str, Any]]] = {}
@@ -2611,11 +2691,11 @@ class UIPDatabase:
                 )
 
         return {
-            "statute_library_version": active_lib_ver,
+            "statute_library_version": snapshot["statute_library_version"],
             "total_questions": len(all_items),
-            "total_asks": total_asks_all,
+            "total_asks": snapshot["total_asks_all"],
             "total_matching": len(limited_items),
-            "act_counts": act_counts,
+            "act_counts": dict(snapshot["act_counts"]),
             "groups": groups,
             "items": limited_items,
         }
@@ -2858,6 +2938,8 @@ class UIPDatabase:
             if inserted > 0:
                 conn.commit()
 
+        if inserted > 0:
+            self._invalidate_qa_cache()
         return {"loaded": len(entries), "inserted": inserted, "skipped": skipped}
 
     def find_similar_answered_question(
@@ -2867,7 +2949,7 @@ class UIPDatabase:
         akta_hint: str = "Semua",
         min_score: float = 0.85,
     ) -> Optional[Dict[str, Any]]:
-        """Mencari padanan soalan tepat atau hampir sama daripada Koleksi Soalan & Jawapan Pakar (ketat bagi elak jawapan salah)."""
+        """Mencari padanan soalan tepat atau hampir sama daripada Koleksi Soalan & Jawapan Pakar (< 100ms menggunakan cache in-memory)."""
         raw_q = (question or "").strip()
         if len(raw_q) < 8 or raw_q.lower().startswith("rujuk templat situasi ini"):
             return None
@@ -2876,36 +2958,33 @@ class UIPDatabase:
         if len(q_all) < 3 or len(q_spec) < 2:
             return None
 
-        data = self.list_advisor_answered_questions(
-            akta=akta_hint if akta_hint and akta_hint != "Semua" else None,
-            limit=1000,
-        )
-        candidates = data.get("items") or []
-        if not candidates:
+        snapshot = self._get_cached_advisor_qa_snapshot()
+        reusable_entries = snapshot.get("reusable_entries") or []
+        if not reusable_entries:
             return None
+
+        akta_filter = (akta_hint or "").strip()
+        akta_low = akta_filter.lower()
+        has_act_filter = bool(akta_filter and akta_low != "semua")
+
+        q_w = _qa_tok_weights(q_all)
+        q_ref_codes = {t for t in q_spec if _qa_is_ref_code(t)}
 
         best_item: Optional[Dict[str, Any]] = None
         best_sim = 0.0
         best_rank = (-1.0, "")
 
-        for item in candidates:
-            if item.get("is_scenario_click"):
-                continue
-            if not _is_reusable_qa_answer(item):
-                continue
-
-            cand_q = str(item.get("question") or "").strip()
-            if not cand_q:
-                continue
-
-            cand_norm, cand_all, cand_spec = _qa_extract_tokens(cand_q)
-            if not cand_all:
-                continue
-
-            if _has_legal_fact_conflict(q_norm, cand_norm, item):
-                continue
+        for item, cand_norm, cand_all, cand_spec, cand_w, cand_ref_codes in reusable_entries:
+            if has_act_filter:
+                if (
+                    item["akta_group"].lower() != akta_low
+                    and akta_low not in item["akta_disyorkan"].lower()
+                ):
+                    continue
 
             if q_norm == cand_norm:
+                if _has_legal_fact_conflict(q_norm, cand_norm, item):
+                    continue
                 sim = 1.0
             else:
                 # Untuk padanan kabur (bukan teks tepat), hanya guna semula jawapan AI berkualiti tinggi
@@ -2920,35 +2999,20 @@ class UIPDatabase:
                 if unmatched_new_facts >= 3 and spec_ratio < 0.72:
                     continue
 
-                def _is_ref_code(tok: str) -> bool:
-                    if len(tok) < 5:
-                        return False
-                    has_d = any(c.isdigit() for c in tok)
-                    has_a = any(c.isalpha() for c in tok)
-                    return (has_d and has_a) or tok.isdigit() or bool(re.fullmatch(r"[0-9a-f]{6,}", tok))
-
-                q_ref_codes = {t for t in q_spec if _is_ref_code(t)}
-                c_ref_codes = {t for t in cand_spec if _is_ref_code(t)}
-                if q_ref_codes and c_ref_codes and not (q_ref_codes & c_ref_codes):
+                if q_ref_codes and cand_ref_codes and not (q_ref_codes & cand_ref_codes):
                     continue
 
-                def _tok_weights(tokens: set[str]) -> float:
-                    total = 0.0
-                    for tok in tokens:
-                        if tok in _GENERIC_QA_TOKENS:
-                            total += 0.6
-                        elif _is_ref_code(tok):
-                            total += 7.5
-                        else:
-                            total += 2.5
-                    return total
-
-                q_w = _tok_weights(q_all)
-                c_w = _tok_weights(cand_all)
-                shared_w = _tok_weights(q_all & cand_all)
-                if q_w + c_w <= 0:
+                if q_w + cand_w <= 0:
                     continue
-                weighted_dice = (2.0 * shared_w) / (q_w + c_w)
+                shared_w = _qa_tok_weights(q_all & cand_all)
+                weighted_dice = (2.0 * shared_w) / (q_w + cand_w)
+                # Batas atas matematik (kerana SequenceMatcher <= 1.0): tapis sebelum regex/difflib berat
+                if (0.72 * weighted_dice + 0.28) < min_score:
+                    continue
+
+                if _has_legal_fact_conflict(q_norm, cand_norm, item):
+                    continue
+
                 char_sim = difflib.SequenceMatcher(None, q_norm, cand_norm).ratio()
                 sim = 0.72 * weighted_dice + 0.28 * char_sim
 

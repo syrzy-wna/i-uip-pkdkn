@@ -368,6 +368,7 @@ class IPTechnicalAuditor:
             query=f"{akta_utama} Seksyen 112 Seksyen 90A Borang 114 {redaction.redacted_text[:400]}",
             akta_filter=None if akta_utama == "Semua" else akta_utama,
             top_k=4,
+            use_remote_reranker=not fast_mode,
         )
         citations_dict = [
             {

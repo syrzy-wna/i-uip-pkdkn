@@ -10,6 +10,7 @@ import {
   MessageSquareQuote,
   Scale,
   Settings,
+  Sparkles,
   UserCheck,
 } from "lucide-react";
 import type { OfficerProfile, SystemStatus } from "@/lib/types";
@@ -38,6 +39,7 @@ interface TopNavbarProps {
   onOpenAccount: () => void;
   onOpenSplash: () => void;
   onOpenOnboarding?: () => void;
+  onOpenWhatsNew?: () => void;
   onOpenDevConsole: () => void;
 }
 
@@ -83,6 +85,7 @@ export default function TopNavbar({
   isDevAdmin,
   onOpenAccount,
   onOpenSplash,
+  onOpenWhatsNew,
   onOpenDevConsole,
 }: TopNavbarProps) {
   const firstName = officer?.full_name
@@ -155,6 +158,19 @@ export default function TopNavbar({
               {caseCount}
             </span>
           </button>
+
+          {onOpenWhatsNew && (
+            <button
+              type="button"
+              onClick={onOpenWhatsNew}
+              title="Info Kemas Kini & Keupayaan Sistem"
+              aria-label="Info Kemas Kini"
+              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-lg bg-white/10 px-2.5 py-1.5 text-xs font-bold text-slate-100 ring-1 ring-white/15 transition hover:bg-white/20"
+            >
+              <Sparkles className="h-4 w-4 shrink-0 text-amber-300" />
+              <span className="hidden xl:inline">Info Kemas Kini</span>
+            </button>
+          )}
 
           <button
             type="button"

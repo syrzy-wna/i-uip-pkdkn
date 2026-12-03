@@ -2673,6 +2673,7 @@ class UIPAdvisorService:
             query=rag_query,
             akta_filter=effective_rag_akta,
             top_k=5,
+            use_remote_reranker=bool(use_ai),
         )
         if not confident_match:
             matched = self._build_rag_fallback_scenario(
@@ -2882,12 +2883,10 @@ class UIPAdvisorService:
         if not is_outdoor_parking_nuance:
             fast_handled_nuance_ids.add("ak852_larangan_merokok_bangunan_mall_parkir")
 
-        auto_ai_needed = (
-            (not confident_match)
-            or has_followup_history
-            or (is_nuanced_question and matched.get("id") not in fast_handled_nuance_ids)
-        ) and len(effective_question) >= 12
-        should_call_ai = ai_requested or auto_ai_needed
+        # Mod Pantas 'Semak Kes Ini' (use_ai=False) kekal 100% tempatan tanpa sebarang panggilan rangkaian luaran
+        # (tiada panggilan Gemini / RankService / SearchService / CheckGrounding); semua panggilan AI & Agent Search
+        # dikhususkan hanya apabila pegawai menekan 'Semakan Mendalam dengan AI' (use_ai=True).
+        should_call_ai = ai_requested
 
         # PERINGKAT 1 (OTAK SOP KKM 2024): Kenal pasti Akta & 0-3 SOP aktif daripada sop_index_active_router.json
         # (Sekatan keras: 5 SOP PPKHT 2004 mansuh TIDAK pernah dimuatkan)

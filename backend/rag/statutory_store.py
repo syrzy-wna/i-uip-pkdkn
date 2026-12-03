@@ -715,6 +715,7 @@ class StatutoryRAGStore:
         query: str,
         akta_filter: Optional[str] = None,
         top_k: int = 4,
+        use_remote_reranker: bool = True,
     ) -> List[StatuteChunk]:
         if not self._chunks:
             return []
@@ -862,18 +863,19 @@ class StatutoryRAGStore:
             )
 
         scored.sort(key=lambda item: item.score, reverse=True)
-        try:
-            from backend.rag.agent_search_client import get_agent_search_client
+        if use_remote_reranker:
+            try:
+                from backend.rag.agent_search_client import get_agent_search_client
 
-            agent_search = get_agent_search_client()
-            if agent_search.is_active and scored:
-                return agent_search.rerank_candidates(
-                    query=query,
-                    candidates=scored[: max(top_k * 3, 12)],
-                    top_n=top_k,
-                )
-        except Exception:
-            pass
+                agent_search = get_agent_search_client()
+                if agent_search.is_active and scored:
+                    return agent_search.rerank_candidates(
+                        query=query,
+                        candidates=scored[: max(top_k * 3, 12)],
+                        top_n=top_k,
+                    )
+            except Exception:
+                pass
         return scored[:top_k]
 
 

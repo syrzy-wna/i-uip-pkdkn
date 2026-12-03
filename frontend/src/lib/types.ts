@@ -71,6 +71,7 @@ export interface SystemStatus {
     context_cache_enabled: boolean;
   };
   agent_search_enabled?: boolean;
+  qa_collection_count?: number;
 }
 
 export interface RuntimeSettings {
