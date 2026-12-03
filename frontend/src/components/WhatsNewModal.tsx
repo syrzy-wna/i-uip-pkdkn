@@ -46,14 +46,14 @@ export default function WhatsNewModal({
 
   const capabilityCards = [
     {
-      title: `Bank Otak ${qaDisplay} Soalan Terdahulu`,
+      title: `Pustaka ${qaDisplay} Jawapan Sedia Ada`,
       desc: "Liputan 5 Akta utama (Akta 852, Akta 281, Akta 154, Akta 342 & Akta 574) dengan padanan automatik pantas bagi kes hampir sama.",
       icon: BrainCircuit,
       accent: "bg-blue-50 text-[#0f2744] ring-blue-100",
     },
     {
-      title: "33 SOP Aktif SIP KKM 2024 & Pindaan Terkini",
-      desc: "Merangkumi Pekeliling KPK Bil. 18/2024, Akta A1702 & Akta A1742, dengan kuarantin keras terhadap 5 SOP PPKHT 2004 mansuh (0 kebocoran).",
+      title: "33 SOP Penguatkuasaan KKM 2024 & Pindaan Terkini",
+      desc: "Merangkumi Pekeliling KPK Bil. 18/2024, Pindaan Akta A1702 & Akta A1742. Kesemua 5 SOP lama PPKHT 2004 yang telah dimansuhkan disekat sepenuhnya daripada rujukan.",
       icon: BookCheck,
       accent: "bg-emerald-50 text-emerald-800 ring-emerald-100",
     },
@@ -64,8 +64,8 @@ export default function WhatsNewModal({
       accent: "bg-amber-50 text-amber-800 ring-amber-100",
     },
     {
-      title: "Enjin Semakan Mendalam AI + Pengesahan Fakta",
-      desc: "Disokong Enterprise Search, Semantic Ranking (100% ketepatan Top-1 merentasi 108 kesalahan) dan semakan Zero-Hallucination Grounding untuk Tanya Situasi & Audit Kertas Siasatan.",
+      title: "Semakan Mendalam AI & Pengesahan Fakta",
+      desc: "Carian pintar merentasi 108 kesalahan utama dengan Semakan Fakta Disahkan berdasarkan teks Akta dan SOP rasmi bagi Tanya Situasi serta Semakan Pra-TPR Kertas Siasatan.",
       icon: ShieldCheck,
       accent: "bg-indigo-50 text-indigo-800 ring-indigo-100",
     },
@@ -95,7 +95,7 @@ export default function WhatsNewModal({
                 id="whats-new-modal-title"
                 className="mt-2 text-base font-extrabold tracking-tight text-white sm:text-lg"
               >
-                Kemas Kini Terkini &amp; Keupayaan Sistem
+                Kemas Kini Terkini Sistem
               </h2>
               <p className="mt-0.5 text-xs text-slate-200">
                 Naik taraf enjin rujukan pantas PPKP, pustaka BKKM/PUU &amp; pengesahan fakta bersepadu KKM.
@@ -144,16 +144,16 @@ export default function WhatsNewModal({
         </div>
 
         {/* Footer */}
-        <div className="shrink-0 border-t border-slate-200 bg-white px-4 py-3 sm:px-6">
+        <div className="shrink-0 border-t border-slate-200 bg-white px-4 py-3 pb-safe sm:px-6">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <label className="flex min-h-[40px] cursor-pointer items-center gap-2 text-xs font-medium text-slate-600 select-none">
+            <label className="flex min-h-[44px] cursor-pointer items-center gap-2 text-xs font-medium text-slate-600 select-none">
               <input
                 type="checkbox"
                 checked={dontShowAgain}
                 onChange={(e) => onToggleDontShowAgain(e.target.checked)}
                 className="h-4 w-4 rounded border-slate-300 accent-[#0f2744]"
               />
-              <span>Jangan papar lagi untuk versi ini</span>
+              <span>Jangan paparkan lagi untuk kemas kini ini</span>
             </label>
 
             <button

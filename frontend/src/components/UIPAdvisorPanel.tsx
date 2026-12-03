@@ -193,8 +193,8 @@ export default function UIPAdvisorPanel({
   const fastProgressSteps = useMemo(
     () => [
       `Menyemak ${qaTotalCount > 0 ? qaTotalCount : 518} Soalan Terdahulu...`,
-      "Memadankan Akta & Seksyen AGC...",
-      "Menyemak 33 SOP Aktif SIP 2024...",
+      "Memadankan Akta & Seksyen Warta...",
+      "Menyemak 33 SOP Penguatkuasaan KKM 2024...",
       "Menyusun cadangan tindakan...",
     ],
     [qaTotalCount]
@@ -203,9 +203,9 @@ export default function UIPAdvisorPanel({
   const deepProgressSteps = useMemo(
     () => [
       "Menyemak Akta & Pindaan Terkini...",
-      "Menyemak 33 SOP Aktif SIP KKM 2024...",
+      "Menyemak 33 SOP Penguatkuasaan KKM 2024...",
       "Merujuk 258 Fail BKKM, PUU & 15 Makmal...",
-      "Mengesahkan Fakta (Zero-Hallucination Grounding)...",
+      "Mengesahkan Fakta Berdasarkan Teks Akta & SOP...",
       "Menyiapkan rumusan PPKP...",
     ],
     []
@@ -507,7 +507,7 @@ export default function UIPAdvisorPanel({
   return (
     <div className="mx-auto max-w-5xl space-y-4">
       {/* BAR 3 TAB BERSIH: GABUNGAN TANYA SITUASI + SENARAI KESALAHAN & AKTA + SOALAN TERDAHULU */}
-      <div className="flex gap-1.5 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-1.5 shadow-sm no-scrollbar">
+      <div className="grid grid-cols-3 gap-1 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-sm">
         {[
           {
             id: "ask" as PakarWorkspaceTab,
@@ -535,15 +535,15 @@ export default function UIPAdvisorPanel({
               key={tab.id}
               type="button"
               onClick={() => setWorkspaceTab(tab.id)}
-              className={`inline-flex min-h-[44px] shrink-0 flex-1 items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-extrabold transition sm:gap-2 sm:px-4 ${
+              className={`flex min-h-[48px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl px-1.5 py-1.5 text-[11px] font-extrabold leading-tight transition sm:flex-row sm:gap-2 sm:px-4 sm:py-2 sm:text-xs ${
                 active
                   ? "bg-[#0f2744] text-white shadow-sm"
                   : "text-slate-700 hover:bg-slate-100 hover:text-slate-900"
               }`}
             >
               <Icon className="h-4 w-4 shrink-0" />
-              <span className="hidden whitespace-nowrap sm:inline">{tab.label}</span>
-              <span className="whitespace-nowrap sm:hidden">{tab.shortLabel}</span>
+              <span className="hidden truncate sm:inline">{tab.label}</span>
+              <span className="max-w-full truncate text-center sm:hidden">{tab.shortLabel}</span>
             </button>
           );
         })}
@@ -607,14 +607,23 @@ export default function UIPAdvisorPanel({
             <span>
               <strong className="text-[#0f2744]">Panduan soalan tepat:</strong> Nyatakan{" "}
               <span className="font-semibold text-slate-800">Siapa pelaku</span> +{" "}
-              <span className="font-semibold text-slate-800">Perbuatan/Peninggalan</span> +{" "}
-              <span className="font-semibold text-slate-800">Lokasi/Premis</span> +{" "}
-              <span className="font-semibold text-slate-800">Alasan/Bukti</span>.
+              <span className="font-semibold text-slate-800">Perbuatan / Kegagalan</span> +{" "}
+              <span className="font-semibold text-slate-800">Lokasi / Premis</span> +{" "}
+              <span className="font-semibold text-slate-800">Alasan / Bukti</span>.
             </span>
             {conversationHistory.length > 0 && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-[10px] font-bold text-indigo-900">
-                Konteks Susulan Aktif ({Math.ceil(conversationHistory.length / 2)} pusingan)
-              </span>
+              <div className="inline-flex flex-wrap items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 pl-3 pr-1.5 py-1 text-[11px] font-bold text-indigo-950">
+                <span>
+                  Soalan Susulan Aktif (Pusingan ke-{Math.ceil(conversationHistory.length / 2)})
+                </span>
+                <button
+                  type="button"
+                  onClick={handleResetConversation}
+                  className="inline-flex min-h-[32px] items-center gap-1 rounded-full bg-white px-2.5 py-0.5 text-[11px] font-extrabold text-[#0f2744] ring-1 ring-indigo-200 transition hover:bg-indigo-100"
+                >
+                  × Kes Baharu
+                </button>
+              </div>
             )}
           </div>
 
@@ -912,7 +921,7 @@ export default function UIPAdvisorPanel({
             : result.sop_lapangan;
 
         const cleanEngineLabel = result.from_qa_collection
-          ? "Jawapan Soalan Serupa"
+          ? "Jawapan Sedia Ada"
           : result.ai_succeeded
             ? isDevAdmin
               ? result.engine_used
@@ -1018,7 +1027,7 @@ export default function UIPAdvisorPanel({
                 {activeValidation && activeValidation.passed && (
                   <span className="inline-flex items-center gap-1 rounded-full border border-emerald-300 bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-900">
                     <ShieldCheck className="h-3.5 w-3.5 text-emerald-700" />
-                    <span>Disahkan Teks Akta AGC &amp; SOP 2024</span>
+                    <span>Semakan Fakta Disahkan (Warta &amp; SOP KKM)</span>
                     {isDevAdmin && (
                       <span className="ml-1 font-mono text-[10px] text-emerald-700">
                         ({result.statute_library_version || activeValidation.statute_library_version})
@@ -1026,6 +1035,29 @@ export default function UIPAdvisorPanel({
                     )}
                   </span>
                 )}
+                {result.agent_search_grounding?.enabled &&
+                  !result.agent_search_grounding?.fallback_used && (
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-bold ${
+                        result.agent_search_grounding.passed
+                          ? "border-indigo-200 bg-indigo-50 text-indigo-900"
+                          : "border-amber-200 bg-amber-50 text-amber-900"
+                      }`}
+                    >
+                      <ShieldCheck className="h-3.5 w-3.5" />
+                      <span>
+                        {result.agent_search_grounding.passed
+                          ? "Pengesahan Fakta Disahkan"
+                          : "Perlu Semakan Fakta"}
+                      </span>
+                      {isDevAdmin &&
+                        typeof result.agent_search_grounding.support_score === "number" && (
+                          <span className="ml-1 font-mono text-[10px]">
+                            ({Math.round(result.agent_search_grounding.support_score * 100)}%)
+                          </span>
+                        )}
+                    </span>
+                  )}
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
@@ -1042,43 +1074,25 @@ export default function UIPAdvisorPanel({
                   {copiedSummary ? "Disalin!" : "Salin Ringkasan"}
                 </button>
 
-                {!isNoOffence && (!activeValidation || activeValidation.passed) && !result.unindexed_statute && (
-                  <>
-                    {canOfferCompoundCta && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          onApplyToCaseBuilder(
-                            result.draf_teks_kes_cadangan,
-                            result.akta_disyorkan,
-                            true
-                          )
-                        }
-                        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#0f2744]/30 bg-white px-3.5 py-2 text-xs font-bold text-[#0f2744] hover:bg-slate-50"
-                      >
-                        Buka Fail IP
-                      </button>
-                    )}
-
+                {!isNoOffence &&
+                  (!activeValidation || activeValidation.passed) &&
+                  !result.unindexed_statute &&
+                  canOfferCompoundCta && (
                     <button
                       type="button"
                       onClick={() =>
                         onApplyToCaseBuilder(
                           result.draf_teks_kes_cadangan,
                           result.akta_disyorkan,
-                          !canOfferCompoundCta,
-                          canOfferCompoundCta ? buildCompoundMeta() : undefined
+                          true,
+                          buildCompoundMeta()
                         )
                       }
-                      className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[#0f2744] px-4 py-2 text-xs font-extrabold text-white shadow-sm hover:bg-slate-800"
+                      className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#0f2744]/30 bg-white px-3.5 py-2 text-xs font-bold text-[#0f2744] hover:bg-slate-50"
                     >
-                      <ArrowRightCircle className="h-4 w-4" />
-                      {canOfferCompoundCta
-                        ? "Isi Notis Kompaun →"
-                        : "Muat ke Fail IP (Langkah 1) →"}
+                      Buka Fail IP
                     </button>
-                  </>
-                )}
+                  )}
               </div>
             </div>
 
@@ -1174,10 +1188,12 @@ export default function UIPAdvisorPanel({
                     Keputusan Semakan Undang-Undang
                   </div>
                   <h3 className="mt-2 text-base font-extrabold tracking-tight text-slate-900 sm:text-lg">
-                    {result.tajuk_nasihat.toUpperCase().startsWith("TIADA KESALAHAN") ||
-                    result.tajuk_nasihat.toUpperCase().startsWith("AKTA BELUM DIINDEKS")
-                      ? result.tajuk_nasihat
-                      : `TIADA KESALAHAN DI BAWAH ${result.akta_disyorkan.toUpperCase()}`}
+                    {result.unindexed_statute
+                      ? "Akta Ini Belum Dimuat Naik ke Sistem"
+                      : result.tajuk_nasihat.toUpperCase().startsWith("TIADA KESALAHAN") ||
+                          result.tajuk_nasihat.toUpperCase().startsWith("AKTA BELUM DIINDEKS")
+                        ? result.tajuk_nasihat
+                        : `TIADA KESALAHAN DI BAWAH ${result.akta_disyorkan.toUpperCase()}`}
                   </h3>
                   <p className="mt-1.5 text-sm font-bold leading-snug text-slate-800">
                     {result.ringkasan_keputusan || result.keputusan_tindakan}
@@ -1347,7 +1363,7 @@ export default function UIPAdvisorPanel({
                         {result.jawapan_4_lapisan_sop && (
                           <details className="rounded-xl border border-slate-200 bg-slate-50/60 px-3.5 py-2.5 text-xs">
                             <summary className="cursor-pointer font-extrabold text-[#0f2744]">
-                              Lihat Ringkasan Lengkap 4 Lapisan Bukti SOP (Penilaian, Punca Kuasa, Langkah &amp; Lampiran)
+                              Lihat Ringkasan Lengkap Prosedur SOP (Penilaian, Punca Kuasa, Langkah &amp; Borang)
                             </summary>
                             <div className="mt-2">
                               <RichLegalText
@@ -1443,12 +1459,89 @@ export default function UIPAdvisorPanel({
                   {result.tajuk_nasihat}
                 </h3>
 
-                {/* 1. PUNCA KUASA (Teratas & Jelas) */}
+                {/* 1. KEPUTUSAN SEGERA (KAD HERO TERATAS UNTUK PPKP DI LAPANGAN) */}
+                <div
+                  className={`rounded-2xl border border-slate-200 border-l-4 p-4 sm:p-5 ${
+                    !actCanCompound
+                      ? "border-l-slate-600 bg-slate-50/70"
+                      : result.sesuai_buka_ip
+                        ? "border-l-amber-500 bg-amber-50/40"
+                        : "border-l-emerald-600 bg-emerald-50/40"
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="text-xs font-extrabold uppercase tracking-wide text-slate-700">
+                      1. Keputusan Segera
+                    </div>
+                    <span
+                      className={`rounded-full px-3 py-0.5 text-xs font-extrabold ${
+                        !actCanCompound
+                          ? "bg-slate-200 text-slate-900"
+                          : punca.boleh_kompaun_flag
+                            ? "bg-emerald-100 text-emerald-900"
+                            : "bg-amber-100 text-amber-950"
+                      }`}
+                    >
+                      {!actCanCompound
+                        ? "Rujuk PDRM / Panduan Akta"
+                        : punca.boleh_kompaun_flag
+                          ? "Boleh Kompaun"
+                          : "Buka Kertas Siasatan (IP)"}
+                    </span>
+                  </div>
+                  <div className="mt-1.5 text-sm font-extrabold text-slate-900 sm:text-base">
+                    {result.ringkasan_keputusan || result.keputusan_tindakan}
+                  </div>
+                  <p className="mt-1.5 text-xs leading-relaxed text-slate-700 sm:text-sm">
+                    {result.alasan_keputusan}
+                  </p>
+
+                  {(!activeValidation || activeValidation.passed) && !result.unindexed_statute && (
+                    <div className="mt-3.5 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onApplyToCaseBuilder(
+                            result.draf_teks_kes_cadangan,
+                            result.akta_disyorkan,
+                            !canOfferCompoundCta,
+                            canOfferCompoundCta ? buildCompoundMeta() : undefined
+                          )
+                        }
+                        className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-[#0f2744] px-4 py-2.5 text-xs font-extrabold text-white shadow-sm transition hover:bg-slate-800 sm:w-auto"
+                      >
+                        <ArrowRightCircle className="h-4 w-4" />
+                        {canOfferCompoundCta
+                          ? "Isi Notis Kompaun →"
+                          : "Muat ke Fail IP (Langkah 1) →"}
+                      </button>
+
+                      {canOfferCompoundCta && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onApplyToCaseBuilder(
+                              result.draf_teks_kes_cadangan,
+                              result.akta_disyorkan,
+                              true,
+                              buildCompoundMeta()
+                            )
+                          }
+                          className="inline-flex min-h-[46px] w-full items-center justify-center gap-1.5 rounded-xl border border-[#0f2744]/30 bg-white px-4 py-2 text-xs font-bold text-[#0f2744] transition hover:bg-slate-50 sm:w-auto"
+                        >
+                          Buka Fail IP
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {/* 2. PUNCA KUASA & SEKSYEN */}
                 <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wide text-[#0f2744]">
                       <Gavel className="h-4 w-4 text-[#0f2744]" />
-                      1. Punca Kuasa
+                      2. Punca Kuasa &amp; Seksyen
                     </div>
                     <span
                       className={`rounded-full px-3 py-0.5 text-xs font-extrabold ${
@@ -1496,31 +1589,12 @@ export default function UIPAdvisorPanel({
                   )}
                 </div>
 
-                {/* 2. CADANGAN TINDAKAN */}
-                <div
-                  className={`rounded-2xl border border-slate-200 border-l-4 p-4 ${
-                    result.sesuai_buka_ip
-                      ? "border-l-amber-500 bg-amber-50/40"
-                      : "border-l-emerald-600 bg-emerald-50/40"
-                  }`}
-                >
-                  <div className="text-xs font-extrabold uppercase tracking-wide text-slate-700">
-                    2. Cadangan Tindakan
-                  </div>
-                  <div className="mt-1 text-sm font-extrabold text-slate-900">
-                    {result.ringkasan_keputusan || result.keputusan_tindakan}
-                  </div>
-                  <p className="mt-1.5 text-xs leading-relaxed text-slate-700 sm:text-sm">
-                    {result.alasan_keputusan}
-                  </p>
-                </div>
-
-                {/* 3. LANGKAH TINDAKAN DI LOKASI (SENARAI SEMAK INTERAKTIF) */}
+                {/* 3. TINDAKAN & SOP DI LOKASI (SENARAI SEMAK INTERAKTIF) */}
                 <div className="rounded-2xl border border-slate-200 bg-white p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <h4 className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wide text-slate-900">
                       <ClipboardList className="h-4 w-4 text-emerald-700" />
-                      3. Langkah Tindakan di Lokasi (Tandakan jika selesai)
+                      3. Tindakan &amp; SOP di Lokasi (Tandakan jika selesai)
                     </h4>
                     <span className="text-xs font-semibold text-slate-500">
                       {Object.values(checkedSop).filter(Boolean).length}/{result.sop_lapangan.length} selesai
@@ -1599,7 +1673,7 @@ export default function UIPAdvisorPanel({
                                 key={sop.sop_id}
                                 type="button"
                                 onClick={() => setModalSopCode(sop.file_stem || sop.sop_id)}
-                                className="rounded-xl border border-indigo-200/80 bg-indigo-50/40 px-3 py-2 text-left text-xs transition hover:border-indigo-400 hover:bg-indigo-50 hover:shadow-sm"
+                                className="min-h-[44px] rounded-xl border border-indigo-200/80 bg-indigo-50/40 px-3 py-2 text-left text-xs transition hover:border-indigo-400 hover:bg-indigo-50 hover:shadow-sm"
                               >
                                 <div className="flex flex-wrap items-center justify-between gap-1.5">
                                   <span className="font-extrabold text-indigo-950 underline decoration-indigo-300 underline-offset-2">
@@ -1628,8 +1702,8 @@ export default function UIPAdvisorPanel({
 
                       {result.jawapan_4_lapisan_sop && (
                         <details className="rounded-xl border border-slate-200 bg-slate-50/60 px-3.5 py-2.5 text-xs">
-                          <summary className="cursor-pointer font-extrabold text-[#0f2744]">
-                            Lihat Ringkasan Lengkap 4 Lapisan Bukti SOP (Penilaian, Punca Kuasa, Langkah &amp; Lampiran)
+                          <summary className="min-h-[36px] cursor-pointer py-1 font-extrabold text-[#0f2744]">
+                            Lihat Ringkasan Lengkap Prosedur SOP (Penilaian, Punca Kuasa, Langkah &amp; Borang)
                           </summary>
                           <div className="mt-2">
                             <RichLegalText
@@ -1644,35 +1718,82 @@ export default function UIPAdvisorPanel({
                   )}
                 </div>
 
-                {/* 4. TAB TAMBAHAN YANG KEMAS DI BAWAH SOP */}
+                {/* 4. RUJUKAN TAMBAHAN BKKM, PUU & MAKMAL */}
+                {result.bkkm_puu_citations && result.bkkm_puu_citations.length > 0 && (
+                  <details className="rounded-2xl border border-indigo-200 bg-indigo-50/30 px-4 py-3 text-xs">
+                    <summary className="flex min-h-[36px] cursor-pointer items-center justify-between gap-2 font-extrabold text-[#0f2744]">
+                      <span>
+                        4. Rujukan Tambahan BKKM, PUU &amp; Makmal ({result.bkkm_puu_citations.length} dokumen)
+                      </span>
+                    </summary>
+                    <div className="mt-3 space-y-2.5">
+                      {result.bkkm_puu_citations.map((cit, cIdx) => {
+                        const isHttp = /^https?:\/\//i.test(cit.uri || "");
+                        return (
+                          <div
+                            key={cit.document_id || cIdx}
+                            className="rounded-xl border border-indigo-100 bg-white p-3"
+                          >
+                            <div className="flex flex-wrap items-start justify-between gap-2">
+                              <div className="font-bold text-slate-900">
+                                {cit.title || cit.document_id || `Dokumen Rujukan ${cIdx + 1}`}
+                              </div>
+                              {isHttp && (
+                                <a
+                                  href={cit.uri}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 rounded-lg bg-indigo-50 px-2.5 py-1 text-[11px] font-bold text-[#0f2744] ring-1 ring-indigo-200 hover:bg-indigo-100"
+                                >
+                                  Buka Dokumen ↗
+                                </a>
+                              )}
+                            </div>
+                            {cit.snippet && (
+                              <p className="mt-1.5 whitespace-pre-line text-xs leading-relaxed text-slate-600">
+                                {cit.snippet}
+                              </p>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </details>
+                )}
+
+                {/* SUB-TAB TAMBAHAN YANG KEMAS DI BAWAH SOP */}
                 <div className="space-y-3 pt-1">
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2">
-                    <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
+                  <div className="flex flex-col gap-2 border-b border-slate-200 pb-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+                    <div className="grid w-full grid-cols-3 gap-1 sm:flex sm:w-auto sm:gap-1.5">
                       {[
                         {
                           id: "evidence" as AdvisorResultTab,
                           label: "Bukti & Syarat Kes",
+                          shortLabel: "Bukti",
                         },
                         {
                           id: "charges" as AdvisorResultTab,
                           label: `Draf Pertuduhan (${result.cadangan_pertuduhan.length})`,
+                          shortLabel: `Pertuduhan (${result.cadangan_pertuduhan.length})`,
                         },
                         {
                           id: "statutes" as AdvisorResultTab,
                           label: `Teks Asal Akta (${result.statutory_citations.length})`,
+                          shortLabel: `Teks Akta (${result.statutory_citations.length})`,
                         },
                       ].map((t) => (
                         <button
                           key={t.id}
                           type="button"
                           onClick={() => setResultTab(t.id)}
-                          className={`min-h-[44px] shrink-0 rounded-xl px-3.5 py-2 text-xs font-bold transition ${
+                          className={`min-h-[44px] truncate rounded-xl px-2 py-2 text-[11px] font-bold transition sm:px-3.5 sm:text-xs ${
                             resultTab === t.id
                               ? "bg-[#0f2744] text-white"
                               : "bg-slate-100 text-slate-700 hover:bg-slate-200"
                           }`}
                         >
-                          {t.label}
+                          <span className="hidden sm:inline">{t.label}</span>
+                          <span className="sm:hidden">{t.shortLabel}</span>
                         </button>
                       ))}
                     </div>
@@ -1688,7 +1809,7 @@ export default function UIPAdvisorPanel({
                           true
                         );
                       }}
-                      className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#0f2744]/25 bg-slate-50 px-3.5 py-2 text-xs font-bold text-[#0f2744] transition hover:bg-slate-100 disabled:opacity-50"
+                      className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-[#0f2744]/25 bg-slate-50 px-3.5 py-2 text-xs font-bold text-[#0f2744] transition hover:bg-slate-100 disabled:opacity-50 sm:w-auto"
                     >
                       {deepLoading ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin text-amber-600" />
@@ -1936,7 +2057,7 @@ export default function UIPAdvisorPanel({
             )}
 
             <div className="border-t border-slate-100 pt-2.5 text-[11px] leading-relaxed text-slate-500">
-              <strong className="text-slate-700">Nota Rujukan Rasmi:</strong> Panduan ini berasaskan teks Warta Kerajaan Persekutuan (AGC) &amp; 22 SOP Penguatkuasaan KKM Pindaan 2024 (Hierarki Statut &gt; SOP). Keputusan muktamad pendakwaan tertakluk kepada semakan UIP JKN dan Izin Mendakwa Timbalan Pendakwa Raya.
+              <strong className="text-slate-700">Nota Rujukan Rasmi:</strong> Panduan ini berasaskan teks Warta Kerajaan Persekutuan (AGC) &amp; 33 SOP Penguatkuasaan KKM 2024 (peruntukan Akta &amp; Peraturan mengatasi SOP jika bercanggah). Keputusan muktamad pendakwaan tertakluk kepada semakan UIP JKN dan Izin Mendakwa Timbalan Pendakwa Raya.
             </div>
           </section>
         );

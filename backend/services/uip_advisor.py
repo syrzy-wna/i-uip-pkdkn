@@ -29,8 +29,8 @@ UIP_SCENARIO_LIBRARY: List[Dict[str, Any]] = [
         "tajuk": "Kedai Serbaneka Pamer Rokok / Vape Secara Terbuka di Kaunter",
         "keywords": [
             "pamer rokok", "pamer vape", "pameran rokok", "pameran vape", "pamer terbuka", "pamer secara terbuka",
-            "vape di kaunter", "rokok di kaunter", "kabinet rokok", "serbaneka", "kedai runcit",
-            "pamer", "pameran", "pod", "rokok elektronik", "260/2024",
+            "vape di kaunter", "rokok di kaunter", "kabinet rokok",
+            "pod", "rokok elektronik", "260/2024",
         ],
         "negative_keywords": ["hisap rokok", "merokok tepi jalan", "iklan papan"],
         "keputusan_tindakan": "SITA BARANG PAMERAN (S.35/S.36) & BUKA IP TERUS (S.10(1) TIDAK BOLEH KOMPAUN di bawah P.U.(A) 259/2024)",
@@ -646,7 +646,7 @@ UIP_SCENARIO_LIBRARY: List[Dict[str, Any]] = [
         "akta_utama": "Akta 154",
         "tajuk": "Pembiakan Larva Aedes di Tapak Pembinaan & Perintah Penutupan Tapak Binaan",
         "keywords": [
-            "tapak bina", "tapak pembinaan", "construction site", "kontraktor utama", "kontraktor",
+            "tapak bina", "tapak binaan", "tapak pembinaan", "construction site", "kontraktor utama", "kontraktor",
             "cidb", "perintah tutup tapak", "pemaju", "surat setuju terima", "seksyen 8 akta 154",
         ],
         "keputusan_tindakan": "WAJIB BUKA IP TERUS TANPA KOMPAUN + KELUARKAN PERINTAH SEKSYEN 8(1) & 8(3)(aa) AKTA 154",
@@ -1135,15 +1135,15 @@ UIP_SCENARIO_LIBRARY: List[Dict[str, Any]] = [
             "menghalang tugas",
         ],
         "negative_keywords": ["fogging", "semburan kabus", "aedes", "denggi", "akta 154", "halang polis", "pegawai polis"],
-        "incompatible_with": ["ak154_halang_semburan_kabus"],
-        "keputusan_tindakan": "RUJUK PDRM SEGERA (LAPORAN POLIS S.107 KTJ) — Kesalahan Kanun Keseksaan [Akta 574] (TIDAK BOLEH KOMPAUN OLEH PPKP)",
+        "incompatible_with": ["ak154_halang_fogging_ingkar_s8"],
+        "keputusan_tindakan": "Rujuk PDRM Segera (Laporan Polis S.107 KTJ) — Kesalahan Kanun Keseksaan [Akta 574] (Tidak Boleh Dikompaun oleh PPKP)",
         "sesuai_buka_ip": False,
         "alasan_keputusan": (
-            "PPKP yang bertindak secara sah dengan Kad Kuasa KKM disifatkan sebagai 'pekhidmat awam' (public servant) dalam pengertian Seksyen 21 Kanun Keseksaan [Akta 574] "
+            "PPKP yang bertindak secara sah dengan Kad Kuasa KKM disifatkan sebagai penjawat awam dalam pengertian Seksyen 21 Kanun Keseksaan [Akta 574] "
             "(melalui S.24(3) Akta 852, S.3 Akta 281, S.4 Akta 154 dan S.3(2) Akta 342). "
-            "Khusus bagi Akta 852 (2024), TIDAK wujud seksyen halangan tersendiri — justeru halangan fizikal/kunci pintu dirujuk ke Seksyen 186 Akta 574 (Seizable), "
-            "rampas balik barang sitaan ke Seksyen 183 Akta 574 (Non-Seizable, perlukan OTI S.108(2) KTJ), ugutan terhadap PPKP ke Seksyen 189 atau Seksyen 506 (ugutan bunuh/cedera/senjata, Seizable), "
-            "dan serangan/kekerasan fizikal (tolak/pukul/ludah) ke Seksyen 353 Akta 574 (Seizable). "
+            "Khusus bagi Akta 852 (2024), TIDAK wujud seksyen halangan tersendiri — justeru halangan fizikal/kunci pintu dirujuk ke Seksyen 186 Akta 574 (Kesalahan Boleh Tangkap / Seizable), "
+            "rampas balik barang sitaan ke Seksyen 183 Akta 574 (Tidak Boleh Tangkap / Non-Seizable, perlukan Perintah Untuk Menyiasat (OTI) S.108(2) KTJ), ugutan terhadap PPKP ke Seksyen 189 atau Seksyen 506 (ugutan bunuh/cedera/senjata, Kesalahan Boleh Tangkap / Seizable), "
+            "dan serangan/kekerasan fizikal (tolak/pukul/ludah) ke Seksyen 353 Akta 574 (Kesalahan Boleh Tangkap / Seizable). "
             "PENTING: PPKP TIADA kuasa menyiasat, mengkompaun atau mendakwa di bawah Akta 574 — WAJIB buat Laporan Polis di bawah Seksyen 107 KTJ [Akta 593] untuk siasatan PDRM & pendakwaan TPR, "
             "manakala siasatan kesalahan asal KKM (cth: Akta 852 / Akta 281 / Akta 342) berjalan secara berasingan."
         ),
@@ -1165,7 +1165,7 @@ UIP_SCENARIO_LIBRARY: List[Dict[str, Any]] = [
         ],
         "sop_lapangan": [
             "Utamakan keselamatan pasukan PPKP — JANGAN bertindak balas secara fizikal; undur ke lokasi selamat dan hubungi PDRM (999) serta-merta jika ada ancaman senjata atau serangan.",
-            "Rakam kejadian menggunakan telefon bimbit/kamera rasmi jika selamat dilakukan, dan catat verbatim perkataan ugutan/tindakan suspek serta nama saksi pasukan dalam Diari Rasmi.",
+            "Rakam kejadian menggunakan telefon bimbit/kamera rasmi jika selamat dilakukan, dan catat perkataan sebenar ugutan/tindakan suspek serta nama saksi pasukan dalam Diari Rasmi.",
             "Jika PPKP mengalami sebarang kecederaan atau sentuhan fizikal, segera dapatkan pemeriksaan perubatan di Hospital/Klinik Kerajaan bagi tujuan Laporan Perubatan rasmi.",
             "Buat Laporan Polis (FIR) segera di balai polis berhampiran di bawah Seksyen 107 Kanun Tatacara Jenayah [Akta 593] dengan melampirkan salinan Kad Kuasa KKM dan surat arahan operasi.",
             "Beri kerjasama penuh kepada Pegawai Penyiasat PDRM (rakaman percakapan saksi S.112 KTJ dan penyerahan video/gambar berserta Sijil Seksyen 90A Akta Keterangan 1950 [Akta 56]).",
@@ -1180,7 +1180,7 @@ UIP_SCENARIO_LIBRARY: List[Dict[str, Any]] = [
         ],
         "perangkap_kesilapan": [
             "BATASAN BIDANG KUASA: PPKP DILARANG mengeluarkan kompaun, menyiasat sendiri atau mendraf pertuduhan Kanun Keseksaan [Akta 574] — semua tindakan Akta 574 adalah bidang kuasa eksklusif PDRM & TPR.",
-            "PERBEZAAN SEIZABLE vs NON-SEIZABLE: S.186, S.353 & S.506 ialah kesalahan Boleh Tangkap (Seizable), manakala S.183 & S.189 ialah Tidak Boleh Tangkap (Non-Seizable — PDRM perlukan OTI daripada TPR di bawah S.108(2) KTJ).",
+            "PERBEZAAN KESALAHAN BOLEH TANGKAP (SEIZABLE) vs TIDAK BOLEH TANGKAP (NON-SEIZABLE): S.186, S.353 & S.506 ialah Kesalahan Boleh Tangkap, manakala S.183 & S.189 ialah Tidak Boleh Tangkap (PDRM perlukan Perintah Untuk Menyiasat (OTI) daripada TPR di bawah S.108(2) KTJ).",
             "JANGAN guna Seksyen 90 Akta Polis 1967 [Akta 344] untuk halangan terhadap PPKP — S.90 Akta 344 hanya terpakai bagi halangan terhadap PEGAWAI POLIS.",
         ],
         "templat_ringkas": (
@@ -1271,7 +1271,7 @@ UIP_SCENARIO_LIBRARY: List[Dict[str, Any]] = [
     {
         "id": "ak574_jenayah_kesihatan_awam_s269_273",
         "akta_utama": "Akta 574",
-        "tajuk": "Kesalahan Kesihatan Awam Kanun Keseksaan (S.269/270 Merebak Penyakit & S.272/273 Makanan Mudarat — Prinsip Lex Specialis)",
+        "tajuk": "Kesalahan Kesihatan Awam Kanun Keseksaan (S.269/270 Merebak Penyakit & S.272/273 Makanan Mudarat — Prinsip Undang-Undang Khusus)",
         "keywords": [
             "seksyen 269",
             "seksyen 270",
@@ -1290,7 +1290,7 @@ UIP_SCENARIO_LIBRARY: List[Dict[str, Any]] = [
         "keputusan_tindakan": "UTAMAKAN AKTA KKM (AKTA 342 / AKTA 281) DAHULU — Guna S.269/270 Akta 574 hanya jika jenayah berat perlukan tangkapan PDRM; JANGAN turunkan kes S.13 Akta 281 ke S.272/273!",
         "sesuai_buka_ip": True,
         "alasan_keputusan": (
-            "Di bawah prinsip undang-undang *lex specialis derogat legi generali* (undang-undang khusus mengatasi undang-undang am), "
+            "Di bawah prinsip undang-undang khusus mengatasi undang-undang am (lex specialis), "
             "PPKP WAJIB mengutamakan Akta KKM terlebih dahulu:\n"
             "(1) MAKANAN MUDARAT / DIADUK: JANGAN sesekali merujuk kes kepada Seksyen 272/273 Kanun Keseksaan (penalti amat rendah: 6 bulan / RM2,000, Non-Seizable) "
             "kerana Akta Makanan 1983 [Akta 281] menyediakan penalti jauh lebih berat dan kuasa siasatan penuh PPKP: S.13(1) (RM100,000 / 10 tahun), S.13A(1) (RM50,000 / 8 tahun), S.13A(2) (RM30,000 / 5 tahun), S.13B (RM20,000 / 5 tahun).\n"
@@ -1308,7 +1308,7 @@ UIP_SCENARIO_LIBRARY: List[Dict[str, Any]] = [
             },
         ],
         "sop_lapangan": [
-            "Semak prinsip *lex specialis*: bagi kes makanan beracun/tercemar, WAJIB buka IP di bawah Akta Makanan 1983 [Akta 281] S.13(1)/13A/13B (bukan S.272/273 Akta 574).",
+            "Semak prinsip undang-undang khusus (lex specialis): bagi kes makanan beracun/tercemar, WAJIB buka IP di bawah Akta Makanan 1983 [Akta 281] S.13(1)/13A/13B (bukan S.272/273 Akta 574).",
             "Bagi kes penyakit berjangkit, utamakan siasatan dan perintah bertulis di bawah Akta 342 (S.12(1)/S.14A(1)/S.15(1)/S.22(b)).",
             "Jika berlaku perbuatan jahat/cuai melampau yang mengancam nyawa awam serta-merta, buat Laporan Polis S.107 KTJ untuk tangkapan polis di bawah S.269/S.270 Akta 574.",
             "Selaraskan dengan TPR supaya tidak berlaku pertindihan hukuman berganda di bawah Seksyen 59 Akta Tafsiran 1948 dan 1967 [Akta 388].",
@@ -1379,7 +1379,7 @@ UIP_SCENARIO_LIBRARY: List[Dict[str, Any]] = [
                 "perihal": "Pematuhan Tatacara Siasatan, Pendakwaan & Pelupusan Barang Kes KKM di Mahkamah",
                 "seksyen_kesalahan": "Seksyen 3, 51A, 107, 108, 112, 119, 152–154, 163, 376, 377, 399, 407 & 407A Akta 593",
                 "seksyen_hukuman": "Tatacara Jenayah (bukan seksyen hukuman — kegagalan mematuhi boleh menyebabkan pertuduhan/eksibit ditolak mahkamah)",
-                "hukuman_maksimum": "Kegagalan pematuhan tatacara mandatori boleh menyebabkan kes dibuang (DNAA/DNA) atau ekshibit tidak boleh diterima",
+                "hukuman_maksimum": "Kegagalan pematuhan tatacara mandatori boleh menyebabkan kes dilepaskan tanpa dibebaskan (DNAA) / dibebaskan (DNA) atau eksibit tidak boleh diterima",
                 "boleh_kompaun": "TIDAK BERKENAAN (Akta Tatacara Jenayah)",
             },
         ],
@@ -1399,7 +1399,7 @@ UIP_SCENARIO_LIBRARY: List[Dict[str, Any]] = [
         ],
         "perangkap_kesilapan": [
             "JANGAN rujuk 'Pernyataan Beramaran Seksyen 113 KTJ' (telah diganti sejak Akta A1274 / 2007) — gunakan Seksyen 112(2)–(5) KTJ.",
-            "JANGAN gabungkan dua kesalahan berbeza dalam satu pertuduhan (pelanggaran S.163 KTJ — pertuduhan cacat/duplicitous).",
+            "JANGAN gabungkan dua kesalahan berbeza dalam satu pertuduhan (pelanggaran S.163 KTJ — pertuduhan bertindih/cacat).",
             "JANGAN lupuskan barang kes yang disita sesuka hati tanpa perintah mahkamah S.407 / S.407A KTJ (kecuali diperuntukkan khusus dengan jelas dalam Akta KKM).",
         ],
         "templat_ringkas": (
@@ -1513,10 +1513,10 @@ UIP_SCENARIO_LIBRARY: List[Dict[str, Any]] = [
         "sesuai_buka_ip": True,
         "alasan_keputusan": (
             "Di bawah Akta Mahkamah Rendah 1948 [Akta 92] (diperluaskan ke Sabah & Sarawak melalui P.U. (A) 357/1980 bagi Mahkamah Persekutuan):\n"
-            "• MAHKAMAH MAJISTRET KELAS PERTAMA (S.85 & S.87(1) Akta 92): Boleh membicarakan kesalahan sehingga 10 tahun penjara, TETAPI had kuasa menjatuhkan hukuman biasa ialah penjara maks 5 tahun, denda maks RM10,000, sebatan maks 12 kali — MELAINKAN Akta khusus memberi kuasa hukuman penuh (*non-obstante clause*).\n"
+            "• MAHKAMAH MAJISTRET KELAS PERTAMA (S.85 & S.87(1) Akta 92): Boleh membicarakan kesalahan sehingga 10 tahun penjara, TETAPI had kuasa menjatuhkan hukuman biasa ialah penjara maks 5 tahun, denda maks RM10,000, sebatan maks 12 kali — MELAINKAN Akta khusus memberi peruntukan kuasa hukuman penuh (mengatasi had biasa Akta 92).\n"
             "• PERBANDINGAN KRITIKAL AKTA KKM:\n"
-            "  (1) Akta 852 (S.43), Akta 154 (S.23A) & Akta 342 (S.24A pindaan Akta A1742): MEMPUNYAI klausa *non-obstante* — Mahkamah Majistret Kelas Pertama BOLEH menjatuhkan hukuman penuh melebihi RM10,000 (termasuk denda korporat RM100,000/RM300,000).\n"
-            "  (2) Akta Makanan 1983 [Akta 281]: TIDAK MEMPUNYAI klausa *non-obstante*! Oleh itu, bagi kesalahan berat Akta 281 (S.13(1) RM100k/10thn, S.13A(1) RM50k/8thn, S.13A(2) RM30k/5thn, S.13B(4) RM20k/5thn), jika pendakwaan memohon hukuman melebihi RM10,000 / 5 tahun (atau denda penuh S.13), IP WAJIB dirujuk kepada TPR untuk pendaftaran di MAHKAMAH SESYEN (S.63 & S.64 Akta 92 — boleh jatuhkan apa-apa hukuman sah selain hukuman mati) atau permohonan khas S.87(2) Akta 92!\n"
+            "  (1) Akta 852 (S.43), Akta 154 (S.23A) & Akta 342 (S.24A pindaan Akta A1742): MEMPUNYAI peruntukan kuasa penuh tersebut — Mahkamah Majistret Kelas Pertama BOLEH menjatuhkan hukuman penuh melebihi RM10,000 (termasuk denda korporat RM100,000/RM300,000).\n"
+            "  (2) Akta Makanan 1983 [Akta 281]: TIDAK MEMPUNYAI peruntukan kuasa penuh melebihi had Act 92! Oleh itu, bagi kesalahan berat Akta 281 (S.13(1) RM100k/10thn, S.13A(1) RM50k/8thn, S.13A(2) RM30k/5thn, S.13B(4) RM20k/5thn), jika pendakwaan memohon hukuman melebihi RM10,000 / 5 tahun (atau denda penuh S.13), IP WAJIB dirujuk kepada TPR untuk pendaftaran di MAHKAMAH SESYEN (S.63 & S.64 Akta 92 — boleh jatuhkan apa-apa hukuman sah selain hukuman mati) atau permohonan khas S.87(2) Akta 92!\n"
             "• MAHKAMAH MAJISTRET KELAS KEDUA (S.88 & S.89): Had amat terhad (penjara maks 6 bulan / denda maks RM1,000 sahaja) — elakkan mendaftar kes penguatkuasaan KKM utama di hadapan Majistret Kelas Kedua."
         ),
         "cadangan_pertuduhan": [
@@ -1639,7 +1639,19 @@ class _AdvisorLLMSchema(BaseModel):
 class UIPAdvisorService:
     """Enjin Penasihat Undang-Undang & Prosedur Lapangan UIP KKM."""
 
-    MIN_SCENARIO_SCORE = 1.8
+    MIN_SCENARIO_SCORE = 2.5
+
+    _GENERIC_SCENARIO_STOPWORDS = {
+        "kedai", "runcit", "serbaneka", "premis", "jual", "beli",
+        "orang", "lelaki", "buat", "ada", "di", "dalam", "tidak", "tak",
+    }
+
+    _AKTA_852_SUBJECT_RE = re.compile(
+        r"(?<!\w)(?:852|rokok|vape|pod|tembakau|nikotin|shisha|cerut|merokok|hisap|"
+        r"kabinet|tanda\s+larangan|papan\s+tanda|kod\s+qr|ashtray|bekas\s+abu|"
+        r"obd|bawah\s+18|bawah\s+umur|257/2024|258/2024|259/2024|260/2024)(?!\w)",
+        re.IGNORECASE,
+    )
 
     _NO_OFFENCE_SCENARIO_IDS = {
         "ak852_s17_unsur_tidak_terpenuhi",
@@ -1777,8 +1789,8 @@ class UIPAdvisorService:
             if sop_route.melibatkan_akta_852:
                 result["nota_pindaan"] = (
                     "[NOTA PINDAAN] PPKHT 2004 dan Notis Seksyen 32B Akta Makanan 1983 bagi kes produk merokok/vape "
-                    "telah DIMANSUHKAN mulai 1 Oktober 2024 dan digantikan oleh Akta 852. Tiada SOP khusus Akta 852 "
-                    "dalam koleksi SOP KKM Pindaan 15 Feb 2024; rujuk teks Akta 852 terkini dan SOP UMUM yang terpakai."
+                    "telah DIMANSUHKAN mulai 1 Oktober 2024 dan digantikan oleh Akta 852. Sila rujuk teks Akta 852 terkini "
+                    "serta SOP khusus Akta 852 (UIP-AKPMDKA-01-24 hingga 08-24) dan SOP UMUM yang berkaitan."
                 )
             elif amend_dirs:
                 result["nota_pindaan"] = f"[NOTA PINDAAN] {' | '.join(amend_dirs)}"
@@ -1815,8 +1827,8 @@ class UIPAdvisorService:
             route = brain.route_question_deterministic(safe_q)
             return {
                 "jawapan": (
-                    "Mod Semakan Mendalam AI (Gemini) belum diaktifkan di persekitaran ini. "
-                    "Rujukan SOP aktif di bawah dipilih secara deterministik daripada indeks 22 SOP KKM Pindaan 2024."
+                    "Bantuan Semakan Mendalam AI belum diaktifkan buat masa ini. "
+                    "Rujukan SOP aktif di bawah dipadankan secara automatik daripada 33 SOP Penguatkuasaan KKM 2024 yang berkuat kuasa."
                 ),
                 "routing": route.model_dump(),
                 "sop_references": brain.get_sop_summaries(route.selected_sop_ids),
@@ -1864,11 +1876,18 @@ class UIPAdvisorService:
         q_low: str,
         akta_hint: str = "Semua",
     ) -> tuple[float, float, int, List[str]]:
-        """Mengira skor senario menggunakan padanan frasa terpanjang & penalti kata kunci negatif."""
+        """Mengira skor senario menggunakan padanan frasa terpanjang, tapis stop-word generik & penalti kata kunci negatif."""
+        sc_id = str(scenario.get("id") or "")
+        if sc_id.startswith("ak852_") and not cls._AKTA_852_SUBJECT_RE.search(q_low):
+            return 0.0, 0.0, 0, []
+
         matched_kws: List[str] = []
         kw_score = 0.0
         for kw in sorted(scenario.get("keywords", []), key=len, reverse=True):
             kw_low = kw.lower()
+            kw_tokens = re.findall(r"[a-z0-9]+", kw_low)
+            if kw_tokens and all(tok in cls._GENERIC_SCENARIO_STOPWORDS for tok in kw_tokens):
+                continue
             if any(kw_low in prev for prev in matched_kws):
                 continue
             if cls._kw_in_text(kw_low, q_low):
@@ -2225,6 +2244,7 @@ class UIPAdvisorService:
         question: str,
         akta_hint: str = "Semua",
         scenario_id: Optional[str] = None,
+        allowed_acts: Optional[set[str]] = None,
     ) -> tuple[Dict[str, Any], float, bool]:
         if scenario_id:
             for s in UIP_SCENARIO_LIBRARY:
@@ -2235,14 +2255,26 @@ class UIPAdvisorService:
 
         q_norm = normalize_ppkp_query(question or "")
         q_low = f"{(question or '').lower()} {q_norm.lower()}".strip()
+        allowed_low = {a.strip().lower() for a in (allowed_acts or set()) if str(a).strip()}
+
+        pool = [
+            s
+            for s in UIP_SCENARIO_LIBRARY
+            if not allowed_low
+            or str(s.get("akta_utama") or "").strip().lower() in allowed_low
+            or any(al in str(s.get("akta_utama") or "").strip().lower() for al in allowed_low)
+        ]
+        if not pool:
+            pool = UIP_SCENARIO_LIBRARY
+
         scored: List[tuple[float, float, int, List[str], Dict[str, Any]]] = []
-        for s in UIP_SCENARIO_LIBRARY:
+        for s in pool:
             total, kw_score, neg_hits, matched_kws = cls._score_scenario(s, q_low, akta_hint=akta_hint)
             scored.append((total, kw_score, neg_hits, matched_kws, s))
 
         scored.sort(key=lambda x: x[0], reverse=True)
         primary_total, primary_kw, primary_neg, primary_kws, primary = scored[0]
-        if primary_kw < cls.MIN_SCENARIO_SCORE:
+        if primary_kw < cls.MIN_SCENARIO_SCORE or primary_neg > 0 or not primary_kws:
             return primary, max(0.0, primary_kw), False
 
         # Elak templat kesalahan statik merampas soalan prosedur teknikal SOP KKM 2024
@@ -2273,8 +2305,9 @@ class UIPAdvisorService:
                 and primary["id"] not in incompatible
                 and sec_neg == 0
                 and sec_kw >= 3.2
-                and primary_kw >= 2.4
+                and primary_kw >= 2.5
                 and len(distinct_sec_kws) >= 1
+                and (not allowed_low or str(secondary.get("akta_utama") or "").strip().lower() in allowed_low)
             ):
                 def _dedup(items: List[str]) -> List[str]:
                     seen = set()
@@ -2347,7 +2380,7 @@ class UIPAdvisorService:
             f"Nama Premis: [Nama Premis / Lokasi]\n"
             f"No. SSM: [No. Daftar SSM jika syarikat / - jika individu]\n"
             f"Alamat Kejadian: [Alamat penuh kejadian]\n"
-            f"Nama Suspek (OKT): [Nama Penuh OKS ikut MyKad]\n"
+            f"Nama OKS / OKT: [Nama Penuh mengikut MyKad]\n"
             f"No. K/P: [XXXXXX-XX-XXXX]\n"
             f"Pegawai Penyiasat (IO): {io_name} (No. Kad Kuasa: {kad_kuasa})\n\n"
             f"2. RINGKASAN KESALAHAN\n"
@@ -2390,6 +2423,7 @@ class UIPAdvisorService:
             canonical_akta_code_for_statute,
             evaluate_offence_elements_against_facts,
             get_legal_library,
+            infer_domain_statute_ids,
             is_non_offence_or_definition_section,
             is_passive_vape_possession_question,
             validate_legal_output,
@@ -2397,13 +2431,81 @@ class UIPAdvisorService:
 
         legal_lib = get_legal_library()
         lib_snapshot = legal_lib.to_snapshot_dict()
-        contextual_question, history_block = self._resolve_followup_question(question, conversation_history)
-        has_followup_history = bool(history_block)
+
+        # Penghala Pintar gemini-decision-1 (~200ms, 3 keputusan serentak: akta_utama, is_followup, need_deep_ai)
+        if scenario_id:
+            route_info: Dict[str, Any] = {
+                "akta_utama": akta_hint if akta_hint not in ("", "Semua") else "Akta Lain",
+                "akta_confidence": 1.0,
+                "akta_probabilities": {},
+                "is_followup": False,
+                "is_followup_score": 0.01,
+                "need_deep_ai": bool(use_ai),
+                "need_deep_ai_score": 0.99 if use_ai else 0.01,
+                "model_used": "templat-senario-terpilih",
+                "used_cloud_decision": False,
+            }
+        else:
+            try:
+                route_info = self.router.route_advisor_query(
+                    question=question,
+                    conversation_history=conversation_history,
+                    akta_hint=akta_hint,
+                )
+            except Exception as _route_exc:
+                logger.warning("route_advisor_query fallback ke tempatan: %s", _route_exc)
+                route_info = {
+                    "akta_utama": "Akta Lain",
+                    "akta_confidence": 0.50,
+                    "akta_probabilities": {},
+                    "is_followup": bool(conversation_history),
+                    "is_followup_score": 0.60 if conversation_history else 0.01,
+                    "need_deep_ai": False,
+                    "need_deep_ai_score": 0.25,
+                    "model_used": "penghala-tempatan-uip",
+                    "used_cloud_decision": False,
+                }
+
+        route_info_public: Dict[str, Any] = {
+            "akta_utama": route_info.get("akta_utama"),
+            "akta_confidence": route_info.get("akta_confidence"),
+            "is_followup": bool(route_info.get("is_followup")),
+            "is_followup_score": route_info.get("is_followup_score"),
+            "need_deep_ai": bool(route_info.get("need_deep_ai")),
+            "need_deep_ai_score": route_info.get("need_deep_ai_score"),
+            "model_used": route_info.get("model_used"),
+            "used_cloud_decision": bool(route_info.get("used_cloud_decision")),
+        }
+
+        # Jika bukan susulan kes terdahulu (is_followup=False), JANGAN cantumkan conversation_history!
+        effective_history = conversation_history if route_info.get("is_followup") else None
+        contextual_question, history_block = self._resolve_followup_question(question, effective_history)
+        has_followup_history = bool(route_info.get("is_followup") and history_block)
+
+        routed_act_raw = str(route_info.get("akta_utama") or "").strip()
+        routed_act = (
+            routed_act_raw
+            if (routed_act_raw and routed_act_raw != "Akta Lain" and float(route_info.get("akta_confidence") or 0.0) >= 0.55)
+            else ""
+        )
+        effective_akta_hint = (
+            akta_hint
+            if (akta_hint and akta_hint.strip() not in ("", "Semua"))
+            else (routed_act or "Semua")
+        )
+
+        # Bina set akta dibenarkan (gabung akta penghala + rujukan silang statutori agar Akta 574/593/344/388/92/611 tidak tersekat)
+        domain_sids = infer_domain_statute_ids(contextual_question, effective_akta_hint) or set()
+        allowed_acts: set[str] = {canonical_akta_code_for_statute(s) for s in domain_sids if s}
+        if routed_act:
+            allowed_acts.add(routed_act)
+        if akta_hint and akta_hint.strip() not in ("", "Semua"):
+            allowed_acts.add(akta_hint.strip())
 
         # FASA 3.1: Carian Hibrid Wajib Sebelum Menjawab (Mandatory Closed-Book Grounding)
         grounding = legal_lib.search_closed_book_grounding(
             question=contextual_question,
-            akta_hint=akta_hint,
+            akta_hint=effective_akta_hint,
             top_k=4,
         )
 
@@ -2553,7 +2655,7 @@ class UIPAdvisorService:
             s["doc_id"] for s in legal_lib.statute_sections_verbatim if s.get("is_offence_provision")
         }
 
-        # 0. Semak Koleksi Soalan & Jawapan Pakar dahulu apabila pengguna tidak memaksa Analisa AI segar & bukan soalan susulan
+        # 0. Semak Koleksi Soalan & Jawapan Pakar dahulu (ditapis mengikut akta_utama penghala) apabila bukan Analisa AI segar & bukan soalan susulan
         if (
             not use_ai
             and not scenario_id
@@ -2564,7 +2666,7 @@ class UIPAdvisorService:
             try:
                 matched_qa = self.db.find_similar_answered_question(
                     question=question,
-                    akta_hint=akta_hint,
+                    akta_hint=effective_akta_hint,
                 )
             except Exception as exc:
                 logger.warning("Carian Koleksi Q&A Pakar gagal (non-fatal): %s", exc)
@@ -2650,12 +2752,78 @@ class UIPAdvisorService:
                         ans["matched_collection_ask_count"] = int(matched_qa.get("ask_count") or 1)
                         ans["statute_library_version"] = legal_lib.statute_library_version
                         ans["cache_status"] = "ACTIVE"
+                        ans["is_followup"] = False
+                        ans["auto_escalated"] = False
+                        ans["route_decision"] = route_info_public
                         ans["legal_validation"] = val_check
                         return ans
 
         matched, kw_score, confident_match = self._match_composite_scenarios(
-            contextual_question, akta_hint=akta_hint, scenario_id=scenario_id
+            contextual_question,
+            akta_hint=effective_akta_hint,
+            scenario_id=scenario_id,
+            allowed_acts=allowed_acts or None,
         )
+        effective_question = contextual_question.strip()
+        if not effective_question or effective_question.lower().startswith(
+            ("rujuk templat situasi ini", "rujuk contoh situasi ini")
+        ):
+            effective_question = matched["tajuk"]
+
+        ai_requested = bool(use_ai)
+        q_nuance_low = effective_question.lower()
+        is_outdoor_parking_nuance = any(
+            m in q_nuance_low
+            for m in (
+                "open car park", "open air", "tempat letak kereta awam terbuka",
+                "parkir terbuka", "parking terbuka", "r&r", "taman awam", "luar 3 meter",
+            )
+        )
+        is_nuanced_question = (not scenario_id) and (
+            is_outdoor_parking_nuance
+            or any(
+                m in q_nuance_low
+                for m in (
+                    "atas alasan", "alasan ", "alasan:", "mendakwa", "dakwa ", "tuan tanah",
+                    "pihak universiti", "pihak pengurusan", "tanggungjawab siapa", "siapa yang salah",
+                    "baru pindah", "dah pasang", "sudah pasang", "juruwang", "tidak pegang makanan",
+                    "luar bangunan", "kabinet bertutup", "kabinet legap", "opaque",
+                    "menyental", "berkunci mangga", "outstation", "bersiar-siar",
+                )
+            )
+            or (
+                bool(re.search(r"\b(?:tetapi|tapi|namun|walaupun|kecuali|melainkan)\b", q_nuance_low))
+                and len(effective_question.split()) >= 14
+            )
+        )
+        fast_handled_nuance_ids = {
+            "ak852_tanda_larangan_premis",
+            "ak342_tibi_smear_negatif_enggan_mula",
+            "ak342_covid_positif_tempat_kerja",
+            "ak281_makanan_luput_label",
+        }
+        if not is_outdoor_parking_nuance:
+            fast_handled_nuance_ids.add("ak852_larangan_merokok_bangunan_mall_parkir")
+
+        # Eskalasi automatik pintar: jika padanan yakin tinggi tempatan wujud untuk senario mudah, kekal pantas;
+        # jika TIADA padanan yakin tinggi (atau need_deep_ai=True bagi kes luar templat / susulan),
+        # automatik eskalasi ke Agent Search + Gemini (apabila klien AI tersedia).
+        auto_escalated = (
+            (not ai_requested)
+            and (not scenario_id)
+            and len(effective_question) >= 12
+            and (
+                (not confident_match)
+                or has_followup_history
+                or (
+                    (bool(route_info.get("need_deep_ai")) or is_nuanced_question)
+                    and matched.get("id") not in fast_handled_nuance_ids
+                )
+            )
+        )
+        should_call_ai = ai_requested or (auto_escalated and self.router._genai_client is not None)
+        should_run_cloud_pipeline = bool(should_call_ai and self.router._genai_client is not None)
+
         rag_query = (
             f"{contextual_question} {matched['akta_utama']} {matched['tajuk']}"
             if confident_match
@@ -2663,8 +2831,8 @@ class UIPAdvisorService:
         )
         effective_rag_akta = (
             None
-            if akta_hint in ("", "Semua")
-            else akta_hint
+            if effective_akta_hint in ("", "Semua")
+            else effective_akta_hint
         )
         if not effective_rag_akta and confident_match and matched.get("akta_utama", "").startswith("Akta "):
             effective_rag_akta = matched["akta_utama"]
@@ -2673,12 +2841,12 @@ class UIPAdvisorService:
             query=rag_query,
             akta_filter=effective_rag_akta,
             top_k=5,
-            use_remote_reranker=bool(use_ai),
+            use_remote_reranker=should_run_cloud_pipeline,
         )
         if not confident_match:
             matched = self._build_rag_fallback_scenario(
                 question,
-                akta_hint,
+                effective_akta_hint,
                 rag_hits,
                 offence_doc_ids=offence_doc_ids,
                 candidate_offences=grounding.get("candidate_offences") or [],
@@ -2837,58 +3005,12 @@ class UIPAdvisorService:
             "repealed_warnings": repealed_warnings,
             "amendment_companions_applied": grounding.get("amendment_companions_applied") or [],
             "is_fallback_response": bool(matched.get("is_fallback_response", False)),
+            "is_followup": has_followup_history,
+            "auto_escalated": False,
+            "route_decision": route_info_public,
         }
 
-        effective_question = contextual_question.strip()
-        if not effective_question or effective_question.lower().startswith(
-            ("rujuk templat situasi ini", "rujuk contoh situasi ini")
-        ):
-            effective_question = matched["tajuk"]
-
-        ai_requested = bool(use_ai)
-        # Kesan soalan bernuansa (mengandungi alasan/pembelaan, pengecualian, syarat sempadan atau perbandingan pihak)
-        # supaya 'Semak Kes Ini' juga menggunakan penaakulan AI (bukan melambak templat kaku yang menjawab soalan lain!)
-        q_nuance_low = effective_question.lower()
-        is_outdoor_parking_nuance = any(
-            m in q_nuance_low
-            for m in (
-                "open car park", "open air", "tempat letak kereta awam terbuka",
-                "parkir terbuka", "parking terbuka", "r&r", "taman awam", "luar 3 meter",
-            )
-        )
-        is_nuanced_question = (not scenario_id) and (
-            is_outdoor_parking_nuance
-            or any(
-                m in q_nuance_low
-                for m in (
-                    "atas alasan", "alasan ", "alasan:", "mendakwa", "dakwa ", "tuan tanah",
-                    "pihak universiti", "pihak pengurusan", "tanggungjawab siapa", "siapa yang salah",
-                    "baru pindah", "dah pasang", "sudah pasang", "juruwang", "tidak pegang makanan",
-                    "luar bangunan", "kabinet bertutup", "kabinet legap", "opaque",
-                    "menyental", "berkunci mangga", "outstation", "bersiar-siar",
-                )
-            )
-            or (
-                bool(re.search(r"\b(?:tetapi|tapi|namun|walaupun|kecuali|melainkan)\b", q_nuance_low))
-                and len(effective_question.split()) >= 14
-            )
-        )
-        # Kekalkan laluan pantas tempatan bagi senario tersuai yang memang dibina tepat untuk kes sempadan tersebut
-        fast_handled_nuance_ids = {
-            "ak852_tanda_larangan_premis",
-            "ak342_tibi_smear_negatif_enggan_mula",
-            "ak342_covid_positif_tempat_kerja",
-            "ak281_makanan_luput_label",
-        }
-        if not is_outdoor_parking_nuance:
-            fast_handled_nuance_ids.add("ak852_larangan_merokok_bangunan_mall_parkir")
-
-        # Mod Pantas 'Semak Kes Ini' (use_ai=False) kekal 100% tempatan tanpa sebarang panggilan rangkaian luaran
-        # (tiada panggilan Gemini / RankService / SearchService / CheckGrounding); semua panggilan AI & Agent Search
-        # dikhususkan hanya apabila pegawai menekan 'Semakan Mendalam dengan AI' (use_ai=True).
-        should_call_ai = ai_requested
-
-        # PERINGKAT 1 (OTAK SOP KKM 2024): Kenal pasti Akta & 0-3 SOP aktif daripada sop_index_active_router.json
+        # PERINGKAT 1 (SOP KKM 2024): Kenal pasti Akta & 0-3 SOP aktif daripada sop_index_active_router.json
         # (Sekatan keras: 5 SOP PPKHT 2004 mansuh TIDAK pernah dimuatkan)
         sop_brain = None
         sop_route = None
@@ -2902,14 +3024,32 @@ class UIPAdvisorService:
             sop_brain = get_sop_brain()
         except Exception as _sop_exc:
             PAKAR_UIP_SYSTEM_PROMPT = ""  # type: ignore
-            logger.warning("Otak SOP KKM 2024 tidak dapat dimulakan: %s", _sop_exc)
+            logger.warning("SOP KKM 2024 tidak dapat dimulakan: %s", _sop_exc)
+
+        prefetched_bkkm_hits: Optional[List[Any]] = None
+        if should_run_cloud_pipeline:
+            try:
+                from backend.rag.agent_search_client import get_agent_search_client
+
+                _as_pre = get_agent_search_client()
+                if _as_pre.is_active:
+                    prefetched_bkkm_hits = _as_pre.search_bkkm_and_puu(
+                        query=effective_question,
+                        include_sop_store=False,
+                        authority_tier=None,
+                        page_size=3,
+                    )
+                    if prefetched_bkkm_hits:
+                        result["bkkm_puu_citations"] = [h.to_dict() for h in prefetched_bkkm_hits]
+            except Exception as _pre_exc:
+                logger.warning("Carian BKKM/PUU pra-AI gagal (non-fatal): %s", _pre_exc)
 
         safe_history_for_llm = ""
         if should_call_ai and self.router._genai_client is None:
             result["ai_attempted"] = ai_requested
             if ai_requested:
                 result["fallback_reason"] = (
-                    "Fungsi Semakan Mendalam AI belum diaktifkan oleh pentadbir sistem. Paparan menggunakan rujukan akta tempatan."
+                    "Semakan Mendalam AI belum diaktifkan oleh pentadbir sistem. Jawapan dipaparkan mengikut Panduan Akta Rasmi."
                 )
         elif should_call_ai:
             result["ai_attempted"] = True
@@ -3033,6 +3173,15 @@ class UIPAdvisorService:
                     if ai_requested
                     else ""
                 )
+                bkkm_prompt_block = ""
+                if prefetched_bkkm_hits:
+                    bkkm_lines = [
+                        f"- [{h.title}]: {str(h.snippet or '')[:450]}"
+                        for h in prefetched_bkkm_hits
+                        if getattr(h, "snippet", None)
+                    ]
+                    if bkkm_lines:
+                        bkkm_prompt_block = "RUJUKAN BKKM, PUU KKM & MAKMAL BERKAITAN:\n" + "\n".join(bkkm_lines) + "\n\n"
                 base_closed_book_prompt = (
                     f"{PAKAR_UIP_SYSTEM_PROMPT}\n\n"
                     "=== ARAHAN KUNCI TERTUTUP, SKEMA JSON & PENAAKULAN DUA-SUMBER (STATUT > SOP) ===\n"
@@ -3063,19 +3212,22 @@ class UIPAdvisorService:
                     f"{(safe_history_for_llm + chr(10) + chr(10)) if safe_history_for_llm else ''}"
                     f"SOALAN PPKP:\n{safe_question_for_llm}\n\n"
                     f"DOKUMEN SOP KKM PENUH YANG DISUNTIK:\n{full_sops_xml}\n\n"
+                    f"{bkkm_prompt_block}"
                     f"{ref_block}"
                     f"<STATUT_TERKINI_DISAHKAN>\n{statutory_context_block}\n</STATUT_TERKINI_DISAHKAN>"
                 )
                 model_candidates = (
                     [
                         settings.reasoning_model,
-                        "gemini-2.5-pro",
-                        "gemini-3.8-flash",
                         settings.multimodal_model,
                         settings.standard_fallback_model,
                     ]
                     if ai_requested
-                    else ["gemini-2.5-flash", "gemini-3.8-flash", settings.multimodal_model, settings.standard_fallback_model]
+                    else [
+                        settings.multimodal_model,
+                        settings.standard_fallback_model,
+                        settings.reasoning_model,
+                    ]
                 )
                 # Guardrail Wajib: KEKALKAN temperature=0.0 untuk semua panggilan Tanya Pakar UIP
                 ai_json, used_model = self.router._call_gemini_structured_json(
@@ -3094,7 +3246,10 @@ class UIPAdvisorService:
                         s = fallback
                     # Buang kebocoran jargon sistem/prompt daripada paparan pengguna PPKP
                     s = re.sub(
-                        r"</?(?:STATUTORY_CONTEXT|STATUT_TERKINI_DISAHKAN|TIADA_SOP_KHUSUS)>|Closed-Book\s+Verbatim\s+AGC|validateLegalOutput|master_offences_matrix|statute_sections_verbatim",
+                        r"</?(?:STATUTORY_CONTEXT|STATUT_TERKINI_DISAHKAN|TIADA_SOP_KHUSUS)>|"
+                        r"Closed-Book(?:\s+Verbatim\s+AGC)?|validateLegalOutput|master_offences_matrix|"
+                        r"statute_sections_verbatim|Zero-Hallucination\s+Grounding|Enterprise\s+Search|"
+                        r"Semantic\s+Ranking|Dual\s+Knowledge\s+Store|Strict\s+Statutory",
                         "",
                         s,
                         flags=re.I,
@@ -3188,18 +3343,26 @@ class UIPAdvisorService:
 
                     if ai_val["passed"]:
                         engine_prefix = "Semakan Mendalam AI" if ai_requested else "Analisis AI"
+                        upgraded_sid = (
+                            "ai_custom_query"
+                            if result.get("scenario_id") == "rag_custom_query"
+                            else result.get("scenario_id")
+                        )
                         ai_patch = {
                             **candidate_patch,
+                            "scenario_id": upgraded_sid,
                             "engine_used": f"{engine_prefix} ({used_model})",
                             "ai_attempted": True,
                             "ai_succeeded": True,
                             "fallback_reason": None,
                             "is_fallback_response": False,
+                            "auto_escalated": bool(auto_escalated and not ai_requested),
                             "legal_validation": ai_val,
                         }
-                        if len(self._consult_cache) >= 64:
-                            self._consult_cache.clear()
-                        self._consult_cache[cache_key] = ai_patch
+                        if not has_followup_history:
+                            if len(self._consult_cache) >= 64:
+                                self._consult_cache.clear()
+                            self._consult_cache[cache_key] = ai_patch
                         result.update(ai_patch)
                     else:
                         logger.warning("Semakan AI gagal validasi akta: %s", ai_val.get("warning_banner"))
@@ -3255,20 +3418,25 @@ class UIPAdvisorService:
             sop_route_mode=sop_route_mode,
         )
 
-        # Agent Search (BKKM/PUU + CheckGrounding): LANGKAU jika use_ai=False atau laluan pulang awal from_qa_collection
-        if use_ai and not result.get("from_qa_collection"):
+        # Agent Search (BKKM/PUU + CheckGrounding): jalan untuk Semakan Mendalam AI ATAU eskalasi automatik kes baharu;
+        # LANGKAU pada laluan pantas luar talian atau from_qa_collection
+        if should_run_cloud_pipeline and not result.get("from_qa_collection"):
             try:
                 from backend.rag.agent_search_client import get_agent_search_client
 
                 agent_search = get_agent_search_client()
                 if agent_search.is_active:
-                    bkkm_hits = agent_search.search_bkkm_and_puu(
-                        query=effective_question,
-                        include_sop_store=False,
-                        authority_tier=None,
-                        page_size=3,
+                    bkkm_hits = (
+                        prefetched_bkkm_hits
+                        if prefetched_bkkm_hits is not None
+                        else agent_search.search_bkkm_and_puu(
+                            query=effective_question,
+                            include_sop_store=False,
+                            authority_tier=None,
+                            page_size=3,
+                        )
                     )
-                    if bkkm_hits:
+                    if bkkm_hits and not result.get("bkkm_puu_citations"):
                         result["bkkm_puu_citations"] = [h.to_dict() for h in bkkm_hits]
 
                     grounding_facts: List[Dict[str, Any]] = [
@@ -3312,10 +3480,12 @@ class UIPAdvisorService:
                         )
                         result["agent_search_grounding"] = grounding_res.to_dict()
                         if not grounding_res.passed and not grounding_res.fallback_used:
+                            pct = int(round(float(grounding_res.support_score or 0.0) * 100))
                             traps = list(result.get("perangkap_kesilapan") or [])
                             traps.insert(
                                 0,
-                                f"[AMARAN GROUNDING {grounding_res.support_score:.2f} < {grounding_res.threshold:.2f}] {grounding_res.reason}",
+                                f"PERLU SEMAKAN MANUAL: Tahap padanan jawapan ini dengan teks Akta/SOP adalah rendah ({pct}%). "
+                                "Sila sahkan nombor seksyen dan hukuman melalui tab Teks Asal Akta atau rujuk UIP JKN sebelum bertindak.",
                             )
                             result["perangkap_kesilapan"] = traps
             except Exception as _as_exc:

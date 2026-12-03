@@ -121,7 +121,7 @@ async def _read_upload_limited(upload: UploadFile, max_bytes: int = MAX_UPLOAD_B
         if total > max_bytes:
             raise HTTPException(
                 status_code=413,
-                detail=f"Saiz fail melebihi had maksimum ({max_bytes // (1024 * 1024)} MB). Sila mampatkan fail dan cuba semula.",
+                detail=f"Saiz fail melebihi had maksimum ({max_bytes // (1024 * 1024)} MB). Sila kecilkan saiz fail dan cuba semula.",
             )
         chunks.append(chunk)
     return b"".join(chunks)
@@ -248,7 +248,7 @@ async def global_json_exception_handler(request: Request, exc: Exception) -> JSO
     logger.exception("Ralat dalaman tidak dijangka pada %s %s", request.method, request.url.path)
     return JSONResponse(
         status_code=500,
-        content={"detail": "Ralat dalaman pelayan. Sila cuba sebentar lagi atau hubungi pentadbir sistem."},
+        content={"detail": "Sistem mengalami gangguan sementara. Sila cuba sebentar lagi atau hubungi pentadbir sistem."},
     )
 
 
@@ -594,7 +594,7 @@ def delete_case(
     except PermissionError as exc:
         raise HTTPException(status_code=403, detail=str(exc))
     if not deleted:
-        raise HTTPException(status_code=404, detail="Kes IP tidak dijumpai.")
+        raise HTTPException(status_code=404, detail="Fail kes tidak dijumpai.")
     return {"deleted": True, "id": case_id}
 
 
@@ -722,7 +722,7 @@ async def audit_ip_endpoint(
     if not raw_text:
         raise HTTPException(
             status_code=400,
-            detail="Sila masukkan teks Kertas Siasatan atau muat naik fail PDF/DOCX/TXT/Gambar.",
+            detail="Sila taip catatan Kertas Siasatan atau muat naik fail PDF, Word (.docx), teks (.txt) atau gambar.",
         )
 
     report = await run_in_threadpool(
@@ -1265,7 +1265,7 @@ def get_active_sop_detail_endpoint(
     if not detail:
         raise HTTPException(
             status_code=404,
-            detail="SOP tidak dijumpai dalam indeks SOP KKM 2024 aktif (atau telah dikuarantin kerana mansuh).",
+            detail="SOP tidak dijumpai dalam senarai SOP KKM 2024 yang berkuat kuasa (atau telah dimansuhkan).",
         )
     return detail
 
@@ -1543,7 +1543,7 @@ def list_advisor_scenarios(
 def list_advisor_answered_questions(
     akta: Optional[str] = Query(default=None),
     q: Optional[str] = Query(default=None),
-    limit: int = Query(default=150, ge=1, le=600),
+    limit: int = Query(default=150, ge=1, le=1000),
     _officer: Dict[str, Any] = Depends(_require_authenticated_officer),
 ) -> Dict[str, Any]:
     return db_service.list_advisor_answered_questions(
@@ -1561,7 +1561,7 @@ def consult_uip_advisor(
     if not req.question.strip() and not req.scenario_id:
         raise HTTPException(
             status_code=400,
-            detail="Sila taip soalan situasi kes atau pilih salah satu templat situasi.",
+            detail="Sila taip situasi yang ditemui atau pilih daripada Contoh Situasi.",
         )
     if req.use_ai:
         _check_rate_limit(f"ai:{current_officer.get('id') or 'anon'}", max_requests=25, window_sec=60.0)
@@ -1599,7 +1599,7 @@ def consult_uip_advisor(
     # rekod bukan cache disimpan di bawah TANYA_PAKAR_UIP_NO_CACHE untuk audit Dev Vault sahaja (tidak muncul dalam Koleksi Q&A).
     from backend.core.database import _is_corrupted_or_fallback_qa
 
-    is_cacheable_qa = not _is_corrupted_or_fallback_qa(res)
+    is_cacheable_qa = (not _is_corrupted_or_fallback_qa(res)) and (not bool(res.get("is_followup")))
     _archive_safely(
         category="ADVISOR_QA",
         action_type="TANYA_PAKAR_UIP" if is_cacheable_qa else "TANYA_PAKAR_UIP_NO_CACHE",
@@ -1634,7 +1634,7 @@ def consult_sop_brain_endpoint(
     if not (req.question or "").strip():
         raise HTTPException(
             status_code=400,
-            detail="Sila taip soalan situasi kes untuk rujukan Otak SOP KKM 2024.",
+            detail="Sila taip soalan atau situasi kes untuk semakan SOP KKM 2024.",
         )
     _check_rate_limit(f"ai:{current_officer.get('id') or 'anon'}", max_requests=25, window_sec=60.0)
     t0 = time.perf_counter()
@@ -1653,14 +1653,14 @@ def consult_sop_brain_endpoint(
         route = brain.route_question_deterministic(req.question.strip())
         res = {
             "jawapan": (
-                f"Rujukan SOP KKM 2024 dipilih secara deterministik ({', '.join(route.selected_sop_ids) or 'Tiada SOP khusus'}). "
-                "Perkhidmatan AI sedang sibuk buat sementara waktu."
+                f"Rujukan SOP KKM 2024 dipadankan secara automatik ({', '.join(route.selected_sop_ids) or 'Tiada SOP khusus'}). "
+                "Bantuan AI sedang sibuk buat sementara waktu."
             ),
             "routing": route.model_dump(),
             "sop_references": brain.get_sop_summaries(route.selected_sop_ids),
             "mod": "deterministic_fallback",
             "model_used": "penghala-deterministik-sop-2024",
-            "fallback_error": "Perkhidmatan AI tidak dapat dihubungi buat sementara waktu. Rujukan deterministik SOP dipaparkan.",
+            "fallback_error": "Bantuan AI tidak dapat dihubungi buat sementara waktu. Rujukan SOP KKM 2024 dipaparkan mengikut padanan kata kunci rasmi.",
         }
     latency_ms = int((time.perf_counter() - t0) * 1000)
     q_preview = router_service.redactor.redact(req.question.strip()[:140], use_ollama=False).redacted_text[:100]

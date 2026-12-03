@@ -331,7 +331,7 @@ export default function CompoundNoticePanel({
   const handleDownload = async () => {
     if (checkResult && checkResult.counts.GAGAL > 0) {
       const proceed = window.confirm(
-        `Notis ini masih mempunyai ${checkResult.counts.GAGAL} perkara tidak lulus yang boleh menjejaskan kesahihan kompaun. Teruskan muat turun fail Word?`
+        `Notis ini masih mempunyai ${checkResult.counts.GAGAL} perkara yang tidak lulus semakan dan boleh menjejaskan kesahihan kompaun. Teruskan muat turun dokumen Word?`
       );
       if (!proceed) return;
     } else if (!checkResult && readinessStats.missing.length > 0) {
@@ -451,7 +451,7 @@ export default function CompoundNoticePanel({
         {/* Kad Tindakan Hero: Imbas SSM / Kamera / Contoh */}
         <div className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3.5">
           <div className="text-xs font-bold text-slate-800">
-            Jimat Masa: Baca Butiran Automatik daripada Foto SSM atau Kes Sedia Ada
+            Imbasan Automatik: Baca Butiran daripada Foto SSM atau Kes Sedia Ada
           </div>
           <div className="flex flex-wrap gap-2">
             <button

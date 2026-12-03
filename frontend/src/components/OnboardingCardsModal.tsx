@@ -371,13 +371,13 @@ export default function OnboardingCardsModal({
               <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-[#0f2744]">
                   <Scale className="h-3.5 w-3.5" />
-                  Ruang Kerja 3 • 1 Aliran Bersepadu
+                  Bahagian 3 • Aliran Bersepadu
                 </span>
                 <h2
                   id="onboarding-card-title"
                   className="mt-2.5 text-xl font-extrabold text-slate-900"
                 >
-                  Fail IP (Semak Pra-TPR &amp; Jana Word)
+                  Fail IP (Semakan Pra-TPR &amp; Jana Word)
                 </h2>
                 <p className="mt-1.5 text-xs leading-relaxed text-slate-600 sm:text-sm">
                   Ikut 3 langkah mudah supaya Kertas Siasatan lengkap sebelum dihantar kepada TPR:
@@ -430,7 +430,7 @@ export default function OnboardingCardsModal({
                   3 Langkah Mula Sekarang
                 </h2>
                 <p className="mt-1.5 text-xs leading-relaxed text-slate-600 sm:text-sm">
-                  Nama OKT, No. K/P dan No. SSM dilindungi secara automatik semasa semakan AI, dan
+                  Nama OKT, No. Kad Pengenalan dan No. SSM disamarkan secara automatik semasa semakan AI, dan
                   dipulihkan semula apabila anda memuat turun dokumen Word rasmi.
                 </p>
 
@@ -505,14 +505,14 @@ export default function OnboardingCardsModal({
           </div>
 
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <label className="flex min-h-[40px] cursor-pointer items-center gap-2 text-xs font-medium text-slate-600 select-none">
+            <label className="flex min-h-[44px] cursor-pointer items-center gap-2 text-xs font-medium text-slate-600 select-none">
               <input
                 type="checkbox"
                 checked={dontShowAgain}
                 onChange={(e) => onToggleDontShowAgain(e.target.checked)}
                 className="h-4 w-4 rounded border-slate-300 accent-[#0f2744]"
               />
-              <span>Jangan paparkan lagi pada masa hadapan</span>
+              <span>Jangan paparkan lagi</span>
             </label>
 
             <div className="flex items-center justify-end gap-2">

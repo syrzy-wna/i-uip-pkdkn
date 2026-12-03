@@ -240,7 +240,10 @@ class UIPModelRouter:
         self._thread_state = threading.local()
         self._genai_client = None
         self._decision_client = None
+        self._real_genai_client = None
+        self._real_decision_client = None
         self._decision_cache: Dict[str, tuple[List[Dict[str, Any]], str]] = {}
+        self._advisor_route_cache: Dict[str, Dict[str, Any]] = {}
         self.refresh_clients()
 
     @property
@@ -284,9 +287,29 @@ class UIPModelRouter:
 
         with self._client_lock:
             self._decision_cache.clear()
+            self._advisor_route_cache.clear()
             self._genai_client = new_genai
             self._decision_client = new_decision
+            self._real_genai_client = new_genai
+            self._real_decision_client = new_decision
             self._last_ai_error = init_err
+
+    def _resolve_decision_client(self) -> Any:
+        """Memilih klien Decisions API secara selamat (menghalang panggilan rangkaian sebenar jika `_genai_client` dimock)."""
+        if self._decision_client is not None and self._decision_client is not self._real_decision_client:
+            return self._decision_client
+        if self._genai_client is None:
+            return None
+        if self._genai_client is not self._real_genai_client:
+            decisions_res = getattr(self._genai_client, "decisions", None)
+            if callable(getattr(decisions_res, "create", None)):
+                return self._genai_client
+            return None
+        if self._decision_client is not None and callable(
+            getattr(getattr(self._decision_client, "decisions", None), "create", None)
+        ):
+            return self._decision_client
+        return None
 
     def get_system_status(self) -> Dict[str, Any]:
         ollama_ok, ollama_models = self.redactor.check_ollama_status()
@@ -389,10 +412,10 @@ class UIPModelRouter:
             cfg_kwargs["max_output_tokens"] = max_output_tokens
         low_model = model_name.lower()
         thinking_cls = getattr(genai_types, "ThinkingConfig", None)
-        if "2.5" in low_model:
-            if prefer_flash and "flash" in low_model and thinking_cls is not None:
-                cfg_kwargs["thinking_config"] = thinking_cls(thinking_budget=0)
-        elif thinking_cls is not None and (prefer_flash or "3.8-flash" in low_model):
+        if thinking_cls is not None and (
+            prefer_flash
+            or any(k in low_model for k in ("hydrogen", "flash", "lite"))
+        ):
             cfg_kwargs["thinking_config"] = thinking_cls(thinking_level="low")
         return genai_types.GenerateContentConfig(**cfg_kwargs)
 
@@ -424,7 +447,7 @@ class UIPModelRouter:
         attempt_errors: List[str],
     ) -> Optional[tuple[Dict[str, Any], str]]:
         client = self._genai_client
-        if not client or not model_name or "2.5" in model_name:
+        if not client or not model_name:
             return None
         try:
             inter_kwargs: Dict[str, Any] = {
@@ -534,16 +557,21 @@ class UIPModelRouter:
             gc_list: List[str] = []
             if model_candidates:
                 if prefer_flash:
-                    # Utamakan model flash daripada senarai pemanggil dahulu, kemudian model lain
-                    gc_list.extend(m for m in model_candidates if m and "flash" in m.lower())
-                    gc_list.extend(m for m in model_candidates if m and "flash" not in m.lower())
+                    # Utamakan model pantas (hydrogen / flash / lite) daripada senarai pemanggil dahulu
+                    gc_list.extend(
+                        m for m in model_candidates
+                        if m and any(k in m.lower() for k in ("hydrogen", "flash", "lite"))
+                    )
+                    gc_list.extend(
+                        m for m in model_candidates
+                        if m and not any(k in m.lower() for k in ("hydrogen", "flash", "lite"))
+                    )
                 else:
                     gc_list.extend(m for m in model_candidates if m)
-            if settings.standard_fallback_model:
-                gc_list.append(settings.standard_fallback_model)
             if settings.multimodal_model:
                 gc_list.append(settings.multimodal_model)
-            gc_list.append("gemini-2.5-flash")
+            if settings.standard_fallback_model:
+                gc_list.append(settings.standard_fallback_model)
 
             gc_unique = list(dict.fromkeys(gc_list))
             for idx, m_name in enumerate(gc_unique[:3]):
@@ -559,7 +587,7 @@ class UIPModelRouter:
                 if res:
                     return res
 
-            inter_fallback = settings.multimodal_model or "gemini-3.8-flash"
+            inter_fallback = settings.multimodal_model or settings.standard_fallback_model
             res = self._try_interactions_json(
                 model_name=inter_fallback,
                 input_payload=input_payload,
@@ -571,9 +599,9 @@ class UIPModelRouter:
             if res:
                 return res
 
-            if "gemini-2.5-flash" not in gc_unique[:2]:
+            if settings.standard_fallback_model and settings.standard_fallback_model not in gc_unique[:3]:
                 res = self._try_generate_content_json(
-                    model_name="gemini-2.5-flash",
+                    model_name=settings.standard_fallback_model,
                     gc_contents=gc_contents,
                     schema=schema,
                     temperature=temperature,
@@ -588,9 +616,11 @@ class UIPModelRouter:
             return None, "enjin-statutori-tempatan"
 
         attempts_left = 3
-        ordered_candidates = [m for m in model_candidates if m and "2.5" not in m]
-        if settings.standard_fallback_model and "2.5" not in settings.standard_fallback_model and settings.standard_fallback_model not in ordered_candidates:
+        ordered_candidates = [m for m in model_candidates if m]
+        if settings.standard_fallback_model and settings.standard_fallback_model not in ordered_candidates:
             ordered_candidates.append(settings.standard_fallback_model)
+        if settings.multimodal_model and settings.multimodal_model not in ordered_candidates:
+            ordered_candidates.append(settings.multimodal_model)
         for model_name in dict.fromkeys(ordered_candidates):
             if attempts_left <= 0:
                 break
@@ -609,8 +639,8 @@ class UIPModelRouter:
         if attempts_left > 0 and genai_types is not None:
             raw_std = [
                 *model_candidates,
+                settings.multimodal_model,
                 settings.standard_fallback_model,
-                "gemini-2.5-flash",
             ]
             for model_name in dict.fromkeys(m for m in raw_std if m):
                 if attempts_left <= 0:
@@ -668,7 +698,7 @@ class UIPModelRouter:
         statutory_context: List[StatuteChunk],
     ) -> tuple[Optional[List[Dict[str, Any]]], str]:
         """Menjalankan gemini-decision-1 melalui Decisions API v1beta apabila API key aktif."""
-        decision_client = self._decision_client
+        decision_client = self._resolve_decision_client()
         if not decision_client:
             return None, "Enjin Semakan Statutori KKM"
 
@@ -746,6 +776,275 @@ class UIPModelRouter:
             logger.warning("Decisions API fallback ke enjin tempatan (%s): %s", type(exc).__name__, str(exc)[:140])
 
         return None, "Enjin Semakan Statutori KKM"
+
+    @staticmethod
+    def _route_advisor_query_offline(
+        question: str,
+        conversation_history: Optional[List[Dict[str, str]]] = None,
+        akta_hint: str = "Semua",
+    ) -> Dict[str, Any]:
+        """Penghala luar talian deterministik untuk akta utama, pertukaran topik susulan, dan keperluan AI mendalam."""
+        q_clean = re.sub(r"\s+", " ", (question or "").strip())
+        q_low = q_clean.lower()
+        valid_hist: List[Dict[str, str]] = [
+            {"role": str(h.get("role") or "user").strip().lower(), "content": str(h.get("content") or "").strip()}
+            for h in (conversation_history or [])
+            if isinstance(h, dict) and str(h.get("content") or "").strip()
+        ]
+
+        def _detect_act(txt_low: str) -> str:
+            if not txt_low:
+                return ""
+            if any(k in txt_low for k in ("akta 852", "852", "vape", "rokok", "tembakau", "nikotin", "shisha", "cerut", "kabinet legap", "tanda larangan merokok", "merokok", "hisap", "257/2024", "258/2024", "259/2024", "260/2024")):
+                return "Akta 852"
+            if any(k in txt_low for k in ("akta 154", "154", "aedes", "jentik", "larva", "denggi", "fogging", "semburan kabus", "abate")):
+                return "Akta 154"
+            if any(k in txt_low for k in ("akta 342", "342", "tibi", "tb ", "ptb", "smear", "covid", "hfmd", "penyakit berjangkit", "kuarantin", "taska", "tadika", "kontak rapat", "sars")):
+                return "Akta 342"
+            if any(k in txt_low for k in ("akta 574", "574", "kanun keseksaan", "halang ppkp", "ugut", "serang ppkp", "penyamaran", "palsu", "s.186", "s.353", "s.506")):
+                return "Akta 574"
+            if any(k in txt_low for k in ("akta 281", "281", "ppkm", "ppm 1985", "makanan", "minuman", "restoran", "kafeteria", "kafe", "gerai", "dapur", "tikus", "lipas", "tifoid", "slpm", "fosim", "bkkm", "import", "borong", "thailand", "label", "pelabelan", "tin kemek", "berkarat", "luput", "racun perosak", "mrl", "codex", "makmal", "mkkm", "mka", "sampel makanan", "ais")):
+                return "Akta 281"
+            if any(k in txt_low for k in ("akta 593", "ktj", "akta 388", "hari bersih", "akta 92", "mahkamah", "akta 344", "akta 56", "90a", "akta 611")):
+                return "Akta Lain"
+            return ""
+
+        subject_groups: tuple[tuple[str, ...], ...] = (
+            ("covid",),
+            ("tibi", "ptb", "tb", "smear"),
+            ("aedes", "denggi", "jentik", "larva", "fogging"),
+            ("makanan", "minuman", "borong", "import", "thailand", "label", "restoran", "kafeteria", "dapur", "tikus", "tifoid", "slpm", "fosim", "bkkm", "makmal", "racun"),
+            ("hfmd", "taska", "tadika"),
+            ("vape", "rokok", "tembakau", "merokok", "shisha"),
+            ("halang", "ugut", "serang", "574"),
+        )
+
+        def _subjects(txt_low: str) -> set[str]:
+            found: set[str] = set()
+            for idx, grp in enumerate(subject_groups):
+                if any(re.search(rf"(?<!\w){re.escape(tok)}(?!\w)", txt_low) for tok in grp):
+                    found.add(f"g{idx}")
+            return found
+
+        curr_act = _detect_act(q_low)
+        hint_clean = (akta_hint or "").strip()
+        if not curr_act and hint_clean in ("Akta 852", "Akta 281", "Akta 154", "Akta 342", "Akta 574"):
+            curr_act = hint_clean
+        resolved_act = curr_act or "Akta Lain"
+
+        # Semak sama ada soalan benar-benar susulan sejarah atau topik baharu
+        is_followup = False
+        is_followup_score = 0.10
+        if valid_hist:
+            prev_user = " ".join(h["content"] for h in valid_hist if h["role"] == "user")
+            prev_low = prev_user.lower()
+            prev_act = _detect_act(prev_low)
+            curr_subjs = _subjects(q_low)
+            prev_subjs = _subjects(prev_low)
+            has_backref = bool(
+                re.search(
+                    r"\b(?:kes\s+tadi|kes\s+itu|kes\s+tu|situasi\s+tadi|oks\s+(?:tu|itu|tersebut)|"
+                    r"kalau\s+dia|dia\s+enggan|kompaunnya|hukumannya|tempohnya|borang\s+apa|lampiran\s+apa)\b",
+                    q_low,
+                )
+            )
+            act_conflict = bool(curr_act and prev_act and curr_act != prev_act and curr_act != "Akta Lain" and prev_act != "Akta Lain")
+            subj_conflict = bool(curr_subjs and prev_subjs and not (curr_subjs & prev_subjs))
+            if (act_conflict or subj_conflict) and not has_backref:
+                is_followup = False
+                is_followup_score = 0.08
+            elif has_backref:
+                is_followup = True
+                is_followup_score = 0.90
+            elif len(q_clean.split()) <= 8 and not act_conflict and not subj_conflict:
+                is_followup = True
+                is_followup_score = 0.72
+            else:
+                is_followup = False
+                is_followup_score = 0.22
+
+        has_nuance = bool(
+            any(
+                m in q_low
+                for m in (
+                    "atas alasan", "mendakwa", "dakwa ", "tuan tanah", "pihak pengurusan",
+                    "tanggungjawab siapa", "siapa yang salah", "import", "borong", "bkkm",
+                    "makmal", "mrl", "codex", "open car park", "parkir terbuka", "kabinet bertutup",
+                )
+            )
+            or (
+                bool(re.search(r"\b(?:tetapi|tapi|namun|walaupun|kecuali|melainkan)\b", q_low))
+                and len(q_clean.split()) >= 12
+            )
+            or is_followup
+        )
+        need_deep_ai = bool(has_nuance or resolved_act == "Akta Lain")
+        need_deep_ai_score = 0.78 if need_deep_ai else 0.24
+
+        choices = ("Akta 852", "Akta 281", "Akta 154", "Akta 342", "Akta 574", "Akta Lain")
+        probs = {
+            c: (0.82 if c == resolved_act else 0.036)
+            for c in choices
+        }
+        return {
+            "akta_utama": resolved_act,
+            "akta_confidence": 0.82 if curr_act else 0.50,
+            "akta_probabilities": probs,
+            "is_followup": is_followup,
+            "is_followup_score": is_followup_score,
+            "need_deep_ai": need_deep_ai,
+            "need_deep_ai_score": need_deep_ai_score,
+            "model_used": "penghala-tempatan-uip",
+            "used_cloud_decision": False,
+        }
+
+    def route_advisor_query(
+        self,
+        question: str,
+        conversation_history: Optional[List[Dict[str, str]]] = None,
+        akta_hint: str = "Semua",
+    ) -> Dict[str, Any]:
+        """Menghala soalan Tanya Pakar menggunakan `gemini-decision-1` (~200ms, 3 keputusan serentak)."""
+        q_clean = re.sub(r"\s+", " ", (question or "").strip())
+        valid_hist: List[Dict[str, str]] = [
+            {"role": str(h.get("role") or "user").strip().lower(), "content": str(h.get("content") or "").strip()}
+            for h in (conversation_history or [])
+            if isinstance(h, dict) and str(h.get("content") or "").strip()
+        ]
+        decision_client = self._resolve_decision_client()
+        if not q_clean or decision_client is None:
+            return self._route_advisor_query_offline(q_clean, valid_hist, akta_hint)
+
+        try:
+            safe_q = self.redactor.redact(q_clean, use_ollama=False, redact_moh_emails=True).redacted_text
+        except TypeError:
+            safe_q = self.redactor.redact(q_clean, use_ollama=False).redacted_text
+        except Exception:
+            safe_q = q_clean
+
+        hist_snippet = "Tiada sejarah perbualan."
+        if valid_hist:
+            hist_lines = []
+            for h in valid_hist[-4:]:
+                try:
+                    safe_c = self.redactor.redact(h["content"][:260], use_ollama=False).redacted_text
+                except Exception:
+                    safe_c = h["content"][:260]
+                role_lbl = "PPKP" if h["role"] == "user" else "Pakar UIP"
+                hist_lines.append(f"- {role_lbl}: {safe_c}")
+            hist_snippet = "\n".join(hist_lines)
+
+        cache_sig = hashlib.sha256(
+            f"{settings.decision_model}|{akta_hint}|{safe_q}|{hist_snippet}".encode("utf-8")
+        ).hexdigest()
+        with self._client_lock:
+            cached = self._advisor_route_cache.get(cache_sig)
+            if cached is not None:
+                return dict(cached)
+
+        shared_input = (
+            f"PETUNJUK AKTA PENGGUNA: {akta_hint or 'Semua'}\n\n"
+            f"SEJARAH PERBUALAN TERDAHULU:\n{hist_snippet}\n\n"
+            f"SOALAN SEMASA PPKP:\n{safe_q}"
+        )
+        akta_choices = ("Akta 852", "Akta 281", "Akta 154", "Akta 342", "Akta 574", "Akta Lain")
+        questions_payload = {
+            "akta_utama": {
+                "type": "choice",
+                "instructions": (
+                    "Tentukan SATU Akta utama yang paling tepat bagi SOALAN SEMASA PPKP sahaja "
+                    "(abaikan sejarah terdahulu jika soalan semasa adalah kes atau topik baharu)."
+                ),
+                "criteria": {
+                    "Akta 852": "Produk merokok, rokok elektronik/vape, tembakau, larangan merokok, tanda larangan merokok, iklan/pameran vape atau rokok, Orang Belum Dewasa (OBD).",
+                    "Akta 281": "Akta Makanan 1983, PPKM 2009, PPM 1985, kebersihan premis makanan/restoran, tifoid/SLPM, makanan import/borong (cth. dari Thailand), pelabelan makanan, BKKM, sampel makanan atau ujian makmal MKKM/MKA.",
+                    "Akta 154": "Akta Pemusnahan Serangga Pembawa Penyakit 1975, pembiakan Aedes, jentik-jentik/larva nyamuk, semburan kabus (fogging), perintah S.8 atau S.13.",
+                    "Akta 342": "Akta Pencegahan dan Pengawalan Penyakit Berjangkit 1988, Tibi/TB/PTB, COVID-19, HFMD/Taska, kuarantin, kes penyakit berjangkit atau perintah pengasingan.",
+                    "Akta 574": "Kanun Keseksaan: menghalang tugas penjawat awam/PPKP (S.186), ugutan jenayah (S.189/S.506), serangan (S.353), penyamaran (S.170), pemalsuan dokumen/sijil.",
+                    "Akta Lain": "Akta tatacara/sokongan lain seperti KTJ [Akta 593], Akta Tafsiran [Akta 388], Akta Mahkamah Rendah [Akta 92], Akta Keterangan [Akta 56], Akta Polis [Akta 344], Akta Kanak-Kanak [Akta 611] atau kes luar bidang kuasa di atas.",
+                },
+            },
+            "is_followup": {
+                "type": "noul",
+                "instructions": (
+                    "Adakah SOALAN SEMASA PPKP benar-benar merupakan sambungan terus kepada SEJARAH PERBUALAN TERDAHULU? "
+                    "Jawab No jika tiada sejarah perbualan atau jika soalan semasa memulakan topik, premis, produk atau Akta berasingan."
+                ),
+                "criteria": {
+                    "true_description": "Soalan semasa merujuk kes/topik pusingan terdahulu (contohnya menyebut 'dia', 'OKS itu', 'kes tadi', kompaunnya, hukumannya, borangnya, atau langkah lanjutan kes yang sama).",
+                    "false_description": "Tiada sejarah perbualan, atau soalan semasa menanyakan situasi/kes baharu yang berasingan (contohnya sejarah tentang vape Akta 852 tetapi soalan baharu tentang makanan import Thailand).",
+                },
+            },
+            "need_deep_ai": {
+                "type": "noul",
+                "instructions": (
+                    "Adakah SOALAN SEMASA PPKP merupakan kes unik, kompleks, bernuansa, atau melibatkan dokumen BKKM/makmal/alasan pembelaan "
+                    "yang memerlukan carian rujukan mendalam + penaakulan AI?"
+                ),
+                "criteria": {
+                    "true_description": "Soalan mengandungi fakta khusus/nuansa, alasan atau pembelaan pihak premis, pertikaian siapa yang bertanggungjawab, produk makanan import/label/BKKM/makmal, pengecualian jadual, atau situasi luar templat standard.",
+                    "false_description": "Soalan kesalahan atau tatacara lapangan standard dan ringkas tanpa konflik fakta atau pengecualian rumit.",
+                },
+            },
+        }
+
+        try:
+            resp = decision_client.decisions.create(
+                model=settings.decision_model,
+                input=shared_input,
+                questions=questions_payload,
+                timeout=7.0,
+            )
+            answers = getattr(resp, "answers", None)
+            if answers is None and isinstance(resp, dict):
+                answers = resp.get("answers")
+            answers = answers or {}
+
+            def _get_field(obj: Any, name: str, default: Any = None) -> Any:
+                if isinstance(obj, dict):
+                    return obj.get(name, default)
+                return getattr(obj, name, default)
+
+            akta_ans = answers.get("akta_utama")
+            follow_ans = answers.get("is_followup")
+            deep_ans = answers.get("need_deep_ai")
+
+            raw_choice = str(_get_field(akta_ans, "choice", "") or "").strip()
+            resolved_act = raw_choice if raw_choice in akta_choices else "Akta Lain"
+            akta_conf = float(_get_field(akta_ans, "confidence", 0.5) or 0.5)
+            raw_probs = _get_field(akta_ans, "probabilities", {}) or {}
+            probs = {
+                c: round(float(raw_probs.get(c, akta_conf if c == resolved_act else 0.0)), 4)
+                for c in akta_choices
+            }
+
+            follow_score = float(_get_field(follow_ans, "noul", 0.0) or 0.0)
+            follow_score = round(min(0.99, max(0.01, follow_score)), 4)
+            is_followup = bool(valid_hist) and follow_score >= 0.55
+
+            deep_score = float(_get_field(deep_ans, "noul", 0.0) or 0.0)
+            deep_score = round(min(0.99, max(0.01, deep_score)), 4)
+            need_deep_ai = deep_score >= 0.60
+
+            routed = {
+                "akta_utama": resolved_act,
+                "akta_confidence": round(min(0.99, max(0.01, akta_conf)), 4),
+                "akta_probabilities": probs,
+                "is_followup": is_followup,
+                "is_followup_score": follow_score if valid_hist else 0.01,
+                "need_deep_ai": need_deep_ai,
+                "need_deep_ai_score": deep_score,
+                "model_used": f"{settings.decision_model} (Decisions API)",
+                "used_cloud_decision": True,
+            }
+            with self._client_lock:
+                if len(self._advisor_route_cache) >= 128:
+                    self._advisor_route_cache.clear()
+                self._advisor_route_cache[cache_sig] = dict(routed)
+            return routed
+        except Exception as exc:
+            logger.warning("Penghala Decisions API fallback ke tempatan (%s): %s", type(exc).__name__, str(exc)[:140])
+            return self._route_advisor_query_offline(q_clean, valid_hist, akta_hint)
 
     @staticmethod
     def _find_evidence_line(text: str, keywords: List[str]) -> str:

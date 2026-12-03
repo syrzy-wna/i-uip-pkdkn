@@ -55,6 +55,8 @@ function getAuthHeader(explicitToken?: string | null): Record<string, string> {
   };
 }
 
+export const AI_REQUEST_TIMEOUT_MS = 75000;
+
 async function fetchWithTimeout(
   url: string,
   init: RequestInit = {},
@@ -67,11 +69,16 @@ async function fetchWithTimeout(
   } catch (err) {
     if (err instanceof DOMException && err.name === "AbortError") {
       throw new Error(
-        "Sambungan ke sistem mengambil masa terlalu lama. Sila semak talian internet anda dan cuba semula."
+        "Semakan mengambil masa melebihi had masa. Jika anda menggunakan Semakan Mendalam AI, sila cuba semula atau ringkaskan soalan."
+      );
+    }
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      throw new Error(
+        "Peranti anda tiada sambungan internet buat masa ini. Sila hidupkan data atau Wi-Fi dan cuba semula."
       );
     }
     throw new Error(
-      "Tidak dapat berhubung dengan sistem buat masa ini. Sila semak sambungan internet anda dan cuba semula."
+      "Sambungan rangkaian terputus buat sementara. Sila pastikan talian internet stabil dan cuba semula."
     );
   } finally {
     globalThis.clearTimeout(timer);
@@ -115,8 +122,14 @@ async function parseJsonOrThrow<T>(res: Response): Promise<T> {
     let msg = `Sistem menghadapi gangguan sementara (Kod ${res.status}). Sila cuba sebentar lagi.`;
     if (res.status === 413) {
       msg = "Saiz fail melebihi had maksimum 15 MB. Sila kecilkan saiz fail dan cuba semula.";
+    } else if (res.status === 504) {
+      msg = "Pemprosesan mengambil masa terlalu lama (Ralat 504). Sila cuba semula sebentar lagi.";
+    } else if (res.status === 502 || res.status === 503) {
+      msg = "Perkhidmatan AI sedang sibuk buat sementara waktu. Sila cuba semula dalam beberapa saat.";
+    } else if (res.status === 429) {
+      msg = "Had capaian sementara telah dicapai. Sila tunggu sebentar dan cuba semula.";
     } else if (res.status >= 500) {
-      msg = "Perkhidmatan sedang sibuk atau diselenggara buat sementara. Sila cuba semula sebentar lagi.";
+      msg = `Sistem mengalami ralat dalaman (Kod ${res.status}). Sila cuba semula sebentar lagi.`;
     } else if (parsed && typeof parsed.detail === "string" && parsed.detail.trim()) {
       msg = parsed.detail;
     } else if (parsed && Array.isArray(parsed.detail)) {
@@ -139,7 +152,7 @@ async function parseJsonOrThrow<T>(res: Response): Promise<T> {
     return parsed as T;
   }
   throw new ApiError(
-    "Sistem gagal memproses maklum balas daripada pelayan. Sila cuba semula sebentar lagi.",
+    "Sistem gagal memproses maklum balas daripada perkhidmatan. Sila cuba semula sebentar lagi.",
     res.status
   );
 }
@@ -249,7 +262,7 @@ export async function runIpAudit(params: {
       headers: { ...getAuthHeader() },
       body: form,
     },
-    65000
+    AI_REQUEST_TIMEOUT_MS
   );
   return parseJsonOrThrow<IPAuditReport>(res);
 }
@@ -268,7 +281,7 @@ export async function extractEvidence(
       headers: { ...getAuthHeader() },
       body: form,
     },
-    65000
+    AI_REQUEST_TIMEOUT_MS
   );
   return parseJsonOrThrow<EvidenceExtractionResponse>(res);
 }
@@ -302,7 +315,7 @@ export async function generateDrafts(params: {
         officer_profile: params.officerProfile || undefined,
       }),
     },
-    65000
+    AI_REQUEST_TIMEOUT_MS
   );
   return parseJsonOrThrow<DraftGenerationResponse>(res);
 }
@@ -353,7 +366,7 @@ export async function downloadDocx(
   );
   if (!res.ok) {
     notifySessionExpiredIfNeeded(res.status, res.url || "");
-    await throwBlobResponseError(res, "Gagal memuat turun fail Word .docx");
+    await throwBlobResponseError(res, "Gagal memuat turun dokumen Word (.docx)");
   }
   const blob = await res.blob();
   const filename = extractFilenameFromDisposition(
@@ -504,7 +517,7 @@ export async function consultUipAdvisor(params: {
             : undefined,
       }),
     },
-    65000
+    AI_REQUEST_TIMEOUT_MS
   );
   return parseJsonOrThrow<AdvisorConsultResult>(res);
 }

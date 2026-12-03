@@ -29,6 +29,28 @@ DEFAULT_GOOGLE_CLIENT_ID = (
     "290203327893-b7f42feigfscdd4rfo1eh1a3n5age7ev.apps.googleusercontent.com"
 )
 DEFAULT_DEV_ADMIN_EMAILS = "zero4eleven@gmail.com"
+DEFAULT_DECISION_MODEL = "gemini-decision-1"
+DEFAULT_MULTIMODAL_MODEL = "gemini-4-hydrogen"
+DEFAULT_REASONING_MODEL = "gemini-4-argon"
+
+_LEGACY_MODEL_PREFIXES = ("gemini-2.5", "gemini-2.0", "gemini-1.5")
+
+
+def sanitize_gemini_model_id(key: str, raw_val: str) -> str:
+    """Menggantikan model Gemini lama yang telah ditamatkan kepada model Gemini 4 aktif."""
+    val = str(raw_val or "").strip()
+    if not val:
+        if key in ("reasoning_model", "reasoning_model_alias", "sop_brain_answer_model"):
+            return DEFAULT_REASONING_MODEL
+        if key == "decision_model":
+            return DEFAULT_DECISION_MODEL
+        return DEFAULT_MULTIMODAL_MODEL
+    low = val.lower()
+    if any(low.startswith(pref) or pref in low for pref in _LEGACY_MODEL_PREFIXES):
+        if "pro" in low or key in ("reasoning_model", "reasoning_model_alias", "sop_brain_answer_model"):
+            return DEFAULT_REASONING_MODEL
+        return DEFAULT_MULTIMODAL_MODEL
+    return val
 
 
 def _normalize_database_url(*env_names: str) -> str:
@@ -57,19 +79,19 @@ class Settings:
     ollama_timeout_seconds: float = float(os.getenv("OLLAMA_TIMEOUT_SECONDS", "12.0"))
 
     # Pemetaan model Gemini (menyokong model terkini & standard Google AI Studio)
-    decision_model: str = os.getenv("DECISION_MODEL", "gemini-decision-1").strip()
-    multimodal_model: str = os.getenv("MULTIMODAL_MODEL", "gemini-4-hydrogen").strip()
-    reasoning_model: str = os.getenv("REASONING_MODEL", "gemini-4-argon").strip()
-    reasoning_model_alias: str = os.getenv("REASONING_MODEL_ALIAS", "gemini-3.1-pro-preview").strip()
-    standard_fallback_model: str = os.getenv("STANDARD_GEMINI_MODEL", "gemini-3.8-flash").strip()
+    decision_model: str = os.getenv("DECISION_MODEL", DEFAULT_DECISION_MODEL).strip()
+    multimodal_model: str = os.getenv("MULTIMODAL_MODEL", DEFAULT_MULTIMODAL_MODEL).strip()
+    reasoning_model: str = os.getenv("REASONING_MODEL", DEFAULT_REASONING_MODEL).strip()
+    reasoning_model_alias: str = os.getenv("REASONING_MODEL_ALIAS", DEFAULT_REASONING_MODEL).strip()
+    standard_fallback_model: str = os.getenv("STANDARD_GEMINI_MODEL", DEFAULT_MULTIMODAL_MODEL).strip()
 
     # Direktori data, ChromaDB, SOP KKM 2024 & SQLite
     akta_dir: Path = _resolve_path(os.getenv("AKTA_DIR", "./data/akta"), "data/akta")
     sop_kkm_dir: Path = _resolve_path(
         os.getenv("SOP_KKM_DIR", "./data/sop_kkm_2024"), "data/sop_kkm_2024"
     )
-    sop_brain_router_model: str = os.getenv("SOP_BRAIN_ROUTER_MODEL", "gemini-2.5-flash").strip()
-    sop_brain_answer_model: str = os.getenv("SOP_BRAIN_ANSWER_MODEL", "gemini-2.5-pro").strip()
+    sop_brain_router_model: str = os.getenv("SOP_BRAIN_ROUTER_MODEL", DEFAULT_MULTIMODAL_MODEL).strip()
+    sop_brain_answer_model: str = os.getenv("SOP_BRAIN_ANSWER_MODEL", DEFAULT_REASONING_MODEL).strip()
     sop_brain_use_context_cache: bool = (
         os.getenv("SOP_BRAIN_USE_CONTEXT_CACHE", "false").strip().lower() in ("1", "true", "yes")
     )
@@ -198,6 +220,15 @@ class Settings:
     def cors_origins(self) -> List[str]:
         return [item.strip() for item in self.cors_origins_raw.split(",") if item.strip()]
 
+    def __post_init__(self) -> None:
+        self.decision_model = sanitize_gemini_model_id("decision_model", self.decision_model)
+        self.multimodal_model = sanitize_gemini_model_id("multimodal_model", self.multimodal_model)
+        self.reasoning_model = sanitize_gemini_model_id("reasoning_model", self.reasoning_model)
+        self.reasoning_model_alias = sanitize_gemini_model_id("reasoning_model_alias", self.reasoning_model_alias)
+        self.standard_fallback_model = sanitize_gemini_model_id("standard_fallback_model", self.standard_fallback_model)
+        self.sop_brain_router_model = sanitize_gemini_model_id("sop_brain_router_model", self.sop_brain_router_model)
+        self.sop_brain_answer_model = sanitize_gemini_model_id("sop_brain_answer_model", self.sop_brain_answer_model)
+
     def apply_overrides(self, overrides: Dict[str, str]) -> None:
         if "gemini_api_key" in overrides and overrides["gemini_api_key"] is not None:
             self.gemini_api_key = str(overrides["gemini_api_key"]).strip()
@@ -208,13 +239,17 @@ class Settings:
         if "ollama_model" in overrides and overrides["ollama_model"]:
             self.ollama_model = str(overrides["ollama_model"]).strip()
         if "decision_model" in overrides and overrides["decision_model"]:
-            self.decision_model = str(overrides["decision_model"]).strip()
+            self.decision_model = sanitize_gemini_model_id("decision_model", str(overrides["decision_model"]))
         if "multimodal_model" in overrides and overrides["multimodal_model"]:
-            self.multimodal_model = str(overrides["multimodal_model"]).strip()
+            self.multimodal_model = sanitize_gemini_model_id("multimodal_model", str(overrides["multimodal_model"]))
         if "reasoning_model" in overrides and overrides["reasoning_model"]:
-            self.reasoning_model = str(overrides["reasoning_model"]).strip()
+            self.reasoning_model = sanitize_gemini_model_id("reasoning_model", str(overrides["reasoning_model"]))
         if "standard_fallback_model" in overrides and overrides["standard_fallback_model"]:
-            self.standard_fallback_model = str(overrides["standard_fallback_model"]).strip()
+            self.standard_fallback_model = sanitize_gemini_model_id("standard_fallback_model", str(overrides["standard_fallback_model"]))
+        if "sop_brain_router_model" in overrides and overrides["sop_brain_router_model"]:
+            self.sop_brain_router_model = sanitize_gemini_model_id("sop_brain_router_model", str(overrides["sop_brain_router_model"]))
+        if "sop_brain_answer_model" in overrides and overrides["sop_brain_answer_model"]:
+            self.sop_brain_answer_model = sanitize_gemini_model_id("sop_brain_answer_model", str(overrides["sop_brain_answer_model"]))
 
 
 settings = Settings()

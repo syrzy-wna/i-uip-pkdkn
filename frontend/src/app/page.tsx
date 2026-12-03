@@ -620,9 +620,9 @@ export default function UIPCommandPage() {
       } catch (err) {
         if (!mounted) return;
         setErrorBanner(
-          err instanceof Error
-            ? `Sistem tidak dapat disambungkan buat masa ini (${err.message}). Sila cuba sebentar lagi.`
-            : "Sistem tidak dapat disambungkan buat masa ini. Sila semak sambungan internet anda."
+          err instanceof Error && err.message.trim()
+            ? err.message
+            : "Sambungan rangkaian terputus buat sementara. Sila semak talian internet anda dan cuba semula."
         );
       } finally {
         if (mounted) setAuthChecked(true);
@@ -1221,6 +1221,12 @@ export default function UIPCommandPage() {
         "Seksyen dan butiran kesalahan telah diisi ke Borang Kompaun — lengkapkan nama dan alamat penerima."
       );
     } else {
+      handleFileSelected(null);
+      setRedaction(null);
+      setCompoundNotice({
+        ...EMPTY_COMPOUND_NOTICE,
+        peruntukan_undang: compoundMeta?.seksyen || "",
+      });
       setActiveTab("audit");
       setWorkflow("ip_builder");
       setIpStep(1);
@@ -1409,7 +1415,7 @@ export default function UIPCommandPage() {
                 <button
                   type="button"
                   onClick={() => setErrorBanner(null)}
-                  className="rounded px-2 py-0.5 text-xs font-bold hover:bg-rose-100"
+                  className="inline-flex min-h-[44px] items-center rounded-lg px-3 py-1 text-xs font-bold hover:bg-rose-100"
                 >
                   Tutup
                 </button>
@@ -1557,7 +1563,7 @@ export default function UIPCommandPage() {
                   setRegistryInitialMode("new");
                   setRegistryOpen(true);
                 }}
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#0f2744] bg-white px-4 py-2 text-xs font-extrabold text-[#0f2744] shadow-sm transition hover:bg-slate-50"
+                className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-[#0f2744] bg-white px-4 py-2 text-xs font-extrabold text-[#0f2744] shadow-sm transition hover:bg-slate-50 sm:w-auto"
               >
                 <Plus className="h-4 w-4 text-[#0f2744]" />
                 Daftar Kes Baharu
@@ -1924,7 +1930,7 @@ export default function UIPCommandPage() {
                   setRegistryOpen(true);
                 }}
                 aria-label="Tukar Fail"
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
               >
                 <FolderOpen className="h-4 w-4 text-slate-500" />
                 <span className="hidden sm:inline">Tukar Fail</span>
@@ -1985,7 +1991,7 @@ export default function UIPCommandPage() {
                     setActiveTab(item.step === 3 ? "draft" : "audit");
                     if (item.step === 2) setAuditSubView("criteria");
                   }}
-                  className={`flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-extrabold transition ${
+                  className={`flex min-h-[44px] items-center justify-center gap-1 rounded-xl px-1.5 py-2 text-xs font-extrabold transition sm:gap-1.5 sm:px-2.5 ${
                     active
                       ? "bg-[#0f2744] text-white shadow-sm"
                       : "text-slate-700 hover:bg-slate-100"

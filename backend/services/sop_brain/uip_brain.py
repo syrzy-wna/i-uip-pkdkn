@@ -204,18 +204,12 @@ class IUIPNerusBrain:
         self.package_root = Path(package_root)
         self.sop_data_dir = _resolve_sop_data_dir(self.package_root)
 
-        cfg_router = "gemini-2.5-flash"
-        cfg_answer = "gemini-2.5-pro"
-        try:
-            from backend.core.config import settings as _settings
+        from backend.core.config import settings as _settings
 
-            cfg_router = _settings.sop_brain_router_model or cfg_router
-            cfg_answer = _settings.sop_brain_answer_model or cfg_answer
-        except Exception:
-            pass
-
-        self.router_model = (router_model or cfg_router).strip()
-        self.answer_model = (answer_model or cfg_answer).strip()
+        self.router_model = (router_model or _settings.sop_brain_router_model or _settings.multimodal_model).strip()
+        self.answer_model = (answer_model or _settings.sop_brain_answer_model or _settings.reasoning_model).strip()
+        self._has_explicit_router_model = bool(router_model)
+        self._has_explicit_answer_model = bool(answer_model)
 
         self._client_lock = threading.RLock()
         self._client: Any = None
@@ -348,26 +342,37 @@ class IUIPNerusBrain:
             self._client = None
             self._client_key_used = None
             self._active_cache_name = None
+            try:
+                from backend.core.config import settings as _settings
+
+                if not self._has_explicit_router_model:
+                    self.router_model = (_settings.sop_brain_router_model or _settings.multimodal_model).strip()
+                if not self._has_explicit_answer_model:
+                    self.answer_model = (_settings.sop_brain_answer_model or _settings.reasoning_model).strip()
+            except Exception:
+                pass
 
     def _candidate_models(self, primary: str, role: str) -> List[str]:
-        """Senarai calon model Gemini dengan fallback selamat sekiranya model utama tidak tersedia pada tier API."""
-        cands: List[str] = [primary]
-        try:
-            from backend.core.config import settings as _settings
+        """Senarai calon model Gemini dengan fallback selamat berpusat pada `settings` (tanpa model mati)."""
+        from backend.core.config import settings as _settings
 
-            if role == "router":
-                for m in ("gemini-2.5-flash", _settings.standard_fallback_model, _settings.multimodal_model):
-                    if m and m not in cands:
-                        cands.append(m)
-            else:
-                for m in ("gemini-2.5-pro", _settings.reasoning_model, _settings.standard_fallback_model, "gemini-2.5-flash"):
-                    if m and m not in cands:
-                        cands.append(m)
-        except Exception:
-            if role == "router" and "gemini-2.5-flash" not in cands:
-                cands.append("gemini-2.5-flash")
-            elif role != "router" and "gemini-2.5-flash" not in cands:
-                cands.append("gemini-2.5-flash")
+        cands: List[str] = [primary]
+        if role == "router":
+            pool = (
+                _settings.sop_brain_router_model,
+                _settings.multimodal_model,
+                _settings.standard_fallback_model,
+            )
+        else:
+            pool = (
+                _settings.sop_brain_answer_model,
+                _settings.reasoning_model,
+                _settings.multimodal_model,
+                _settings.standard_fallback_model,
+            )
+        for m in pool:
+            if m and m not in cands:
+                cands.append(m)
         return [m for m in cands if m]
 
     def _sanitize_route_decision(self, decision: RouteDecision) -> RouteDecision:

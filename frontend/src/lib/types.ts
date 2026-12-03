@@ -848,6 +848,8 @@ export interface AdvisorConsultResult {
   jawapan_4_lapisan_sop?: string | null;
   bkkm_puu_citations?: AgentSearchCitationItem[];
   agent_search_grounding?: AgentSearchGroundingResult | null;
+  is_followup?: boolean;
+  auto_escalated?: boolean;
 }
 
 export interface AdvisorAnsweredItem {

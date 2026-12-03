@@ -100,7 +100,7 @@ export default function TopNavbar({
           type="button"
           onClick={onOpenSplash}
           title="Kembali ke Halaman Utama"
-          className="flex min-w-0 items-center gap-2.5 text-left transition hover:opacity-90"
+          className="flex min-h-[44px] min-w-0 items-center gap-2.5 text-left transition hover:opacity-90"
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
@@ -163,7 +163,7 @@ export default function TopNavbar({
             <button
               type="button"
               onClick={onOpenWhatsNew}
-              title="Info Kemas Kini & Keupayaan Sistem"
+              title="Info Kemas Kini Sistem"
               aria-label="Info Kemas Kini"
               className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-lg bg-white/10 px-2.5 py-1.5 text-xs font-bold text-slate-100 ring-1 ring-white/15 transition hover:bg-white/20"
             >

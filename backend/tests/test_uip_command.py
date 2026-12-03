@@ -3798,8 +3798,8 @@ def test_v2_33_sops_structured_and_p0_p1_fixes() -> None:
     assert crit_body["readiness_status"] == "DITOLAK / ADA KUIRI KRITIKAL"
     assert any(str(q.get("code", "")).startswith("SOP-K") for q in (crit_body.get("kuiri_tpr") or []))
 
-    # 5. P1 Fix: temperature=0.0 dikuatkuasakan untuk semua keluarga model Gemini (2.5, 3.x, 4.x)
-    for model_id in ("gemini-2.5-flash", "gemini-3.1-pro-preview", "gemini-4-flash"):
+    # 5. P1 Fix: temperature=0.0 dikuatkuasakan untuk semua keluarga model Gemini (3.x, 4.x)
+    for model_id in ("gemini-4-hydrogen", "gemini-4-argon", "gemini-3.5-flash-lite"):
         cfg = UIPModelRouter._build_generate_content_config(
             model_name=model_id,
             temperature=0.0,
@@ -3812,6 +3812,285 @@ def test_v2_33_sops_structured_and_p0_p1_fixes() -> None:
     hz = client.get("/healthz")
     assert hz.status_code == 200
     assert hz.json().get("status") == "ok"
+
+
+def test_route_advisor_query_decisions_api_single_call(monkeypatch) -> None:
+    """Sahkan route_advisor_query() memanggil gemini-decision-1 sekali untuk 3 keputusan serentak."""
+    from types import SimpleNamespace
+    from backend.core.model_router import UIPModelRouter
+
+    router = UIPModelRouter()
+    router._advisor_route_cache.clear()
+    calls: list[dict[str, object]] = []
+
+    class _FakeDecisions:
+        def create(self, **kwargs):
+            calls.append(kwargs)
+            return SimpleNamespace(
+                answers={
+                    "akta_utama": SimpleNamespace(
+                        choice="Akta 281",
+                        confidence=0.94,
+                        probabilities={"Akta 852": 0.02, "Akta 281": 0.94},
+                    ),
+                    "is_followup": SimpleNamespace(noul=0.08),
+                    "need_deep_ai": SimpleNamespace(noul=0.77),
+                }
+            )
+
+    monkeypatch.setattr(
+        router,
+        "_resolve_decision_client",
+        lambda: SimpleNamespace(decisions=_FakeDecisions()),
+    )
+
+    out = router.route_advisor_query(
+        question="kedai runcit jual makanan borong dari thailand tanpa label bahasa melayu",
+        conversation_history=[
+            {"role": "user", "content": "Pelajar hisap vape di tandas sekolah"},
+            {"role": "assistant", "content": "Seksyen 17(1) Akta 852"},
+        ],
+        akta_hint="Semua",
+    )
+
+    assert len(calls) == 1
+    assert calls[0]["model"] == "gemini-decision-1"
+    assert out["used_cloud_decision"] is True
+    assert out["akta_utama"] == "Akta 281"
+    assert out["akta_confidence"] >= 0.9
+    assert out["is_followup"] is False
+    assert out["need_deep_ai"] is True
+
+
+def test_topic_switch_drops_stale_history_to_akta_281() -> None:
+    """Pertukaran topik dari Akta 852 ke kes makanan import mesti memutus sejarah dan ke Akta 281."""
+    headers = _get_auth_headers()
+    resp = client.post(
+        "/api/advisor/consult",
+        headers=headers,
+        json={
+            "question": "kedai runcit jual makanan borong dari thailand tanpa label bahasa melayu",
+            "akta_hint": "Semua",
+            "use_ai": False,
+            "conversation_history": [
+                {"role": "user", "content": "Kedai pamer vape secara terbuka di kaunter."},
+                {"role": "assistant", "content": "Seksyen 10 Akta 852 — Larangan pameran produk merokok."},
+            ],
+        },
+    )
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["akta_disyorkan"] == "Akta 281"
+    assert body["is_followup"] is False
+    assert body["scenario_id"] != "ak852_pamer_vape"
+    assert body.get("route_decision", {}).get("akta_utama") == "Akta 281"
+
+
+def test_anti_force_guess_blocks_ak852_pamer_vape_on_non_smoking_retail_queries() -> None:
+    """Kata umum seperti 'kedai runcit', 'jual', 'premis' tidak boleh dipaksa padan ak852_pamer_vape."""
+    headers = _get_auth_headers()
+    for q in (
+        "kedai runcit jual sos cili import tanpa alamat pengimport di label",
+        "premis kedai runcit jual barangan borong makanan tanpa tarikh luput pada tin",
+    ):
+        resp = client.post(
+            "/api/advisor/consult",
+            headers=headers,
+            json={"question": q, "akta_hint": "Semua", "use_ai": False},
+        )
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["scenario_id"] != "ak852_pamer_vape"
+        assert body["akta_disyorkan"] == "Akta 281"
+
+
+def test_smart_auto_escalation_saves_ai_custom_query_and_reuses_qa_collection(monkeypatch) -> None:
+    """Eskalasi automatik menukar rag_custom_query -> ai_custom_query, simpan ke qa_collection dan diguna semula."""
+    import uuid
+    from types import SimpleNamespace
+    from backend.main import advisor_service
+    from backend.rag.legal_engine import get_legal_library
+
+    headers = _get_auth_headers()
+    lib = get_legal_library()
+    ak281_off = next(
+        m
+        for m in lib.master_offences_matrix
+        if str(m.get("statute_id") or "") == "AKTA_281"
+        and ("15" in str(m.get("offence_section") or "") or "13" in str(m.get("offence_section") or ""))
+    )
+    off_sec = str(ak281_off["offence_section"])
+    pun_sec = str(ak281_off.get("penalty_section") or f"{off_sec} Akta Makanan 1983 [Akta 281]")
+
+    advisor_service.clear_cache()
+    advisor_service.router._advisor_route_cache.clear()
+
+    ai_calls: list[str] = []
+
+    class _FakeEscDecisions:
+        def create(self, **kwargs):
+            return SimpleNamespace(
+                answers={
+                    "akta_utama": SimpleNamespace(choice="Akta 281", confidence=0.95, probabilities={}),
+                    "is_followup": SimpleNamespace(noul=0.05),
+                    "need_deep_ai": SimpleNamespace(noul=0.90),
+                }
+            )
+
+    monkeypatch.setattr(
+        advisor_service.router,
+        "_resolve_decision_client",
+        lambda: SimpleNamespace(decisions=_FakeEscDecisions()),
+    )
+    monkeypatch.setattr(advisor_service.router, "_genai_client", object())
+
+    def _fake_structured_ai(**kwargs):
+        ai_calls.append("called")
+        return (
+            {
+                "status_kesalahan": "ADA_KESALAHAN",
+                "akta_disyorkan": "Akta 281",
+                "tajuk_nasihat": f"Kesalahan Pelabelan Makanan Import ({off_sec} Akta Makanan 1983)",
+                "ringkasan_keputusan": f"Ambil tindakan di bawah {off_sec} Akta Makanan 1983.",
+                "keputusan_tindakan": f"Buka siasatan dan ambil sampel rasmi di bawah {off_sec} Akta 281.",
+                "sesuai_buka_ip": True,
+                "alasan_keputusan": (
+                    f"Produk makanan yang dilabel atau dijual menyalahi keperluan "
+                    f"{off_sec} Akta Makanan 1983 [Akta 281]."
+                ),
+                "sebab_tidak_menyalahi": "",
+                "langkah_susulan_ppkp": ["Sita atau ambil sampel makanan import mengikut SOP BKKM."],
+                "cadangan_pertuduhan": [
+                    {
+                        "perihal": "Melanggar peruntukan makanan/pelabelan import",
+                        "seksyen_kesalahan": f"{off_sec} Akta Makanan 1983",
+                        "seksyen_hukuman": pun_sec,
+                        "hukuman_maksimum": "Denda atau penjara mengikut Akta Makanan 1983",
+                        "boleh_kompaun": "TIDAK BOLEH KOMPAUN — Buka Kertas Siasatan (IP).",
+                    }
+                ],
+                "sop_lapangan": [
+                    "Periksa label pembungkusan makanan import dan rekod butiran pengimport.",
+                    "Ambil gambar pembungkusan makanan dan keluarkan notis pemeriksaan premis.",
+                ],
+                "eksibit_wajib": ["Sampel bungkusan asal makanan bercetak label", "Resit belian rasmi"],
+                "perangkap_kesilapan": ["Pastikan rujukan tepat kepada Akta Makanan 1983 [Akta 281]."],
+                "templat_ringkas": f"Pelanggaran {off_sec} Akta Makanan 1983 terhadap bungkusan makanan import.",
+                "nota_pindaan": None,
+                "jawapan_4_lapisan_sop": None,
+            },
+            "gemini-4-hydrogen",
+        )
+
+    monkeypatch.setattr(advisor_service.router, "_call_gemini_structured_json", _fake_structured_ai)
+
+    unique_tag = uuid.uuid4().hex[:6]
+    unique_q = f"Pengilang mi kuning basah {unique_tag} mencampurkan bahan pewarna tiruan amaranth E123 melebihi had standard makmal"
+
+    r1 = client.post(
+        "/api/advisor/consult",
+        headers=headers,
+        json={"question": unique_q, "akta_hint": "Semua", "use_ai": False},
+    )
+    assert r1.status_code == 200
+    b1 = r1.json()
+    assert b1["auto_escalated"] is True
+    assert b1["ai_succeeded"] is True
+    assert b1["scenario_id"] == "ai_custom_query"
+    assert b1["legal_validation"]["passed"] is True
+    assert len(ai_calls) == 1
+
+    # Panggilan kedua dengan soalan sama mesti memetik Koleksi Q&A Pakar tanpa memanggil AI lagi
+    def _fail_if_ai_called(**kwargs):
+        raise AssertionError("AI tidak sepatutnya dipanggil semula apabila jawapan telah disimpan dalam qa_collection!")
+
+    monkeypatch.setattr(advisor_service.router, "_call_gemini_structured_json", _fail_if_ai_called)
+
+    r2 = client.post(
+        "/api/advisor/consult",
+        headers=headers,
+        json={"question": unique_q, "akta_hint": "Semua", "use_ai": False},
+    )
+    assert r2.status_code == 200
+    b2 = r2.json()
+    assert b2["from_qa_collection"] is True
+    assert b2["scenario_id"] == "ai_custom_query"
+    assert len(ai_calls) == 1
+
+
+def test_runtime_settings_auto_migrates_legacy_gemini_25_models(tmp_path) -> None:
+    """Tetapan DB lama gemini-2.5-* mesti bermigrasi automatik kepada gemini-4-* semasa permulaan."""
+    from backend.core.config import DEFAULT_MULTIMODAL_MODEL, DEFAULT_REASONING_MODEL, settings
+    from backend.core.database import UIPDatabase
+
+    prev_vals = {
+        "standard_fallback_model": settings.standard_fallback_model,
+        "multimodal_model": settings.multimodal_model,
+        "reasoning_model": settings.reasoning_model,
+        "sop_brain_router_model": settings.sop_brain_router_model,
+        "sop_brain_answer_model": settings.sop_brain_answer_model,
+    }
+    try:
+        db = UIPDatabase(db_path=tmp_path / "legacy_models.db")
+        with db._connect() as conn:
+            for k, v in (
+                ("standard_fallback_model", "gemini-2.5-flash"),
+                ("multimodal_model", "gemini-2.5-flash"),
+                ("reasoning_model", "gemini-2.5-pro"),
+                ("sop_brain_router_model", "gemini-2.5-flash"),
+                ("sop_brain_answer_model", "gemini-2.5-pro"),
+            ):
+                conn.execute(
+                    """
+                    INSERT INTO runtime_settings (key, value, updated_at)
+                    VALUES (?, ?, '2025-01-01T00:00:00Z')
+                    ON CONFLICT(key) DO UPDATE SET value=excluded.value
+                    """,
+                    (k, v),
+                )
+            conn.commit()
+        loaded = db.load_runtime_settings_into_config()
+        assert loaded["standard_fallback_model"] == DEFAULT_MULTIMODAL_MODEL
+        assert loaded["multimodal_model"] == DEFAULT_MULTIMODAL_MODEL
+        assert loaded["reasoning_model"] == DEFAULT_REASONING_MODEL
+        assert loaded["sop_brain_router_model"] == DEFAULT_MULTIMODAL_MODEL
+        assert loaded["sop_brain_answer_model"] == DEFAULT_REASONING_MODEL
+        assert "gemini-2.5" not in "".join(loaded.values())
+    finally:
+        settings.apply_overrides(prev_vals)
+
+
+def test_seed_prewarmed_qa_bank_preserves_records_on_restart_and_fast_cache(tmp_path) -> None:
+    """Mulakan semula _init_schema() TIDAK boleh memadam rekod qa-pw-* dan carian cache mesti < 50ms."""
+    import time
+    from backend.core.database import UIPDatabase
+
+    db = UIPDatabase(db_path=tmp_path / "qa_restart_cache.db")
+    seed_res = db.seed_prewarmed_qa_bank()
+    assert seed_res["inserted"] >= 450
+
+    with db._connect() as conn:
+        count_before = int(
+            conn.execute("SELECT COUNT(*) FROM dev_archive_records WHERE id LIKE 'qa-pw-%'").fetchone()[0]
+        )
+    assert count_before >= 450
+
+    # Simulasi pelayan mula semula (_init_schema())
+    db._init_schema()
+    with db._connect() as conn:
+        count_after = int(
+            conn.execute("SELECT COUNT(*) FROM dev_archive_records WHERE id LIKE 'qa-pw-%'").fetchone()[0]
+        )
+    assert count_after == count_before
+
+    # Panaskan cache sekali, kemudian ukur kelajuan carian padanan (< 50ms)
+    _ = db.find_similar_answered_question("pelajar menghisap vape di kawasan sekolah", akta_hint="Akta 852")
+    t0 = time.perf_counter()
+    hit = db.find_similar_answered_question("remaja hisap vape dalam tandas sekolah", akta_hint="Akta 852")
+    elapsed_ms = (time.perf_counter() - t0) * 1000.0
+    assert elapsed_ms < 50.0
+    assert hit is None or isinstance(hit, dict)
+
 
 
 

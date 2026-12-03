@@ -188,6 +188,12 @@ _EXTRA_QA_NORMALIZATIONS: Dict[str, str] = {
     "tamat tempoh": "luput",
 }
 
+_EXTRA_QA_NORM_RE = re.compile(
+    r"(?<!\w)(?:"
+    + "|".join(re.escape(k) for k in sorted(_EXTRA_QA_NORMALIZATIONS.keys(), key=len, reverse=True))
+    + r")(?!\w)"
+)
+
 _GENERIC_QA_TOKENS = {
     "kes",
     "boleh",
@@ -228,6 +234,29 @@ _GENERIC_QA_TOKENS = {
     "sop",
     "terus",
     "terima",
+    "kedai",
+    "runcit",
+    "serbaneka",
+    "premis",
+    "jual",
+    "beli",
+    "orang",
+    "lelaki",
+    "perempuan",
+    "wanita",
+    "individu",
+    "peniaga",
+    "barang",
+    "produk",
+    "ada",
+    "tidak",
+    "tiada",
+    "belum",
+    "sudah",
+    "telah",
+    "bukan",
+    "hanya",
+    "kecuali",
 }
 
 _DISTINCT_QA_SUBJECTS: tuple[tuple[str, ...], ...] = (
@@ -282,8 +311,7 @@ def _qa_extract_tokens(text: str) -> tuple[str, set[str], set[str]]:
 
     stripped = re.sub(r"\[[A-Z0-9_]+\]", " ", text or "")
     norm = _normalize_query_text(stripped)
-    for src, dst in _EXTRA_QA_NORMALIZATIONS.items():
-        norm = re.sub(rf"(?<!\w){re.escape(src)}(?!\w)", dst, norm)
+    norm = _EXTRA_QA_NORM_RE.sub(lambda m: _EXTRA_QA_NORMALIZATIONS.get(m.group(0), m.group(0)), norm)
     clean_norm = _normalize_advisor_question_key(norm)
 
     raw_words = re.findall(r"[a-zA-Z0-9]+", clean_norm)
@@ -967,12 +995,17 @@ class UIPDatabase:
                 ("TANYA_PAKAR_UIP_STALE", "ADVISOR_QA", "TANYA_PAKAR_UIP", "%statute_library_version%", "%status_kesalahan%"),
             )
             # Padamkan secara automatik rekod lama rosak (Seksyen 2 — Tafsiran / rag_custom_query / fallback lama) semasa startup
+            # Awas: Jangan padam rekod sah `qa-pw-%`, Akta 388, atau teks yang kebetulan menyebut "tafsiran" di hujung dokumen.
             conn.execute(
                 """
                 DELETE FROM dev_archive_records
                 WHERE category = ?
+                  AND LOWER(COALESCE(id, '')) NOT LIKE ?
+                  AND LOWER(COALESCE(akta_utama, '')) NOT LIKE ?
                   AND (
                       LOWER(COALESCE(redacted_analysis_json, '')) LIKE ?
+                      OR LOWER(COALESCE(redacted_analysis_json, '')) LIKE ?
+                      OR LOWER(COALESCE(redacted_analysis_json, '')) LIKE ?
                       OR LOWER(COALESCE(redacted_analysis_json, '')) LIKE ?
                       OR LOWER(COALESCE(redacted_analysis_json, '')) LIKE ?
                       OR LOWER(COALESCE(redacted_analysis_json, '')) LIKE ?
@@ -982,26 +1015,56 @@ class UIPDatabase:
                 """,
                 (
                     "ADVISOR_QA",
-                    "%seksyen 2%tafsiran%",
+                    "qa-pw-%",
+                    "%388%",
+                    "%seksyen 2 — tafsiran%",
+                    "%seksyen 2 - tafsiran%",
+                    "%\"seksyen_kesalahan\": \"seksyen 2%",
                     "%rag_custom_query%",
                     "%rujukan statutori uip mengikut situasi soalan%",
                     "%\"is_fallback_response\": true%",
-                    "%seksyen 2%tafsiran%",
-                    "%seksyen 2%tafsiran%",
+                    "%seksyen 2 — tafsiran%",
+                    "%seksyen 2 — tafsiran%",
                 ),
             )
             conn.commit()
         self._invalidate_qa_cache()
 
     def load_runtime_settings_into_config(self) -> Dict[str, str]:
+        from backend.core.config import sanitize_gemini_model_id
+
+        model_keys = {
+            "decision_model",
+            "multimodal_model",
+            "reasoning_model",
+            "standard_fallback_model",
+            "sop_brain_router_model",
+            "sop_brain_answer_model",
+        }
         with self._connect() as conn:
             rows = conn.execute("SELECT key, value FROM runtime_settings").fetchall()
-        overrides = {row["key"]: row["value"] for row in rows}
+            overrides = {row["key"]: row["value"] for row in rows}
+            now = _utc_now_iso()
+            migrated = False
+            for mk in model_keys:
+                if mk in overrides and overrides[mk]:
+                    clean_val = sanitize_gemini_model_id(mk, overrides[mk])
+                    if clean_val != overrides[mk]:
+                        overrides[mk] = clean_val
+                        conn.execute(
+                            "UPDATE runtime_settings SET value = ?, updated_at = ? WHERE key = ?",
+                            (clean_val, now, mk),
+                        )
+                        migrated = True
+            if migrated:
+                conn.commit()
         if overrides:
             settings.apply_overrides(overrides)
         return overrides
 
     def save_runtime_settings(self, payload: Dict[str, Optional[str]]) -> Dict[str, str]:
+        from backend.core.config import sanitize_gemini_model_id
+
         now = _utc_now_iso()
         allowed = (
             "gemini_api_key",
@@ -1013,6 +1076,12 @@ class UIPDatabase:
             "reasoning_model",
             "standard_fallback_model",
         )
+        model_keys = {
+            "decision_model",
+            "multimodal_model",
+            "reasoning_model",
+            "standard_fallback_model",
+        }
         saved: Dict[str, str] = {}
         with self._connect() as conn:
             for key in allowed:
@@ -1026,6 +1095,8 @@ class UIPDatabase:
                     or (val and set(val) <= {"*", "."})
                 ):
                     continue
+                if key in model_keys and val:
+                    val = sanitize_gemini_model_id(key, val)
                 conn.execute(
                     """
                     INSERT INTO runtime_settings (key, value, updated_at)
@@ -1653,14 +1724,14 @@ class UIPDatabase:
             return False, 0.0, 0.0
 
         # Kadar rujukan rasmi Gemini Pay-As-You-Go (USD per 1,000,000 token)
-        if any(k in m for k in ("argon", "pro", "3.1-pro", "2.5-pro")):
+        if any(k in m for k in ("argon", "carbon", "neon", "pro", "3.1-pro")):
             in_rate_per_1m = 1.25
             out_rate_per_1m = 10.00
         elif "decision" in m:
             in_rate_per_1m = 0.30
             out_rate_per_1m = 1.50
         else:
-            # gemini-4-hydrogen / gemini-2.5-flash / standard flash
+            # gemini-4-hydrogen / standard flash
             in_rate_per_1m = 0.30
             out_rate_per_1m = 2.50
 
@@ -1948,7 +2019,10 @@ class UIPDatabase:
                 ),
             )
             conn.commit()
-        if str(record.get("category") or "") == "ADVISOR_QA":
+        if (
+            str(record.get("category") or "") == "ADVISOR_QA"
+            and str(record.get("action_type") or "") in ("TANYA_PAKAR_UIP", "TANYA_PAKAR_UIP_STALE")
+        ):
             self._invalidate_qa_cache()
         return rec_id
 
@@ -2598,6 +2672,8 @@ class UIPDatabase:
             total_asks_all = 0
             search_haystacks: List[str] = []
             reusable_entries: List[tuple[Dict[str, Any], str, set[str], set[str], float, set[str]]] = []
+            exact_index: Dict[str, List[int]] = {}
+            spec_token_index: Dict[str, List[int]] = {}
 
             for it in all_items:
                 grp = str(it.get("akta_group") or "Akta Lain / Rujukan Silang")
@@ -2622,9 +2698,14 @@ class UIPDatabase:
                         if cand_all:
                             cand_w = _qa_tok_weights(cand_all)
                             cand_ref_codes = {t for t in cand_spec if _qa_is_ref_code(t)}
+                            r_idx = len(reusable_entries)
                             reusable_entries.append(
                                 (it, cand_norm, cand_all, cand_spec, cand_w, cand_ref_codes)
                             )
+                            exact_index.setdefault(cand_norm, []).append(r_idx)
+                            if it.get("is_ai_answered"):
+                                for sp in cand_spec:
+                                    spec_token_index.setdefault(sp, []).append(r_idx)
 
             snapshot = {
                 "statute_library_version": active_lib_ver,
@@ -2633,6 +2714,8 @@ class UIPDatabase:
                 "total_asks_all": total_asks_all,
                 "search_haystacks": search_haystacks,
                 "reusable_entries": reusable_entries,
+                "exact_index": exact_index,
+                "spec_token_index": spec_token_index,
             }
             self._qa_cache_payload = snapshot
             self._qa_cache_ts = time.monotonic()
@@ -2740,7 +2823,7 @@ class UIPDatabase:
             active_lib_ver = str(get_legal_library().statute_library_version or "").strip()
         except Exception:
             active_lib_ver = ""
-        default_lib_ver = outer_lib_ver or active_lib_ver or "AGC-VERBATIM-2026-V1"
+        default_lib_ver = active_lib_ver or outer_lib_ver or "AGC-VERBATIM-2026-V1"
 
         try:
             from backend.rag.agent_search_client import is_deprecated_ppkht_source
@@ -2810,7 +2893,8 @@ class UIPDatabase:
                     continue
 
                 lib_ver = (
-                    str(ans_obj.get("statute_library_version") or "").strip()
+                    active_lib_ver
+                    or str(ans_obj.get("statute_library_version") or "").strip()
                     or str(item.get("statute_library_version") or "").strip()
                     or default_lib_ver
                 )
@@ -2949,7 +3033,7 @@ class UIPDatabase:
         akta_hint: str = "Semua",
         min_score: float = 0.85,
     ) -> Optional[Dict[str, Any]]:
-        """Mencari padanan soalan tepat atau hampir sama daripada Koleksi Soalan & Jawapan Pakar (< 100ms menggunakan cache in-memory)."""
+        """Mencari padanan soalan tepat atau hampir sama daripada Koleksi Soalan & Jawapan Pakar (< 50ms dengan indeks terbalik in-memory)."""
         raw_q = (question or "").strip()
         if len(raw_q) < 8 or raw_q.lower().startswith("rujuk templat situasi ini"):
             return None
@@ -2970,61 +3054,78 @@ class UIPDatabase:
         q_w = _qa_tok_weights(q_all)
         q_ref_codes = {t for t in q_spec if _qa_is_ref_code(t)}
 
+        exact_index: Dict[str, List[int]] = snapshot.get("exact_index") or {}
+        spec_token_index: Dict[str, List[int]] = snapshot.get("spec_token_index") or {}
+
         best_item: Optional[Dict[str, Any]] = None
         best_sim = 0.0
         best_rank = (-1.0, "")
 
-        for item, cand_norm, cand_all, cand_spec, cand_w, cand_ref_codes in reusable_entries:
-            if has_act_filter:
-                if (
+        # 1. Semakan tepat O(1) dahulu
+        for idx in exact_index.get(q_norm) or ():
+            item, cand_norm, _c_all, _c_spec, _c_w, _c_refs = reusable_entries[idx]
+            if has_act_filter and (
+                item["akta_group"].lower() != akta_low
+                and akta_low not in item["akta_disyorkan"].lower()
+            ):
+                continue
+            if _has_legal_fact_conflict(q_norm, cand_norm, item):
+                continue
+            rank_score = 1.0 + (0.05 if item.get("is_ai_answered") else 0.0)
+            rank_key = (rank_score, str(item.get("last_asked_at") or ""))
+            if rank_key > best_rank:
+                best_rank = rank_key
+                best_sim = 1.0
+                best_item = item
+
+        # 2. Semakan kabur berasaskan indeks terbalik (hanya calon yang berkongsi >= 2 token spesifik)
+        if best_item is None:
+            overlap_counts: Dict[int, int] = {}
+            for sp in q_spec:
+                for idx in spec_token_index.get(sp) or ():
+                    overlap_counts[idx] = overlap_counts.get(idx, 0) + 1
+
+            for idx, shared_cnt in overlap_counts.items():
+                if shared_cnt < 2:
+                    continue
+                item, cand_norm, cand_all, cand_spec, cand_w, cand_ref_codes = reusable_entries[idx]
+                if q_norm == cand_norm or not item.get("is_ai_answered"):
+                    continue
+                if has_act_filter and (
                     item["akta_group"].lower() != akta_low
                     and akta_low not in item["akta_disyorkan"].lower()
                 ):
                     continue
 
-            if q_norm == cand_norm:
-                if _has_legal_fact_conflict(q_norm, cand_norm, item):
-                    continue
-                sim = 1.0
-            else:
-                # Untuk padanan kabur (bukan teks tepat), hanya guna semula jawapan AI berkualiti tinggi
-                if not item.get("is_ai_answered"):
-                    continue
                 shared_spec = q_spec & cand_spec
                 if len(shared_spec) < 2:
                     continue
-                # Elak soalan pendek/generik memintas soalan baharu yang membawa >=3 fakta baharu
                 unmatched_new_facts = len(q_spec - cand_spec)
                 spec_ratio = len(shared_spec) / max(1, max(len(q_spec), len(cand_spec)))
                 if unmatched_new_facts >= 3 and spec_ratio < 0.72:
                     continue
-
                 if q_ref_codes and cand_ref_codes and not (q_ref_codes & cand_ref_codes):
                     continue
-
                 if q_w + cand_w <= 0:
                     continue
                 shared_w = _qa_tok_weights(q_all & cand_all)
                 weighted_dice = (2.0 * shared_w) / (q_w + cand_w)
-                # Batas atas matematik (kerana SequenceMatcher <= 1.0): tapis sebelum regex/difflib berat
                 if (0.72 * weighted_dice + 0.28) < min_score:
                     continue
-
                 if _has_legal_fact_conflict(q_norm, cand_norm, item):
                     continue
 
                 char_sim = difflib.SequenceMatcher(None, q_norm, cand_norm).ratio()
                 sim = 0.72 * weighted_dice + 0.28 * char_sim
+                if sim < min_score:
+                    continue
 
-            if sim < min_score:
-                continue
-
-            rank_score = sim + (0.05 if item.get("is_ai_answered") else 0.0)
-            rank_key = (rank_score, str(item.get("last_asked_at") or ""))
-            if rank_key > best_rank:
-                best_rank = rank_key
-                best_sim = min(1.0, sim)
-                best_item = item
+                rank_score = sim + 0.05
+                rank_key = (rank_score, str(item.get("last_asked_at") or ""))
+                if rank_key > best_rank:
+                    best_rank = rank_key
+                    best_sim = min(1.0, sim)
+                    best_item = item
 
         if not best_item:
             return None

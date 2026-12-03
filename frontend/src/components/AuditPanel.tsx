@@ -159,7 +159,7 @@ export default function AuditPanel({
                 20 Semakan Pra-TPR Belum Dijalankan
               </h3>
               <p className="mx-auto max-w-lg text-sm leading-relaxed text-slate-600">
-                Sistem akan mengesan salah seksyen (cth. S.38, S.44, Akta 514), percanggahan tarikh, kekurangan Sijil 90A dan rantaian barang bukti sebelum fail dihantar kepada TPR.
+                Sistem akan mengesan salah seksyen (cth. S.38, S.44, Akta 514), percanggahan tarikh, kekurangan Sijil 90A dan rantaian jagaan ekshibit sebelum fail dihantar kepada TPR.
               </p>
             </div>
 
@@ -322,7 +322,7 @@ export default function AuditPanel({
             {report.sop_audit_pra_tpr.ulasan_pra_tpr && (
               <details className="rounded-lg border border-indigo-200 bg-white px-3 py-2">
                 <summary className="cursor-pointer font-extrabold text-indigo-950">
-                  Lihat Ulasan Penuh Juruaudit Pra-TPR (SOP KKM 2024)
+                  Lihat Ulasan Penuh Semakan Pra-TPR (SOP KKM 2024)
                 </summary>
                 <div className="mt-2">
                   <RichLegalText

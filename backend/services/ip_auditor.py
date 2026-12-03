@@ -550,8 +550,9 @@ class IPTechnicalAuditor:
                     )
                     agent_search_grounding_dict = g_audit.to_dict()
                     if not g_audit.passed and not g_audit.fallback_used:
+                        pct = int(round(float(g_audit.support_score or 0.0) * 100))
                         tpr_notes.append(
-                            f"AMARAN GROUNDING AUDIT ({g_audit.support_score:.2f} < {g_audit.threshold:.2f}): {g_audit.reason}"
+                            f"Perhatian Semakan Fakta ({pct}%): Sila sahkan semula petikan seksyen dan ulasan Pra-TPR dengan teks Akta sebelum dihantar kepada TPR."
                         )
             except Exception:
                 agent_search_grounding_dict = None
