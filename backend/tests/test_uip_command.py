@@ -4092,5 +4092,331 @@ def test_seed_prewarmed_qa_bank_preserves_records_on_restart_and_fast_cache(tmp_
     assert hit is None or isinstance(hit, dict)
 
 
+def test_free_typed_water_vending_machine_uses_ai_first_and_never_returns_expiry_template(monkeypatch) -> None:
+    """
+    Soalan taip bebas mengenai Mesin Jual Air tumpang sewa tapak (is_scenario_click=False, use_ai=True)
+    mesti masuk laluan AI + Agent Search dan DILARANG memulangkan templat Peraturan 14(9)(b) tarikh luput.
+    """
+    from types import SimpleNamespace
+    from unittest.mock import MagicMock
+    import backend.rag.agent_search_client as as_mod
+    from backend.main import advisor_service
+    from backend.rag.agent_search_client import GroundingCheckResult, SearchCitationResult
+
+    headers = _get_auth_headers()
+    advisor_service.clear_cache()
+    advisor_service.router._advisor_route_cache.clear()
+
+    class _FakeMjaDecisions:
+        def create(self, **kwargs):
+            return SimpleNamespace(
+                answers={
+                    "akta_utama": SimpleNamespace(choice="Akta 281", confidence=0.96, probabilities={}),
+                    "is_followup": SimpleNamespace(noul=0.05),
+                    "need_deep_ai": SimpleNamespace(noul=0.92),
+                }
+            )
+
+    monkeypatch.setattr(
+        advisor_service.router,
+        "_resolve_decision_client",
+        lambda: SimpleNamespace(decisions=_FakeMjaDecisions()),
+    )
+    monkeypatch.setattr(advisor_service.router, "_genai_client", object())
+
+    fake_as = MagicMock()
+    fake_as.is_active = True
+    fake_as._last_search_summary = (
+        "Panduan BKKM/PUU: Sitaan Mesin Jual Air tidak berlesen dijalankan terhadap pengendali/pemilik mesin "
+        "mengikut Peraturan 360C(4) PPM 1985, Peraturan 55 PPKM 2009 & Seksyen 4(1)(f) Akta Makanan 1983."
+    )
+    fake_as.search_bkkm_and_puu.return_value = [
+        SearchCitationResult(
+            document_id="bkkm_mja_360c_01",
+            title="Panduan Penguatkuasaan Mesin Jual Air (MJA) BKKM & PUU KKM",
+            uri="",
+            snippet="Pemilik mesin jual air (bukan tuan kedai dobi penyewa tapak) ialah pihak bertanggungjawab di bawah Peraturan 55 PPKM 2009.",
+            authority_tier="2",
+            data_store_id="uip-rujukan-bkkm-v1",
+            relevance_score=0.94,
+        )
+    ]
+    fake_as.check_grounding.return_value = GroundingCheckResult(
+        enabled=True,
+        fallback_used=False,
+        support_score=0.93,
+        threshold=0.80,
+        passed=True,
+        status="LULUS",
+        context_label="Tanya Pakar UIP",
+    )
+    fake_as.rerank_candidates.side_effect = lambda query, candidates, top_n=5, **kwargs: list(candidates)[:top_n]
+    monkeypatch.setattr(as_mod, "get_agent_search_client", lambda reset=False: fake_as)
+
+    captured_prompts: list[str] = []
+
+    def _fake_mja_ai(**kwargs):
+        captured_prompts.append(str(kwargs.get("input_payload") or ""))
+        return (
+            {
+                "status_kesalahan": "ADA_KESALAHAN",
+                "akta_disyorkan": "Akta 281",
+                "tajuk_nasihat": "Mesin Jual Air (MJA) Tumpang Tapak Tidak Berlesen & Muncung Berlumut",
+                "ringkasan_keputusan": (
+                    "Boleh lak atau sita mesin di bawah Seksyen 4(1)(f) Akta Makanan 1983 sekiranya air/keadaan muncung tidak suci "
+                    "memudaratkan kesihatan, tetapi notis kesalahan dan pendakwaan mesti ditujukan kepada pemilik sebenar MJA."
+                ),
+                "keputusan_tindakan": "LAK / SITA SEMENTARA S.4(1)(f) & KESAN PEMILIK MJA (P.55 PPKM 2009)",
+                "sesuai_buka_ip": True,
+                "alasan_keputusan": (
+                    "Walaupun MJA menumpang sewa tapak di hadapan kedai dobi, liabiliti utama terletak pada pengendali/pemilik MJA "
+                    "di bawah Peraturan 55 Peraturan-Peraturan Kebersihan Makanan 2009 dan Peraturan 360C PPM 1985. "
+                    "PPKP boleh melak/sita sementara di bawah Seksyen 4(1)(f) Akta Makanan 1983 bagi mencegah bahaya kesihatan serta "
+                    "menjejak pemilik melalui rekod sewaan tapak tuan kedai dobi dan pelekat syarikat pada mesin."
+                ),
+                "sebab_tidak_menyalahi": "",
+                "langkah_susulan_ppkp": [
+                    "Ambil keterangan S.112 KTJ daripada tuan kedai dobi mengenai perjanjian sewa tapak pemilik MJA."
+                ],
+                "cadangan_pertuduhan": [
+                    {
+                        "perihal": "Mengendali atau menyenggara mesin jual air tidak bersih dan tidak mematuhi standard",
+                        "seksyen_kesalahan": "Peraturan 55 Peraturan-Peraturan Kebersihan Makanan 2009",
+                        "seksyen_hukuman": "Peraturan 55 Peraturan-Peraturan Kebersihan Makanan 2009 dibaca bersama Akta Makanan 1983",
+                        "hukuman_maksimum": "Denda tidak melebihi RM10,000 atau penjara tidak melebihi 2 tahun",
+                        "boleh_kompaun": "Sita/lak mesin S.4(1)(f) Akta 281 jika risiko pencemaran serius & buka siasatan pemilik MJA.",
+                    }
+                ],
+                "sop_lapangan": [
+                    "Gambar muncung berlumut & keseluruhan MJA termasuk pelekat nombor siri/syarikat.",
+                    "Rakaman S.112 KTJ tuan kedai dobi untuk mendapatkan identiti pemilik MJA penyewa tapak.",
+                    "Keluarkan Borang Senarai Benda Disita / Notis Lak S.4(1)(f) Akta 281 dan serahkan salinan kepada pemilik MJA.",
+                ],
+                "eksibit_wajib": [
+                    "Gambar muncung berlumut + Sijil S.90A(2)",
+                    "Resit / perjanjian sewaan tapak antara kedai dobi dan pemilik MJA",
+                ],
+                "perangkap_kesilapan": [
+                    "Jangan keluarkan pertuduhan PPKM atas tuan kedai dobi sebagai pengendali jika terbukti hanya menyewa tapak kepada pemilik MJA berasingan."
+                ],
+                "templat_ringkas": "Siasatan Mesin Jual Air tidak berlesen dan muncung berlumut tumpang tapak di hadapan kedai dobi.",
+                "nota_pindaan": None,
+                "jawapan_4_lapisan_sop": None,
+            },
+            "gemini-4-hydrogen (Gemini API)",
+        )
+
+    monkeypatch.setattr(advisor_service.router, "_call_gemini_structured_json", _fake_mja_ai)
+
+    q_mja = (
+        "mesin jual air depan kedai dobi ni tak ada lesen KKM dan muncung air dia berlumut, "
+        "tapi pemilik mesin tu bukan tuan kedai dobi, dia cuma tumpang sewa tapak. "
+        "Boleh ke kalau saya keluarkan notis atau sita terus mesin tu tanpa cari pemilik mesin dulu"
+    )
+    resp = client.post(
+        "/api/advisor/consult",
+        headers=headers,
+        json={
+            "question": q_mja,
+            "akta_hint": "Semua",
+            "use_ai": True,
+            "is_scenario_click": False,
+        },
+    )
+    assert resp.status_code == 200
+    body = resp.json()
+    dumped = json.dumps(body, ensure_ascii=False)
+    assert body["ai_attempted"] is True
+    assert body["ai_succeeded"] is True
+    assert body["from_qa_collection"] is False
+    assert body["scenario_id"] == "ai_custom_query"
+    assert body["akta_disyorkan"] == "Akta 281"
+    assert "14(9)(b)" not in dumped
+    assert "RUJUKAN TEMPLAT SOP UMUM" not in (captured_prompts[0] if captured_prompts else "")
+    assert fake_as.search_bkkm_and_puu.call_count >= 1
+    assert fake_as.check_grounding.call_count >= 1
+    assert len(body.get("bkkm_puu_citations") or []) >= 1
+
+
+def test_bank_qa_strict_92_percent_match_returns_fast_without_calling_llm(monkeypatch) -> None:
+    """
+    Soalan hampir seiras (>= 92%) dalam qa_collection terus memulangkan jawapan Bank Q&A tanpa LLM,
+    manakala soalan dengan fakta undang-undang baharu (< 92%) wajib masuk ke laluan AI.
+    """
+    import uuid
+    from types import SimpleNamespace
+    from unittest.mock import MagicMock
+    import backend.rag.agent_search_client as as_mod
+    from backend.main import advisor_service
+    from backend.rag.legal_engine import get_legal_library
+
+    headers = _get_auth_headers()
+    lib = get_legal_library()
+    ak281_off = next(
+        m
+        for m in lib.master_offences_matrix
+        if str(m.get("statute_id") or "") == "AKTA_281"
+        and ("13" in str(m.get("offence_section") or "") or "15" in str(m.get("offence_section") or ""))
+    )
+    off_sec = str(ak281_off["offence_section"])
+    pun_sec = str(ak281_off.get("penalty_section") or f"{off_sec} Akta Makanan 1983 [Akta 281]")
+
+    advisor_service.clear_cache()
+    advisor_service.router._advisor_route_cache.clear()
+    fake_as = MagicMock()
+    fake_as.is_active = True
+    fake_as.search_bkkm_and_puu.return_value = []
+    fake_as.check_grounding.return_value = None
+    fake_as.rerank_candidates.side_effect = lambda query, candidates, top_n=5, **kwargs: list(candidates)[:top_n]
+    monkeypatch.setattr(as_mod, "get_agent_search_client", lambda reset=False: fake_as)
+
+    class _Fake281Decisions:
+        def create(self, **kwargs):
+            return SimpleNamespace(
+                answers={
+                    "akta_utama": SimpleNamespace(choice="Akta 281", confidence=0.95, probabilities={}),
+                    "is_followup": SimpleNamespace(noul=0.05),
+                    "need_deep_ai": SimpleNamespace(noul=0.80),
+                }
+            )
+
+    monkeypatch.setattr(
+        advisor_service.router,
+        "_resolve_decision_client",
+        lambda: SimpleNamespace(decisions=_Fake281Decisions()),
+    )
+    monkeypatch.setattr(advisor_service.router, "_genai_client", object())
+
+    ai_invocations: list[str] = []
+
+    def _seed_ai(**kwargs):
+        ai_invocations.append("seed")
+        return (
+            {
+                "status_kesalahan": "ADA_KESALAHAN",
+                "akta_disyorkan": "Akta 281",
+                "tajuk_nasihat": f"Ujian Bank QA 92% ({off_sec} Akta Makanan 1983)",
+                "ringkasan_keputusan": f"Ambil tindakan tegas di bawah {off_sec} Akta Makanan 1983.",
+                "keputusan_tindakan": f"Buka IP dan ambil sampel di bawah {off_sec} Akta 281.",
+                "sesuai_buka_ip": True,
+                "alasan_keputusan": f"Kesalahan di bawah {off_sec} Akta Makanan 1983 [Akta 281].",
+                "sebab_tidak_menyalahi": "",
+                "langkah_susulan_ppkp": ["Sita stok terlibat mengikut prosedur BKKM."],
+                "cadangan_pertuduhan": [
+                    {
+                        "perihal": "Kesalahan makanan di bawah Akta 281",
+                        "seksyen_kesalahan": f"{off_sec} Akta Makanan 1983",
+                        "seksyen_hukuman": pun_sec,
+                        "hukuman_maksimum": "Denda atau penjara mengikut Akta Makanan 1983",
+                        "boleh_kompaun": "Buka IP dan sitaan S.4(1)(f).",
+                    }
+                ],
+                "sop_lapangan": ["Sita bahan bukti dan rekod keterangan."],
+                "eksibit_wajib": ["Sampel produk makanan & Sijil S.90A(2)"],
+                "perangkap_kesilapan": ["Sahkan seksyen mengikut Akta 281."],
+                "templat_ringkas": f"Pelanggaran {off_sec} Akta Makanan 1983.",
+                "nota_pindaan": None,
+                "jawapan_4_lapisan_sop": None,
+            },
+            "gemini-4-hydrogen (Gemini API)",
+        )
+
+    monkeypatch.setattr(advisor_service.router, "_call_gemini_structured_json", _seed_ai)
+
+    tag = uuid.uuid4().hex[:6]
+    q_base = f"Kilang pemprosesan belacan {tag} didapati menggunakan pewarna merah rhodamine B terlarang dalam produk"
+    r_seed = client.post(
+        "/api/advisor/consult",
+        headers=headers,
+        json={"question": q_base, "akta_hint": "Semua", "use_ai": True, "is_scenario_click": False},
+    )
+    assert r_seed.status_code == 200
+    assert r_seed.json()["ai_succeeded"] is True
+    assert len(ai_invocations) == 1
+
+    # Soalan hampir seiras (>= 92%) -> mesti pulang dari Bank Q&A TANPA panggil LLM atau Agent Search
+    fake_as.search_bkkm_and_puu.reset_mock()
+
+    def _forbidden_ai(**kwargs):
+        raise AssertionError("LLM tidak boleh dipanggil apabila padanan Bank Q&A >= 92% ditemui!")
+
+    monkeypatch.setattr(advisor_service.router, "_call_gemini_structured_json", _forbidden_ai)
+
+    q_match_92 = f"Kilang pemprosesan belacan {tag} didapati menggunakan pewarna merah rhodamine B terlarang di dalam produk"
+    r_hit = client.post(
+        "/api/advisor/consult",
+        headers=headers,
+        json={
+            "question": q_match_92,
+            "akta_hint": "Semua",
+            "use_ai": True,
+            "is_scenario_click": False,
+            "force_ai": False,
+        },
+    )
+    assert r_hit.status_code == 200
+    hit_body = r_hit.json()
+    assert hit_body["from_qa_collection"] is True
+    assert hit_body["matched_collection_similarity"] >= 92
+    assert hit_body["ai_attempted"] is False
+    fake_as.search_bkkm_and_puu.assert_not_called()
+
+    # Tambah fakta undang-undang baharu -> tidak boleh padan >= 92%, mesti masuk laluan AI
+    monkeypatch.setattr(advisor_service.router, "_call_gemini_structured_json", _seed_ai)
+    q_new_fact = (
+        f"Kilang pemprosesan belacan {tag} menggunakan pewarna merah rhodamine B terlarang "
+        "tetapi pemilik sudah menjual perniagaan kepada syarikat penyewa lain bulan lalu"
+    )
+    r_miss = client.post(
+        "/api/advisor/consult",
+        headers=headers,
+        json={
+            "question": q_new_fact,
+            "akta_hint": "Semua",
+            "use_ai": True,
+            "is_scenario_click": False,
+        },
+    )
+    assert r_miss.status_code == 200
+    miss_body = r_miss.json()
+    assert miss_body["from_qa_collection"] is False
+    assert miss_body["ai_attempted"] is True
+    assert len(ai_invocations) == 2
+
+
+def test_is_scenario_click_true_returns_preset_template_immediately_without_ai(monkeypatch) -> None:
+    """Klik Contoh Situasi (is_scenario_click=True) mesti memulangkan kad pratetap tanpa memanggil router atau LLM."""
+    from backend.main import advisor_service
+
+    headers = _get_auth_headers()
+    advisor_service.clear_cache()
+
+    def _forbidden(*args, **kwargs):
+        raise AssertionError("Klik Contoh Situasi tidak boleh memanggil router atau LLM!")
+
+    monkeypatch.setattr(advisor_service.router, "_genai_client", object())
+    monkeypatch.setattr(advisor_service.router, "route_advisor_query", _forbidden)
+    monkeypatch.setattr(advisor_service.router, "_call_gemini_structured_json", _forbidden)
+
+    resp = client.post(
+        "/api/advisor/consult",
+        headers=headers,
+        json={
+            "question": "Tapak pembinaan membiak Aedes, boleh kompaun atau buka IP?",
+            "akta_hint": "Akta 154",
+            "scenario_id": "ak154_aedes_tapak_bina",
+            "use_ai": False,
+            "is_scenario_click": True,
+        },
+    )
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["scenario_id"] == "ak154_aedes_tapak_bina"
+    assert body["akta_disyorkan"] == "Akta 154"
+    assert body["ai_attempted"] is False
+    assert body["from_qa_collection"] is False
+
+
+
 
 

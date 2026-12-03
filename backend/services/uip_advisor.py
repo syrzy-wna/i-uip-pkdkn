@@ -2216,7 +2216,7 @@ class UIPAdvisorService:
             "sesuai_buka_ip": False,
             "alasan_keputusan": (
                 f"Berdasarkan soalan anda, rujukan terdekat dalam Pustaka Akta ialah {citations_summary}. "
-                "Sila semak teks asal akta di bawah atau tekan Semakan Mendalam dengan AI untuk panduan kes khusus."
+                "Sila semak teks asal akta di bawah atau cuba semula sebentar lagi untuk analisis penuh AI bagi kes khusus ini."
             ),
             "cadangan_pertuduhan": charges_list,
             "sop_lapangan": [
@@ -2418,6 +2418,8 @@ class UIPAdvisorService:
         use_ai: bool = False,
         officer_profile: Optional[Dict[str, Any]] = None,
         conversation_history: Optional[List[Dict[str, str]]] = None,
+        is_scenario_click: bool = False,
+        force_ai: bool = False,
     ) -> Dict[str, Any]:
         from backend.rag.legal_engine import (
             canonical_akta_code_for_statute,
@@ -2432,16 +2434,21 @@ class UIPAdvisorService:
         legal_lib = get_legal_library()
         lib_snapshot = legal_lib.to_snapshot_dict()
 
+        # Peringkat 0: Klik eksplisit Contoh Situasi (26) -> terus pulangkan kad templat pantas tanpa router/AI
+        effective_scenario_click = bool(
+            is_scenario_click or (scenario_id and not use_ai and not force_ai)
+        )
+
         # Penghala Pintar gemini-decision-1 (~200ms, 3 keputusan serentak: akta_utama, is_followup, need_deep_ai)
-        if scenario_id:
+        if effective_scenario_click or scenario_id:
             route_info: Dict[str, Any] = {
                 "akta_utama": akta_hint if akta_hint not in ("", "Semua") else "Akta Lain",
                 "akta_confidence": 1.0,
                 "akta_probabilities": {},
                 "is_followup": False,
                 "is_followup_score": 0.01,
-                "need_deep_ai": bool(use_ai),
-                "need_deep_ai_score": 0.99 if use_ai else 0.01,
+                "need_deep_ai": bool(use_ai or force_ai) and not effective_scenario_click,
+                "need_deep_ai_score": 0.99 if ((use_ai or force_ai) and not effective_scenario_click) else 0.01,
                 "model_used": "templat-senario-terpilih",
                 "used_cloud_decision": False,
             }
@@ -2655,15 +2662,26 @@ class UIPAdvisorService:
             s["doc_id"] for s in legal_lib.statute_sections_verbatim if s.get("is_offence_provision")
         }
 
-        # 0. Semak Koleksi Soalan & Jawapan Pakar dahulu (ditapis mengikut akta_utama penghala) apabila bukan Analisa AI segar & bukan soalan susulan
+        ai_requested = bool(use_ai or force_ai) and not effective_scenario_click
+        has_live_ai = bool(self.router._genai_client is not None)
+        qa_min_score = 0.92 if ai_requested else 0.85
+
+        # 1. Semak Koleksi Soalan & Jawapan Pakar dahulu (ambang ketat >=92% untuk AI-First; ditapis mengikut akta_utama)
         if (
-            not use_ai
+            not effective_scenario_click
+            and not force_ai
             and not scenario_id
             and not has_followup_history
             and self.db is not None
             and len((question or "").strip()) >= 8
         ):
             try:
+                matched_qa = self.db.find_similar_answered_question(
+                    question=question,
+                    akta_hint=effective_akta_hint,
+                    min_score=qa_min_score,
+                )
+            except TypeError:
                 matched_qa = self.db.find_similar_answered_question(
                     question=question,
                     akta_hint=effective_akta_hint,
@@ -2758,19 +2776,34 @@ class UIPAdvisorService:
                         ans["legal_validation"] = val_check
                         return ans
 
-        matched, kw_score, confident_match = self._match_composite_scenarios(
-            contextual_question,
-            akta_hint=effective_akta_hint,
-            scenario_id=scenario_id,
-            allowed_acts=allowed_acts or None,
-        )
+        # Peringkat 0 vs Peringkat 2:
+        # - Hanya klik Contoh Situasi (effective_scenario_click) atau laluan AI berpandukan scenario_id memanggil templat pratetap.
+        # - Semua soalan taip bebas AI-First (ai_requested and not scenario_id) DILARANG jatuh ke 26 templat keras!
+        if effective_scenario_click or scenario_id:
+            matched, kw_score, confident_match = self._match_composite_scenarios(
+                contextual_question,
+                akta_hint=effective_akta_hint,
+                scenario_id=scenario_id,
+                allowed_acts=allowed_acts or None,
+            )
+        elif ai_requested:
+            matched = {"id": "rag_custom_query", "akta_utama": effective_akta_hint, "tajuk": "", "cadangan_pertuduhan": []}
+            kw_score = 0.0
+            confident_match = False
+        else:
+            matched, kw_score, confident_match = self._match_composite_scenarios(
+                contextual_question,
+                akta_hint=effective_akta_hint,
+                scenario_id=None,
+                allowed_acts=allowed_acts or None,
+            )
+
         effective_question = contextual_question.strip()
         if not effective_question or effective_question.lower().startswith(
             ("rujuk templat situasi ini", "rujuk contoh situasi ini")
         ):
-            effective_question = matched["tajuk"]
+            effective_question = str(matched.get("tajuk") or effective_question)
 
-        ai_requested = bool(use_ai)
         q_nuance_low = effective_question.lower()
         is_outdoor_parking_nuance = any(
             m in q_nuance_low
@@ -2779,7 +2812,7 @@ class UIPAdvisorService:
                 "parkir terbuka", "parking terbuka", "r&r", "taman awam", "luar 3 meter",
             )
         )
-        is_nuanced_question = (not scenario_id) and (
+        is_nuanced_question = (not scenario_id) and (not effective_scenario_click) and (
             is_outdoor_parking_nuance
             or any(
                 m in q_nuance_low
@@ -2800,16 +2833,14 @@ class UIPAdvisorService:
             "ak852_tanda_larangan_premis",
             "ak342_tibi_smear_negatif_enggan_mula",
             "ak342_covid_positif_tempat_kerja",
-            "ak281_makanan_luput_label",
         }
         if not is_outdoor_parking_nuance:
             fast_handled_nuance_ids.add("ak852_larangan_merokok_bangunan_mall_parkir")
 
-        # Eskalasi automatik pintar: jika padanan yakin tinggi tempatan wujud untuk senario mudah, kekal pantas;
-        # jika TIADA padanan yakin tinggi (atau need_deep_ai=True bagi kes luar templat / susulan),
-        # automatik eskalasi ke Agent Search + Gemini (apabila klien AI tersedia).
+        # Eskalasi automatik pintar bagi panggilan legasi use_ai=False (bila AI aktif):
         auto_escalated = (
             (not ai_requested)
+            and (not effective_scenario_click)
             and (not scenario_id)
             and len(effective_question) >= 12
             and (
@@ -2821,8 +2852,13 @@ class UIPAdvisorService:
                 )
             )
         )
-        should_call_ai = ai_requested or (auto_escalated and self.router._genai_client is not None)
-        should_run_cloud_pipeline = bool(should_call_ai and self.router._genai_client is not None)
+        if auto_escalated and has_live_ai:
+            confident_match = False
+
+        should_call_ai = (not effective_scenario_click) and (
+            ai_requested or (auto_escalated and has_live_ai)
+        )
+        should_run_cloud_pipeline = bool(should_call_ai and has_live_ai)
 
         rag_query = (
             f"{contextual_question} {matched['akta_utama']} {matched['tajuk']}"
@@ -3027,6 +3063,7 @@ class UIPAdvisorService:
             logger.warning("SOP KKM 2024 tidak dapat dimulakan: %s", _sop_exc)
 
         prefetched_bkkm_hits: Optional[List[Any]] = None
+        prefetched_agent_summary = ""
         if should_run_cloud_pipeline:
             try:
                 from backend.rag.agent_search_client import get_agent_search_client
@@ -3035,10 +3072,11 @@ class UIPAdvisorService:
                 if _as_pre.is_active:
                     prefetched_bkkm_hits = _as_pre.search_bkkm_and_puu(
                         query=effective_question,
-                        include_sop_store=False,
+                        include_sop_store=True,
                         authority_tier=None,
-                        page_size=3,
+                        page_size=5,
                     )
+                    prefetched_agent_summary = str(getattr(_as_pre, "_last_search_summary", "") or "").strip()
                     if prefetched_bkkm_hits:
                         result["bkkm_puu_citations"] = [h.to_dict() for h in prefetched_bkkm_hits]
             except Exception as _pre_exc:
@@ -3048,8 +3086,10 @@ class UIPAdvisorService:
         if should_call_ai and self.router._genai_client is None:
             result["ai_attempted"] = ai_requested
             if ai_requested:
+                result["ai_succeeded"] = False
+                result["is_fallback_response"] = True
                 result["fallback_reason"] = (
-                    "Semakan Mendalam AI belum diaktifkan oleh pentadbir sistem. Jawapan dipaparkan mengikut Panduan Akta Rasmi."
+                    "Mod Luar Talian: Kunci API AI belum diaktifkan, oleh itu sistem memaparkan petikan teks Akta berkaitan sebagai rujukan awal sahaja (bukan analisis khusus kes anda)."
                 )
         elif should_call_ai:
             result["ai_attempted"] = True
@@ -3174,14 +3214,19 @@ class UIPAdvisorService:
                     else ""
                 )
                 bkkm_prompt_block = ""
-                if prefetched_bkkm_hits:
+                if prefetched_bkkm_hits or prefetched_agent_summary:
                     bkkm_lines = [
                         f"- [{h.title}]: {str(h.snippet or '')[:450]}"
-                        for h in prefetched_bkkm_hits
+                        for h in (prefetched_bkkm_hits or [])
                         if getattr(h, "snippet", None)
                     ]
+                    parts_bkkm: List[str] = []
+                    if prefetched_agent_summary:
+                        parts_bkkm.append(f"RINGKASAN CARIAN AGENT SEARCH:\n{prefetched_agent_summary[:900]}")
                     if bkkm_lines:
-                        bkkm_prompt_block = "RUJUKAN BKKM, PUU KKM & MAKMAL BERKAITAN:\n" + "\n".join(bkkm_lines) + "\n\n"
+                        parts_bkkm.append("PETIKAN DOKUMEN BKKM, PUU KKM, SOP & MAKMAL:\n" + "\n".join(bkkm_lines))
+                    if parts_bkkm:
+                        bkkm_prompt_block = "\n\n".join(parts_bkkm) + "\n\n"
                 base_closed_book_prompt = (
                     f"{PAKAR_UIP_SYSTEM_PROMPT}\n\n"
                     "=== ARAHAN KUNCI TERTUTUP, SKEMA JSON & PENAAKULAN DUA-SUMBER (STATUT > SOP) ===\n"
@@ -3222,11 +3267,11 @@ class UIPAdvisorService:
                         settings.multimodal_model,
                         settings.standard_fallback_model,
                     ]
-                    if ai_requested
+                    if force_ai
                     else [
                         settings.multimodal_model,
-                        settings.standard_fallback_model,
                         settings.reasoning_model,
+                        settings.standard_fallback_model,
                     ]
                 )
                 # Guardrail Wajib: KEKALKAN temperature=0.0 untuk semua panggilan Tanya Pakar UIP
@@ -3235,7 +3280,7 @@ class UIPAdvisorService:
                     input_payload=base_closed_book_prompt,
                     schema=_AdvisorLLMSchema.model_json_schema(),
                     temperature=0.0,
-                    prefer_flash=not ai_requested,
+                    prefer_flash=not force_ai,
                     prefer_fast_gc=True,
                     max_output_tokens=3600 if ai_requested else 3000,
                 )
@@ -3431,9 +3476,9 @@ class UIPAdvisorService:
                         if prefetched_bkkm_hits is not None
                         else agent_search.search_bkkm_and_puu(
                             query=effective_question,
-                            include_sop_store=False,
+                            include_sop_store=True,
                             authority_tier=None,
-                            page_size=3,
+                            page_size=5,
                         )
                     )
                     if bkkm_hits and not result.get("bkkm_puu_citations"):

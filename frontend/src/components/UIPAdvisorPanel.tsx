@@ -186,29 +186,18 @@ export default function UIPAdvisorPanel({
   const consultInFlightRef = useRef(false);
   const initialPreloadDoneRef = useRef(false);
   const [loadingStepIdx, setLoadingStepIdx] = useState(0);
+  const [loadingScenarioPreset, setLoadingScenarioPreset] = useState(false);
   const [modalSopCode, setModalSopCode] = useState<string | null>(null);
 
   const qaTotalCount = answeredData?.total_questions ?? initialQaCount ?? 0;
 
-  const fastProgressSteps = useMemo(
+  const analysisProgressSteps = useMemo(
     () => [
-      `Menyemak ${qaTotalCount > 0 ? qaTotalCount : 518} Soalan Terdahulu...`,
-      "Memadankan Akta & Seksyen Warta...",
-      "Menyemak 33 SOP Penguatkuasaan KKM 2024...",
-      "Menyusun cadangan tindakan...",
+      `Mengenal pasti akta & menyemak ${qaTotalCount > 0 ? qaTotalCount : 518}+ Jawapan Sedia Ada...`,
+      "Merujuk 317 dokumen rasmi Akta, SOP & BKKM...",
+      "Mengesahkan fakta & menyusun tindakan PPKP...",
     ],
     [qaTotalCount]
-  );
-
-  const deepProgressSteps = useMemo(
-    () => [
-      "Menyemak Akta & Pindaan Terkini...",
-      "Menyemak 33 SOP Penguatkuasaan KKM 2024...",
-      "Merujuk 258 Fail BKKM, PUU & 15 Makmal...",
-      "Mengesahkan Fakta Berdasarkan Teks Akta & SOP...",
-      "Menyiapkan rumusan PPKP...",
-    ],
-    []
   );
 
   useEffect(() => {
@@ -217,13 +206,13 @@ export default function UIPAdvisorPanel({
       return;
     }
     setLoadingStepIdx(0);
-    const total = deepLoading ? deepProgressSteps.length : fastProgressSteps.length;
-    const intervalMs = deepLoading ? 1600 : 850;
+    const total = analysisProgressSteps.length;
+    const intervalMs = 1500;
     const timer = window.setInterval(() => {
       setLoadingStepIdx((prev) => (prev + 1 < total ? prev + 1 : prev));
     }, intervalMs);
     return () => window.clearInterval(timer);
-  }, [loading, deepLoading, deepProgressSteps.length, fastProgressSteps.length]);
+  }, [loading, deepLoading, analysisProgressSteps.length]);
 
   const loadAnsweredQuestions = useCallback(async () => {
     setAnsweredLoading(true);
@@ -258,6 +247,7 @@ export default function UIPAdvisorPanel({
     consultInFlightRef.current = false;
     setLoading(false);
     setDeepLoading(false);
+    setLoadingScenarioPreset(false);
     setQuestion("");
     setLastSubmittedQuestion("");
     setConversationHistory([]);
@@ -271,8 +261,11 @@ export default function UIPAdvisorPanel({
   const handleConsult = async (
     customQuestion?: string,
     scenarioId?: string,
-    forceAi = false,
-    resetThread = false
+    options?: {
+      isScenarioClick?: boolean;
+      forceAi?: boolean;
+      resetThread?: boolean;
+    }
   ) => {
     if (consultInFlightRef.current) return;
     const q = (customQuestion ?? question).trim();
@@ -280,8 +273,14 @@ export default function UIPAdvisorPanel({
       setError("Sila taip situasi yang ditemui atau pilih daripada Contoh Situasi.");
       return;
     }
+    const isScenarioClick = Boolean(options?.isScenarioClick && scenarioId);
+    const forceAi = Boolean(options?.forceAi) && !isScenarioClick;
+    const resetThread = Boolean(options?.resetThread);
+    const useAi = !isScenarioClick;
+
     consultInFlightRef.current = true;
     const reqSeq = ++consultSeqRef.current;
+    setLoadingScenarioPreset(isScenarioClick);
     if (forceAi) {
       setDeepLoading(true);
       window.setTimeout(() => {
@@ -295,14 +294,16 @@ export default function UIPAdvisorPanel({
     setWorkspaceTab("ask");
 
     const effectiveQ = q || "Rujuk contoh situasi ini";
-    const historyToSend = resetThread || scenarioId ? [] : conversationHistory.slice(-6);
+    const historyToSend = resetThread || scenarioId || isScenarioClick ? [] : conversationHistory.slice(-6);
 
     try {
       const res = await consultUipAdvisor({
         question: effectiveQ,
         aktaHint: aktaFilter,
         scenarioId,
-        useAi: forceAi,
+        useAi,
+        isScenarioClick,
+        forceAi,
         authToken,
         officerProfile: officer,
         conversationHistory: historyToSend,
@@ -340,6 +341,7 @@ export default function UIPAdvisorPanel({
         consultInFlightRef.current = false;
         setLoading(false);
         setDeepLoading(false);
+        setLoadingScenarioPreset(false);
       }
     }
   };
@@ -350,7 +352,7 @@ export default function UIPAdvisorPanel({
       setQuestion(qClean);
       setWorkspaceTab("ask");
       onInitialQuestionConsumed?.();
-      void handleConsult(qClean, undefined, false, true);
+      void handleConsult(qClean, undefined, { resetThread: true });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialQuestionNonce]);
@@ -382,7 +384,7 @@ export default function UIPAdvisorPanel({
       }, 90);
       return;
     }
-    void handleConsult(item.question, undefined, false, true);
+    void handleConsult(item.question, undefined, { resetThread: true });
   };
 
   const handleCopySummary = async () => {
@@ -559,7 +561,7 @@ export default function UIPAdvisorPanel({
           onAskExpertWithSop={(promptText) => {
             setWorkspaceTab("ask");
             setQuestion(promptText);
-            void handleConsult(promptText, undefined, false, true);
+            void handleConsult(promptText, undefined, { resetThread: true });
           }}
         />
       )}
@@ -651,7 +653,7 @@ export default function UIPAdvisorPanel({
                   disabled={loading || deepLoading}
                   onClick={() => {
                     setQuestion(chip);
-                    handleConsult(chip, undefined, false, true);
+                    handleConsult(chip, undefined, { resetThread: true });
                   }}
                   className="min-h-[44px] rounded-full border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:border-[#0f2744] hover:bg-slate-100 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-[38px] sm:py-1.5"
                 >
@@ -689,29 +691,17 @@ export default function UIPAdvisorPanel({
               <button
                 type="button"
                 disabled={loading || deepLoading}
-                onClick={() => handleConsult(undefined, undefined, false)}
+                onClick={() => handleConsult()}
                 className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl bg-[#0f2744] px-5 py-2.5 text-sm font-extrabold text-white shadow-sm transition hover:bg-slate-800 disabled:opacity-60"
               >
-                {loading ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
+                {loading || deepLoading ? (
+                  <Loader2 className="h-4 w-4 animate-spin text-amber-300" />
                 ) : (
-                  <Search className="h-4 w-4" />
+                  <Sparkles className="h-4 w-4 text-amber-300" />
                 )}
-                {loading ? "Sedang menyemak..." : "Semak Kes Ini"}
-              </button>
-
-              <button
-                type="button"
-                disabled={loading || deepLoading}
-                onClick={() => handleConsult(undefined, undefined, true)}
-                className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl border border-[#0f2744]/30 bg-slate-50 px-5 py-2.5 text-sm font-extrabold text-[#0f2744] shadow-sm transition hover:border-[#0f2744] hover:bg-slate-100 disabled:opacity-60"
-              >
-                {deepLoading ? (
-                  <Loader2 className="h-4 w-4 animate-spin text-amber-600" />
-                ) : (
-                  <Sparkles className="h-4 w-4 text-amber-600" />
-                )}
-                {deepLoading ? "AI sedang membuat semakan mendalam..." : "Semakan Mendalam dengan AI"}
+                {loading || deepLoading
+                  ? "Sedang menyemak & menganalisis..."
+                  : "Semak & Analisis Kes"}
               </button>
             </div>
           </div>
@@ -770,7 +760,10 @@ export default function UIPAdvisorPanel({
                         disabled={loading || deepLoading}
                         onClick={() => {
                           setQuestion(sc.tajuk);
-                          handleConsult(sc.tajuk, sc.id);
+                          handleConsult(sc.tajuk, sc.id, {
+                            isScenarioClick: true,
+                            resetThread: true,
+                          });
                         }}
                         className={`flex flex-col items-start rounded-xl border p-3 text-left transition disabled:cursor-not-allowed disabled:opacity-50 ${
                           selected
@@ -800,7 +793,9 @@ export default function UIPAdvisorPanel({
       {/* Penunjuk Kemajuan Berputar + Langkah Kecil Semasa Semakan Berjalan */}
       {(loading || deepLoading) &&
         (() => {
-          const steps = deepLoading ? deepProgressSteps : fastProgressSteps;
+          const steps = loadingScenarioPreset
+            ? ["Memuatkan Contoh Situasi & teks Warta rasmi..."]
+            : analysisProgressSteps;
           const activeIdx = Math.min(loadingStepIdx, steps.length - 1);
           const pct = Math.min(94, Math.round(((activeIdx + 1) / steps.length) * 90));
           return (
@@ -816,14 +811,14 @@ export default function UIPAdvisorPanel({
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-extrabold text-[#0f2744]">
-                      {deepLoading ? (
-                        <Sparkles className="h-3 w-3 text-amber-600" />
+                      {loadingScenarioPreset ? (
+                        <BookOpen className="h-3 w-3 text-[#0f2744]" />
                       ) : (
-                        <Zap className="h-3 w-3 text-emerald-600" />
+                        <Sparkles className="h-3 w-3 text-amber-600" />
                       )}
-                      {deepLoading
-                        ? "Mod Semakan Mendalam dengan AI"
-                        : "Mod Pantas — Semak Kes Ini"}
+                      {loadingScenarioPreset
+                        ? "Memuatkan Contoh Situasi Rasmi"
+                        : "Semakan Pintar i-UIP (Bank Q&A + AI & 317 Dokumen)"}
                     </span>
                     <span className="text-[11px] font-bold text-slate-500">
                       Langkah {activeIdx + 1} / {steps.length}
@@ -891,7 +886,11 @@ export default function UIPAdvisorPanel({
         const showFallbackBanner =
           !showValidationAlert &&
           !showQaBanner &&
-          Boolean(result.ai_attempted && result.ai_succeeded === false && result.fallback_reason);
+          Boolean(
+            (result.ai_attempted || result.is_fallback_response) &&
+              result.ai_succeeded === false &&
+              result.fallback_reason
+          );
 
         const actCanCompound = isCompoundableKkmAct(result.akta_disyorkan);
         const punca = result.punca_kuasa || {
@@ -1137,13 +1136,13 @@ export default function UIPAdvisorPanel({
                     handleConsult(
                       typed ? undefined : result.matched_collection_question || result.tajuk_nasihat,
                       undefined,
-                      true
+                      { isScenarioClick: false, forceAi: true }
                     );
                   }}
                   className="inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-lg border border-teal-300 bg-white px-3 py-1.5 text-xs font-bold text-teal-900 hover:bg-teal-100 disabled:opacity-50"
                 >
                   <Sparkles className="h-3.5 w-3.5 text-[#0f2744]" />
-                  {deepLoading ? "AI sedang membuat semakan mendalam..." : "Semak Semula dengan AI"}
+                  {deepLoading ? "AI sedang membuat semakan baharu..." : "Semak Semula dengan AI"}
                 </button>
               </div>
             )}
@@ -1153,7 +1152,7 @@ export default function UIPAdvisorPanel({
                 <div className="flex min-w-0 flex-1 items-start gap-2">
                   <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
                   <div>
-                    <span className="font-bold">Dipaparkan daripada Panduan Rasmi (bantuan AI tidak tersedia buat sementara):</span>{" "}
+                    <span className="font-bold">Mod Luar Talian / Rujukan Awal (bantuan AI tidak tersedia buat sementara):</span>{" "}
                     {result.fallback_reason}
                   </div>
                 </div>
@@ -1165,7 +1164,7 @@ export default function UIPAdvisorPanel({
                     handleConsult(
                       typed ? undefined : result.tajuk_nasihat,
                       typed ? undefined : result.scenario_id,
-                      true
+                      { isScenarioClick: false, forceAi: true }
                     );
                   }}
                   className="inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-bold text-amber-900 hover:bg-amber-100 disabled:opacity-50"
@@ -1425,30 +1424,32 @@ export default function UIPAdvisorPanel({
                   </div>
                 )}
 
-                <div className="flex justify-end pt-1">
-                  <button
-                    type="button"
-                    disabled={loading || deepLoading}
-                    onClick={() => {
-                      const typed = question.trim();
-                      handleConsult(
-                        typed ? undefined : result.tajuk_nasihat,
-                        typed ? undefined : result.scenario_id,
-                        true
-                      );
-                    }}
-                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#0f2744]/25 bg-slate-50 px-3.5 py-2 text-xs font-bold text-[#0f2744] transition hover:bg-slate-100 disabled:opacity-50"
-                  >
-                    {deepLoading ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin text-amber-600" />
-                    ) : (
-                      <Sparkles className="h-3.5 w-3.5 text-amber-600" />
-                    )}
-                    {deepLoading
-                      ? "AI sedang membuat semakan mendalam..."
-                      : "Jalankan Semakan Mendalam dengan AI"}
-                  </button>
-                </div>
+                {(result.from_qa_collection || result.is_fallback_response || !result.ai_succeeded) && (
+                  <div className="flex justify-end pt-1">
+                    <button
+                      type="button"
+                      disabled={loading || deepLoading}
+                      onClick={() => {
+                        const typed = question.trim();
+                        handleConsult(
+                          typed ? undefined : result.tajuk_nasihat,
+                          typed ? undefined : result.scenario_id,
+                          { isScenarioClick: false, forceAi: true }
+                        );
+                      }}
+                      className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#0f2744]/25 bg-slate-50 px-3.5 py-2 text-xs font-bold text-[#0f2744] transition hover:bg-slate-100 disabled:opacity-50"
+                    >
+                      {deepLoading ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin text-amber-600" />
+                      ) : (
+                        <Sparkles className="h-3.5 w-3.5 text-amber-600" />
+                      )}
+                      {deepLoading
+                        ? "AI sedang membuat analisis baharu..."
+                        : "Analisis Semula dengan AI"}
+                    </button>
+                  </div>
+                )}
               </div>
             ) : (
               /* ================================================================= */
@@ -1798,28 +1799,30 @@ export default function UIPAdvisorPanel({
                       ))}
                     </div>
 
-                    <button
-                      type="button"
-                      disabled={loading || deepLoading}
-                      onClick={() => {
-                        const typed = question.trim();
-                        handleConsult(
-                          typed ? undefined : result.tajuk_nasihat,
-                          typed ? undefined : result.scenario_id,
-                          true
-                        );
-                      }}
-                      className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-[#0f2744]/25 bg-slate-50 px-3.5 py-2 text-xs font-bold text-[#0f2744] transition hover:bg-slate-100 disabled:opacity-50 sm:w-auto"
-                    >
-                      {deepLoading ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin text-amber-600" />
-                      ) : (
-                        <Sparkles className="h-3.5 w-3.5 text-amber-600" />
-                      )}
-                      {deepLoading
-                        ? "AI sedang membuat semakan mendalam..."
-                        : "Semakan Mendalam dengan AI"}
-                    </button>
+                    {(result.from_qa_collection || result.is_fallback_response || !result.ai_succeeded) && (
+                      <button
+                        type="button"
+                        disabled={loading || deepLoading}
+                        onClick={() => {
+                          const typed = question.trim();
+                          handleConsult(
+                            typed ? undefined : result.tajuk_nasihat,
+                            typed ? undefined : result.scenario_id,
+                            { isScenarioClick: false, forceAi: true }
+                          );
+                        }}
+                        className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-[#0f2744]/25 bg-slate-50 px-3.5 py-2 text-xs font-bold text-[#0f2744] transition hover:bg-slate-100 disabled:opacity-50 sm:w-auto"
+                      >
+                        {deepLoading ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin text-amber-600" />
+                        ) : (
+                          <Sparkles className="h-3.5 w-3.5 text-amber-600" />
+                        )}
+                        {deepLoading
+                          ? "AI sedang membuat analisis baharu..."
+                          : "Analisis Semula dengan AI"}
+                      </button>
+                    )}
                   </div>
 
                   {/* TAB 1: BARANG BUKTI & PERKARA WAJIB BUKTIKAN + ELAK KESILAPAN BIASA */}
@@ -2353,7 +2356,7 @@ export default function UIPAdvisorPanel({
         onAskExpertWithSop={(promptText) => {
           setWorkspaceTab("ask");
           setQuestion(promptText);
-          void handleConsult(promptText, undefined, false, true);
+          void handleConsult(promptText, undefined, { resetThread: true });
         }}
       />
     </div>

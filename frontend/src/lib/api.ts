@@ -492,6 +492,8 @@ export async function consultUipAdvisor(params: {
   aktaHint: string;
   scenarioId?: string;
   useAi?: boolean;
+  isScenarioClick?: boolean;
+  forceAi?: boolean;
   authToken?: string | null;
   officerProfile?: OfficerProfile | null;
   conversationHistory?: Array<{ role: string; content: string }>;
@@ -510,6 +512,8 @@ export async function consultUipAdvisor(params: {
         akta_hint: params.aktaHint,
         scenario_id: params.scenarioId || undefined,
         use_ai: Boolean(params.useAi),
+        is_scenario_click: Boolean(params.isScenarioClick),
+        force_ai: Boolean(params.forceAi),
         officer_profile: params.officerProfile || undefined,
         conversation_history:
           params.conversationHistory && params.conversationHistory.length > 0

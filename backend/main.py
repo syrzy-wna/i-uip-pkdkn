@@ -330,6 +330,8 @@ class AdvisorConsultRequest(BaseModel):
     akta_hint: str = "Semua"
     scenario_id: Optional[str] = None
     use_ai: bool = False
+    is_scenario_click: bool = False
+    force_ai: bool = False
     officer_profile: Optional[Dict[str, Any]] = None
     conversation_history: Optional[List[Dict[str, str]]] = None
 
@@ -1563,7 +1565,7 @@ def consult_uip_advisor(
             status_code=400,
             detail="Sila taip situasi yang ditemui atau pilih daripada Contoh Situasi.",
         )
-    if req.use_ai:
+    if req.use_ai or req.force_ai:
         _check_rate_limit(f"ai:{current_officer.get('id') or 'anon'}", max_requests=25, window_sec=60.0)
     t0 = time.perf_counter()
     officer = _merge_authoritative_officer(current_officer, req.officer_profile)
@@ -1572,6 +1574,8 @@ def consult_uip_advisor(
         akta_hint=req.akta_hint,
         scenario_id=req.scenario_id,
         use_ai=req.use_ai,
+        is_scenario_click=req.is_scenario_click,
+        force_ai=req.force_ai,
         officer_profile=officer,
         conversation_history=req.conversation_history,
     )
@@ -1614,6 +1618,8 @@ def consult_uip_advisor(
             "akta_hint": req.akta_hint,
             "scenario_id": req.scenario_id,
             "use_ai": req.use_ai,
+            "is_scenario_click": req.is_scenario_click,
+            "force_ai": req.force_ai,
             "reused_from_qa_id": res.get("matched_collection_id"),
             "cacheable_qa": is_cacheable_qa,
         },

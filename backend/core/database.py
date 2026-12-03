@@ -3102,6 +3102,8 @@ class UIPDatabase:
                     continue
                 unmatched_new_facts = len(q_spec - cand_spec)
                 spec_ratio = len(shared_spec) / max(1, max(len(q_spec), len(cand_spec)))
+                if min_score >= 0.92 and unmatched_new_facts >= 2:
+                    continue
                 if unmatched_new_facts >= 3 and spec_ratio < 0.72:
                     continue
                 if q_ref_codes and cand_ref_codes and not (q_ref_codes & cand_ref_codes):
