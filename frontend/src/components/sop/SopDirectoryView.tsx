@@ -16,6 +16,7 @@ import {
 import type { ActiveSopDetail, ActiveSopSummary, PekelilingRujukanItem } from "@/lib/types";
 import { fetchActiveSopDetail, fetchActiveSops } from "@/lib/api";
 import { useLockBodyScroll, useModalFocusTrap } from "@/lib/uiHelpers";
+import ErrorBoundary from "@/components/ErrorBoundary";
 import SopInteractiveViewer from "./SopInteractiveViewer";
 import { getCachedSopDetail, setCachedSopDetail } from "./SopQuickModal";
 
@@ -318,7 +319,7 @@ export default function SopDirectoryView({
                           </span>
                         )}
                         <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">
-                          {item.akta.split(" ")[0]} {item.akta.split(" ")[1] || ""}
+                          {String(item.akta || "SOP").split(" ")[0]} {String(item.akta || "").split(" ")[1] || ""}
                         </span>
                       </div>
                     </div>
@@ -376,11 +377,17 @@ export default function SopDirectoryView({
               )}
             </div>
           ) : selectedDetail ? (
-            <SopInteractiveViewer
-              detail={selectedDetail}
-              onOpenSop={(code) => handleSelectSop(code, false)}
-              onAskExpertWithSop={onAskExpertWithSop}
-            />
+            <ErrorBoundary
+              resetKey={selectedStem}
+              title="Paparan Visual SOP Tergendala"
+              message="Paparan visual SOP gagal dimuatkan — cuba pilih semula atau muat semula halaman."
+            >
+              <SopInteractiveViewer
+                detail={selectedDetail}
+                onOpenSop={(code) => handleSelectSop(code, false)}
+                onAskExpertWithSop={onAskExpertWithSop}
+              />
+            </ErrorBoundary>
           ) : (
             <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center text-sm text-slate-500">
               Pilih mana-mana SOP di sebelah kiri untuk memaparkan langkah visual, carta alir,
@@ -439,18 +446,25 @@ export default function SopDirectoryView({
                   )}
                 </div>
               ) : selectedDetail ? (
-                <SopInteractiveViewer
-                  detail={selectedDetail}
-                  onOpenSop={(code) => handleSelectSop(code, true)}
-                  onAskExpertWithSop={
-                    onAskExpertWithSop
-                      ? (prompt) => {
-                          setMobileDrawerOpen(false);
-                          onAskExpertWithSop(prompt);
-                        }
-                      : undefined
-                  }
-                />
+                <ErrorBoundary
+                  resetKey={selectedStem}
+                  title="Paparan Visual SOP Tergendala"
+                  message="Paparan visual SOP gagal dimuatkan — cuba tutup dan buka semula."
+                  onClose={() => setMobileDrawerOpen(false)}
+                >
+                  <SopInteractiveViewer
+                    detail={selectedDetail}
+                    onOpenSop={(code) => handleSelectSop(code, true)}
+                    onAskExpertWithSop={
+                      onAskExpertWithSop
+                        ? (prompt) => {
+                            setMobileDrawerOpen(false);
+                            onAskExpertWithSop(prompt);
+                          }
+                        : undefined
+                    }
+                  />
+                </ErrorBoundary>
               ) : null}
             </div>
           </div>

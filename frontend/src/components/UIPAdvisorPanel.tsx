@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import dynamic from "next/dynamic";
 import type { CompoundPrefillMeta } from "@/components/LegalDirectoryPanel";
+import ErrorBoundary from "@/components/ErrorBoundary";
 import RichLegalText from "@/components/RichLegalText";
 import SopQuickModal from "@/components/sop/SopQuickModal";
 import {
@@ -2349,16 +2350,23 @@ export default function UIPAdvisorPanel({
       </section>
       )}
 
-      <SopQuickModal
-        sopCode={modalSopCode}
-        authToken={authToken}
+      <ErrorBoundary
+        resetKey={modalSopCode}
+        title="Paparan Visual SOP Tergendala"
+        message="Paparan visual SOP gagal dimuatkan — cuba tutup dan buka semula."
         onClose={() => setModalSopCode(null)}
-        onAskExpertWithSop={(promptText) => {
-          setWorkspaceTab("ask");
-          setQuestion(promptText);
-          void handleConsult(promptText, undefined, { resetThread: true });
-        }}
-      />
+      >
+        <SopQuickModal
+          sopCode={modalSopCode}
+          authToken={authToken}
+          onClose={() => setModalSopCode(null)}
+          onAskExpertWithSop={(promptText) => {
+            setWorkspaceTab("ask");
+            setQuestion(promptText);
+            void handleConsult(promptText, undefined, { resetThread: true });
+          }}
+        />
+      </ErrorBoundary>
     </div>
   );
 }

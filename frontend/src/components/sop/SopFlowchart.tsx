@@ -2,7 +2,8 @@
 
 import React from "react";
 import { ArrowDown, GitBranch, PlayCircle, CheckCircle2, ExternalLink } from "lucide-react";
-import type { SopCartaAlir } from "@/lib/types";
+import type { SopCartaAlir, SopCartaAlirEdge, SopCartaAlirNode } from "@/lib/types";
+import { cleanSopPlainText, safeArray, safeText } from "@/lib/sopSanitize";
 
 interface SopFlowchartProps {
   cartaAlir: SopCartaAlir;
@@ -26,9 +27,10 @@ const ROLE_COLORS: Record<string, string> = {
   PDRM: "bg-slate-200 text-slate-800 border-slate-300",
 };
 
-function getRoleStyle(role?: string | null): string {
-  if (!role) return "bg-slate-100 text-slate-700 border-slate-200";
-  const key = role.toUpperCase().split(/[/,\s]+/)[0];
+function getRoleStyle(role?: unknown): string {
+  const r = safeText(role).trim();
+  if (!r) return "bg-slate-100 text-slate-700 border-slate-200";
+  const key = r.toUpperCase().split(/[/,\s]+/)[0];
   return ROLE_COLORS[key] || "bg-slate-100 text-slate-700 border-slate-200";
 }
 
@@ -37,23 +39,25 @@ export default function SopFlowchart({
   onSelectStep,
   onOpenSop,
 }: SopFlowchartProps) {
-  const nodes = cartaAlir?.nodes || [];
-  const edges = cartaAlir?.edges || [];
+  const nodes = safeArray<SopCartaAlirNode>(cartaAlir?.nodes);
+  const edges = safeArray<SopCartaAlirEdge>(cartaAlir?.edges);
 
   if (nodes.length === 0) {
     return (
       <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center text-sm text-slate-500">
-        Carta alir visual belum dijana untuk SOP ini. Rujuk tab <strong>Ringkasan &amp; Langkah</strong>.
+        Carta alir visual belum dijana untuk SOP ini. Rujuk tab <strong>Langkah Kerja</strong>.
       </div>
     );
   }
 
   const edgeByFrom = new Map<string, string[]>();
   for (const e of edges) {
-    if (!e.label) continue;
-    const list = edgeByFrom.get(e.from) || [];
-    list.push(e.label);
-    edgeByFrom.set(e.from, list);
+    const lbl = cleanSopPlainText(e?.label);
+    const fromId = safeText(e?.from);
+    if (!lbl || !fromId) continue;
+    const list = edgeByFrom.get(fromId) || [];
+    list.push(lbl);
+    edgeByFrom.set(fromId, list);
   }
 
   return (
@@ -61,7 +65,7 @@ export default function SopFlowchart({
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/80 px-4 py-2.5 text-xs text-slate-600">
         <span>
           Klik mana-mana kotak langkah untuk terus melompat ke butiran penuh tindakan dalam tab{" "}
-          <strong className="text-slate-800">Ringkasan &amp; Langkah</strong>.
+          <strong className="text-slate-800">Langkah Kerja</strong>.
         </span>
         <div className="flex flex-wrap items-center gap-2">
           <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 font-medium text-emerald-800">
@@ -78,14 +82,21 @@ export default function SopFlowchart({
 
       <div className="mx-auto flex max-w-2xl flex-col items-center py-2">
         {nodes.map((node, idx) => {
-          const isStart = node.type === "start";
-          const isEnd = node.type === "end";
-          const isDecision = node.type === "decision";
-          const edgeLabels = edgeByFrom.get(node.id) || [];
-          const clickable = Boolean(node.step_ref && onSelectStep);
+          const nodeId = safeText(node?.id, `node-${idx}`);
+          const nodeType = safeText(node?.type);
+          const nodeLabel = cleanSopPlainText(node?.label, `Langkah ${idx + 1}`);
+          const nodeRole = cleanSopPlainText(node?.role);
+          const stepRef = cleanSopPlainText(node?.step_ref);
+          const sopRef = cleanSopPlainText(node?.sop_ref);
+
+          const isStart = nodeType === "start";
+          const isEnd = nodeType === "end";
+          const isDecision = nodeType === "decision";
+          const edgeLabels = edgeByFrom.get(nodeId) || [];
+          const clickable = Boolean(stepRef && onSelectStep);
 
           return (
-            <React.Fragment key={node.id}>
+            <React.Fragment key={`${nodeId}-${idx}`}>
               {isStart || isEnd ? (
                 <div
                   className={`sop-print-break-avoid inline-flex items-center gap-2 rounded-full border px-5 py-2 text-xs font-bold shadow-sm ${
@@ -99,17 +110,17 @@ export default function SopFlowchart({
                   ) : (
                     <CheckCircle2 className="h-4 w-4 text-indigo-600" />
                   )}
-                  <span>{node.label}</span>
+                  <span>{nodeLabel}</span>
                 </div>
               ) : (
                 <div
                   role={clickable ? "button" : undefined}
                   tabIndex={clickable ? 0 : undefined}
-                  onClick={() => clickable && node.step_ref && onSelectStep?.(node.step_ref)}
+                  onClick={() => clickable && stepRef && onSelectStep?.(stepRef)}
                   onKeyDown={(e) => {
-                    if (clickable && node.step_ref && (e.key === "Enter" || e.key === " ")) {
+                    if (clickable && stepRef && (e.key === "Enter" || e.key === " ")) {
                       e.preventDefault();
-                      onSelectStep?.(node.step_ref);
+                      onSelectStep?.(stepRef);
                     }
                   }}
                   className={`sop-print-break-avoid w-full rounded-xl border p-3.5 shadow-sm transition ${
@@ -125,8 +136,8 @@ export default function SopFlowchart({
                           <GitBranch className="h-3.5 w-3.5" />
                         </span>
                       ) : (
-                        <span className="mt-0.5 inline-flex h-6 min-w-[24px] shrink-0 items-center justify-center rounded-full bg-indigo-600 px-1.5 text-[11px] font-bold text-white">
-                          {node.step_ref || idx}
+                        <span className="mt-0.5 inline-flex h-6 min-w-[24px] shrink-0 items-center justify-center rounded-full bg-[#0f2744] px-1.5 text-[11px] font-bold text-white">
+                          {stepRef || idx}
                         </span>
                       )}
                       <div>
@@ -136,34 +147,34 @@ export default function SopFlowchart({
                           </div>
                         )}
                         <p className="text-sm font-medium leading-snug text-slate-800">
-                          {node.label}
+                          {nodeLabel}
                         </p>
                       </div>
                     </div>
 
-                    {node.role && (
+                    {nodeRole && (
                       <span
                         className={`shrink-0 rounded-md border px-2 py-0.5 text-[11px] font-bold ${getRoleStyle(
-                          node.role
+                          nodeRole
                         )}`}
                       >
-                        {node.role}
+                        {nodeRole}
                       </span>
                     )}
                   </div>
 
-                  {node.sop_ref && onOpenSop && (
+                  {sopRef && onOpenSop && (
                     <div className="mt-2 flex items-center justify-end">
                       <button
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation();
-                          onOpenSop(node.sop_ref as string);
+                          onOpenSop(sopRef);
                         }}
-                        className="inline-flex items-center gap-1 rounded-md bg-indigo-50 px-2 py-1 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-100"
+                        className="inline-flex min-h-[32px] items-center gap-1 rounded-md bg-indigo-50 px-2 py-1 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-100"
                       >
                         <ExternalLink className="h-3 w-3" />
-                        Buka {node.sop_ref}
+                        Buka {sopRef}
                       </button>
                     </div>
                   )}

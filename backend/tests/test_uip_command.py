@@ -4417,6 +4417,56 @@ def test_is_scenario_click_true_returns_preset_template_immediately_without_ai(m
     assert body["from_qa_collection"] is False
 
 
+def test_all_33_active_sops_api_payload_clean_and_modal_safe() -> None:
+    """Mengesahkan kesemua 33 SOP aktif (termasuk UIP-AKPMDKA-05-24, UIP-UMUM-04-07, UIP-UMUM-02-07) selamat dirender modal SOP."""
+    headers = _get_auth_headers()
+    list_resp = client.get("/api/legal/sops", headers=headers)
+    assert list_resp.status_code == 200
+    sops = list_resp.json().get("sops") or []
+    assert len(sops) == 33
+
+    codes_to_test = [
+        "UIP-AKPMDKA-05-24",
+        "UIP-UMUM-04-07",
+        "UIP-UMUM-04-07 (PINDAAN 2024)",
+        "UIP-UMUM-02-07",
+        "UIP-UMUM-02-07 (PINDAAN 2024)",
+    ] + [str(item["file_stem"]) for item in sops]
+
+    seen: set[str] = set()
+    for code in codes_to_test:
+        if code in seen:
+            continue
+        seen.add(code)
+        detail_resp = client.get(f"/api/legal/sops/{code}", headers=headers)
+        assert detail_resp.status_code == 200, f"Gagal muat SOP {code}"
+        body = detail_resp.json()
+
+        cleaned_md = str(body.get("cleaned_markdown") or "")
+        assert cleaned_md, f"{code}: cleaned_markdown kosong"
+        assert not cleaned_md.lstrip().startswith("---"), f"{code}: YAML frontmatter masih wujud"
+        assert "sop_id:" not in cleaned_md[:120].lower(), f"{code}: sop_id YAML bocor ke cleaned_markdown"
+
+        struct = body.get("structured")
+        assert isinstance(struct, dict), f"{code}: structured mesti dict"
+        assert struct.get("schema_version") == "2.0"
+        assert isinstance(struct.get("fasa_kerja"), list)
+        assert isinstance(struct.get("lampiran"), list)
+        assert isinstance(struct.get("punca_kuasa"), list)
+
+        for ph in struct.get("fasa_kerja") or []:
+            assert isinstance(ph, dict)
+            for st in ph.get("langkah") or []:
+                assert isinstance(st, dict)
+                kep = st.get("keputusan")
+                assert kep is None or isinstance(kep, (str, dict)), (
+                    f"{code}: jenis keputusan tidak sah {type(kep)}"
+                )
+                if isinstance(kep, dict):
+                    assert set(kep.keys()).issubset({"soalan", "cabang_ya", "cabang_tidak"})
+
+
+
 
 
 

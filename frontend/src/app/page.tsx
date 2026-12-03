@@ -25,6 +25,7 @@ import AuditPanel, {
 import AuthAccountModal from "@/components/AuthAccountModal";
 import CaseRegistryModal from "@/components/CaseRegistryModal";
 import CompoundNoticePanel from "@/components/CompoundNoticePanel";
+import ErrorBoundary from "@/components/ErrorBoundary";
 import {
   type EditorGroupTab,
   mapSectionToGroup,
@@ -1826,22 +1827,28 @@ export default function UIPCommandPage() {
       {/* PAPARAN 1: PAKAR & AKTA (TANYA SITUASI + SENARAI KESALAHAN & TEKS AKTA + SEJARAH) */}
       {(activeTab === "advisor" || activeTab === "directory") && (
         <main className="mx-auto w-full max-w-[1440px] flex-1 p-3 sm:p-5">
-          <UIPAdvisorPanel
-            aktaUtama={aktaUtama}
-            authToken={authToken}
-            officer={officer}
-            isDevAdmin={isDevAdmin}
-            initialQaCount={status?.qa_collection_count}
-            initialQuestion={advisorInitialQuestion}
-            initialQuestionNonce={advisorQueryNonce}
-            onInitialQuestionConsumed={() => {
-              setAdvisorInitialQuestion(null);
-              setAdvisorQueryNonce(0);
-            }}
-            initialWorkspaceTab={pakarTab}
-            workspaceTabNonce={pakarTabNonce}
-            onApplyToCaseBuilder={handleApplyFromAdvisorOrDirectory}
-          />
+          <ErrorBoundary
+            resetKey={`${activeTab}-${pakarTabNonce}`}
+            title="Paparan Tanya Situasi Tergendala"
+            message="Paparan modul Tanya Situasi mengalami gangguan sementara — sila tekan Cuba Semula."
+          >
+            <UIPAdvisorPanel
+              aktaUtama={aktaUtama}
+              authToken={authToken}
+              officer={officer}
+              isDevAdmin={isDevAdmin}
+              initialQaCount={status?.qa_collection_count}
+              initialQuestion={advisorInitialQuestion}
+              initialQuestionNonce={advisorQueryNonce}
+              onInitialQuestionConsumed={() => {
+                setAdvisorInitialQuestion(null);
+                setAdvisorQueryNonce(0);
+              }}
+              initialWorkspaceTab={pakarTab}
+              workspaceTabNonce={pakarTabNonce}
+              onApplyToCaseBuilder={handleApplyFromAdvisorOrDirectory}
+            />
+          </ErrorBoundary>
         </main>
       )}
 

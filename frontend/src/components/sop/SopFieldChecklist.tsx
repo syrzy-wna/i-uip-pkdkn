@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { CheckSquare, Square, RotateCcw, Copy, Check } from "lucide-react";
 import type { SopSenaraiSemakItem } from "@/lib/types";
+import { cleanSopPlainText, safeArray, safeText } from "@/lib/sopSanitize";
 import { copyTextSafe } from "@/lib/uiHelpers";
 
 interface SopFieldChecklistProps {
@@ -16,7 +17,9 @@ export default function SopFieldChecklist({
   sopId,
   items,
 }: SopFieldChecklistProps) {
-  const storageKey = `uip_sop_checklist_v1:${fileStem}`;
+  const safeItems = safeArray<SopSenaraiSemakItem>(items);
+  const safeSopId = cleanSopPlainText(sopId, "SOP KKM");
+  const storageKey = `uip_sop_checklist_v1:${safeText(fileStem, safeSopId)}`;
   const [checkedMap, setCheckedMap] = useState<Record<string, boolean>>({});
   const [copied, setCopied] = useState(false);
 
@@ -25,8 +28,8 @@ export default function SopFieldChecklist({
       const raw = window.localStorage.getItem(storageKey);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (parsed && typeof parsed === "object") {
-          setCheckedMap(parsed);
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+          setCheckedMap(parsed as Record<string, boolean>);
           return;
         }
       }
@@ -57,12 +60,19 @@ export default function SopFieldChecklist({
     }
   };
 
+  const completedCount = safeItems.filter((it, idx) =>
+    Boolean(checkedMap[safeText(it?.id, `chk-${idx}`)])
+  ).length;
+
   const handleCopySummary = async () => {
     const lines = [
-      `SENARAI SEMAK LAPANGAN — ${sopId}`,
-      `Status: ${completedCount}/${items.length} selesai`,
+      `SENARAI SEMAK LAPANGAN — ${safeSopId}`,
+      `Status: ${completedCount}/${safeItems.length} selesai`,
       "",
-      ...items.map((it) => `${checkedMap[it.id] ? "[✓]" : "[ ]"} ${it.item}`),
+      ...safeItems.map(
+        (it, idx) =>
+          `${checkedMap[safeText(it?.id, `chk-${idx}`)] ? "[✓]" : "[ ]"} ${cleanSopPlainText(it?.item)}`
+      ),
     ];
     const ok = await copyTextSafe(lines.join("\n"));
     if (ok) {
@@ -71,7 +81,7 @@ export default function SopFieldChecklist({
     }
   };
 
-  if (!items || items.length === 0) {
+  if (safeItems.length === 0) {
     return (
       <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center text-sm text-slate-500">
         Tiada item senarai semak dijana untuk SOP ini.
@@ -79,8 +89,7 @@ export default function SopFieldChecklist({
     );
   }
 
-  const completedCount = items.filter((it) => Boolean(checkedMap[it.id])).length;
-  const pct = Math.round((completedCount / items.length) * 100);
+  const pct = Math.round((completedCount / safeItems.length) * 100);
 
   return (
     <div className="space-y-4">
@@ -98,7 +107,7 @@ export default function SopFieldChecklist({
             <button
               type="button"
               onClick={handleCopySummary}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
             >
               {copied ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
               {copied ? "Disalin" : "Salin Ringkasan"}
@@ -107,7 +116,7 @@ export default function SopFieldChecklist({
               type="button"
               onClick={resetAll}
               disabled={completedCount === 0}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-rose-50 hover:text-rose-700 disabled:opacity-40"
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-rose-50 hover:text-rose-700 disabled:opacity-40"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               Set Semula
@@ -118,7 +127,7 @@ export default function SopFieldChecklist({
         <div className="mt-3">
           <div className="mb-1 flex items-center justify-between text-xs font-semibold">
             <span className="text-slate-600">
-              Kemajuan: {completedCount} / {items.length} item
+              Kemajuan: {completedCount} / {safeItems.length} item
             </span>
             <span className={pct === 100 ? "text-emerald-700" : "text-indigo-700"}>
               {pct}%
@@ -127,7 +136,7 @@ export default function SopFieldChecklist({
           <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200">
             <div
               className={`h-full rounded-full transition-all duration-300 ${
-                pct === 100 ? "bg-emerald-500" : "bg-indigo-600"
+                pct === 100 ? "bg-emerald-500" : "bg-[#0f2744]"
               }`}
               style={{ width: `${pct}%` }}
             />
@@ -136,15 +145,18 @@ export default function SopFieldChecklist({
       </div>
 
       <div className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white">
-        {items.map((it) => {
-          const checked = Boolean(checkedMap[it.id]);
+        {safeItems.map((it, idx) => {
+          const itemId = safeText(it?.id, `chk-${idx}`);
+          const checked = Boolean(checkedMap[itemId]);
+          const itemText = cleanSopPlainText(it?.item, `Item ${idx + 1}`);
+          const rujukanText = cleanSopPlainText(it?.rujukan);
           return (
             <button
-              key={it.id}
+              key={`${itemId}-${idx}`}
               type="button"
-              onClick={() => toggleItem(it.id)}
+              onClick={() => toggleItem(itemId)}
               aria-pressed={checked}
-              className={`flex w-full items-start gap-3 px-4 py-3 text-left transition ${
+              className={`flex min-h-[44px] w-full items-start gap-3 px-4 py-3 text-left transition ${
                 checked ? "bg-emerald-50/40" : "hover:bg-slate-50"
               }`}
             >
@@ -160,16 +172,16 @@ export default function SopFieldChecklist({
                       checked ? "text-slate-500 line-through" : "font-medium text-slate-800"
                     }`}
                   >
-                    {it.item}
+                    {itemText}
                   </span>
-                  {it.wajib && (
+                  {Boolean(it?.wajib) && (
                     <span className="rounded bg-rose-50 px-1.5 py-0.5 text-[10px] font-bold uppercase text-rose-700 ring-1 ring-rose-200">
                       Wajib
                     </span>
                   )}
                 </div>
-                {it.rujukan && it.rujukan.length <= 120 && (
-                  <p className="mt-0.5 text-xs text-slate-500">Rujukan: {it.rujukan}</p>
+                {rujukanText && rujukanText.length <= 120 && (
+                  <p className="mt-0.5 text-xs text-slate-500">Rujukan: {rujukanText}</p>
                 )}
               </div>
             </button>

@@ -425,6 +425,12 @@ export interface SopSingkatanItem {
   maksud: string;
 }
 
+export interface SopKeputusanBranch {
+  soalan?: string;
+  cabang_ya?: string;
+  cabang_tidak?: string;
+}
+
 export interface SopLangkahItem {
   no: string;
   tajuk: string;
@@ -434,9 +440,9 @@ export interface SopLangkahItem {
   rujukan_lampiran: string[];
   rujukan_sop: string[];
   sla?: string | null;
-  keputusan?: string | null;
+  keputusan?: string | SopKeputusanBranch | null;
   amaran_pindaan?: string | null;
-  muka_surat_pdf?: number | null;
+  muka_surat_pdf?: number | string | null;
 }
 
 export interface SopFasaKerja {

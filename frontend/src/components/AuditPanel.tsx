@@ -16,6 +16,7 @@ import {
   Sparkles,
   XCircle,
 } from "lucide-react";
+import ErrorBoundary from "@/components/ErrorBoundary";
 import RedactionPreview from "@/components/RedactionPreview";
 import RichLegalText from "@/components/RichLegalText";
 import SopQuickModal from "@/components/sop/SopQuickModal";
@@ -572,11 +573,18 @@ export default function AuditPanel({
         </section>
       )}
 
-      <SopQuickModal
-        sopCode={modalSopCode}
-        authToken={authToken}
+      <ErrorBoundary
+        resetKey={modalSopCode}
+        title="Paparan Visual SOP Tergendala"
+        message="Paparan visual SOP gagal dimuatkan — cuba tutup dan buka semula."
         onClose={() => setModalSopCode(null)}
-      />
+      >
+        <SopQuickModal
+          sopCode={modalSopCode}
+          authToken={authToken}
+          onClose={() => setModalSopCode(null)}
+        />
+      </ErrorBoundary>
     </div>
   );
 }
