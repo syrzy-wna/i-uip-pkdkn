@@ -574,12 +574,12 @@ export default function DevVaultTab({
                 <Loader2 className="h-4 w-4 animate-spin" />
                 Memuatkan senarai arkib...
               </div>
-            ) : (listData?.items.length || 0) === 0 ? (
+            ) : !Array.isArray(listData?.items) || listData.items.length === 0 ? (
               <div className="px-4 py-12 text-center text-xs text-slate-500">
                 Tiada rekod arkib sepadan dengan penapis semasa.
               </div>
             ) : (
-              listData?.items.map((item) => {
+              listData.items.map((item) => {
                 const isSelected = selectedId === item.id;
                 const CatIcon = getCategoryIcon(item.category);
                 return (
@@ -635,7 +635,7 @@ export default function DevVaultTab({
                             {formatBytes(item.file_size_bytes)}
                           </span>
                         )}
-                        <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[9px] text-slate-600">
+                        <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] text-slate-600">
                           {item.storage_backend === "s3_neon" ? "S3 Bucket" : "Vault DB"}
                         </span>
                       </div>

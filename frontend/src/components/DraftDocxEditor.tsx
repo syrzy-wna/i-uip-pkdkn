@@ -345,8 +345,23 @@ export default function DraftDocxEditor({
     rakaman_diari: null,
   };
 
+  const safeSaksi = Array.isArray(draft.senarai_saksi) ? draft.senarai_saksi : [];
+  const safeEksibit = Array.isArray(draft.senarai_eksibit) ? draft.senarai_eksibit : [];
+  const safeDiari = Array.isArray(draft.diari_siasatan) ? draft.diari_siasatan : [];
+  const safeStatutes = Array.isArray(draft.statutory_citations) ? draft.statutory_citations : [];
+  const sijil90a = draft.sijil_90a || {
+    nama_pembuat: "",
+    no_kp: "",
+    jawatan: "",
+    peranti_kamera: "",
+    pejabat_pkd: "",
+    perihal_komputer: "",
+    perihal_pencetak: "",
+    senarai_dokumen_digital: "",
+  };
+
   return (
-    <div className="mx-auto max-w-4xl space-y-4">
+    <div className="mx-auto max-w-5xl space-y-4">
       {/* Tip Kontekstual Profil */}
       {missingKadKuasa && onOpenProfile && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-950">
@@ -467,12 +482,12 @@ export default function DraftDocxEditor({
               Muat Turun Pakej IP (.docx)
             </button>
 
-            <div ref={exportMenuRef} className="relative">
+            <div ref={exportMenuRef} className="relative w-full sm:w-auto">
               <button
                 type="button"
                 aria-expanded={showMoreExports}
                 onClick={() => setShowMoreExports((v) => !v)}
-                className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                className="inline-flex min-h-[44px] w-full items-center justify-center gap-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 sm:w-auto"
               >
                 <Download className="h-3.5 w-3.5 text-[#0f2744]" />
                 Muat Turun Berasingan
@@ -480,7 +495,7 @@ export default function DraftDocxEditor({
               </button>
 
               {showMoreExports && (
-                <div className="absolute left-0 z-30 mt-1.5 w-56 max-w-[calc(100vw-2rem)] rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg sm:left-auto sm:right-0">
+                <div className="absolute left-0 right-0 z-30 mt-1.5 rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg sm:left-auto sm:right-0 sm:w-56">
                   {[
                     { type: "borang_114" as const, label: "Borang 114 Sahaja" },
                     { type: "saman_111" as const, label: "Saman 111 Sahaja" },
@@ -516,7 +531,7 @@ export default function DraftDocxEditor({
       </div>
 
       {/* 2. NAVIGASI 4 KUMPULAN DOKUMEN DENGAN LENCANA BILANGAN ISU */}
-      <div className="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+      <div className="grid grid-cols-2 gap-1.5 sm:flex sm:flex-wrap">
         {GROUP_TABS.map((tab) => {
           const issues = auditIssueCounts?.[tab.id] || 0;
           return (
@@ -524,7 +539,7 @@ export default function DraftDocxEditor({
               key={tab.id}
               type="button"
               onClick={() => setActiveGroup(tab.id)}
-              className={`inline-flex min-h-[42px] shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-extrabold transition ${
+              className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-extrabold transition sm:shrink-0 sm:px-3.5 ${
                 activeGroup === tab.id
                   ? "bg-[#0f2744] text-white shadow-sm"
                   : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
@@ -981,9 +996,9 @@ export default function DraftDocxEditor({
               </button>
             </div>
             <div className="space-y-2.5">
-              {(draft.kronologi_kes || []).map((item, idx) => (
-                <div key={idx} className="grid grid-cols-1 gap-2 sm:grid-cols-12">
-                  <div className="sm:col-span-3">
+              {(Array.isArray(draft.kronologi_kes) ? draft.kronologi_kes : []).map((item, idx) => (
+                <div key={idx} className="grid grid-cols-1 gap-2 md:grid-cols-12">
+                  <div className="md:col-span-3">
                     <label className="text-xs font-semibold text-slate-600">Tarikh / Waktu</label>
                     <input
                       type="text"
@@ -997,7 +1012,7 @@ export default function DraftDocxEditor({
                       className={`${INPUT_CLASS} font-semibold`}
                     />
                   </div>
-                  <div className="sm:col-span-8">
+                  <div className="md:col-span-8">
                     <label className="text-xs font-semibold text-slate-600">Peristiwa / Tindakan</label>
                     <input
                       type="text"
@@ -1072,74 +1087,74 @@ export default function DraftDocxEditor({
               </button>
             </div>
             <div className="divide-y divide-slate-200">
-              {draft.senarai_saksi.map((s, idx) => (
-                <div key={idx} className="grid grid-cols-1 gap-2.5 py-3 first:pt-1 last:pb-0 sm:grid-cols-12">
-                  <div className="sm:col-span-2">
+              {safeSaksi.map((s, idx) => (
+                <div key={idx} className="grid grid-cols-1 gap-2.5 py-3 first:pt-1 last:pb-0 md:grid-cols-12">
+                  <div className="md:col-span-2">
                     <label className="text-xs font-semibold text-slate-600">Kod SP</label>
                     <input
                       type="text"
                       value={s.bil}
                       onChange={(e) => {
-                        const next = [...draft.senarai_saksi];
+                        const next = [...safeSaksi];
                         next[idx] = { ...next[idx], bil: e.target.value };
                         onChangeDraft({ ...draft, senarai_saksi: next });
                       }}
                       className={`${INPUT_CLASS} font-bold`}
                     />
                   </div>
-                  <div className="sm:col-span-4">
+                  <div className="md:col-span-4">
                     <label className="text-xs font-semibold text-slate-600">Nama Saksi</label>
                     <input
                       type="text"
                       placeholder="Nama Penuh Saksi"
                       value={s.nama}
                       onChange={(e) => {
-                        const next = [...draft.senarai_saksi];
+                        const next = [...safeSaksi];
                         next[idx] = { ...next[idx], nama: e.target.value };
                         onChangeDraft({ ...draft, senarai_saksi: next });
                       }}
                       className={INPUT_CLASS}
                     />
                   </div>
-                  <div className="sm:col-span-3">
+                  <div className="md:col-span-3">
                     <label className="text-xs font-semibold text-slate-600">No. K/P Saksi</label>
                     <input
                       type="text"
                       placeholder="XXXXXX-XX-XXXX"
                       value={s.no_kp || ""}
                       onChange={(e) => {
-                        const next = [...draft.senarai_saksi];
+                        const next = [...safeSaksi];
                         next[idx] = { ...next[idx], no_kp: e.target.value };
                         onChangeDraft({ ...draft, senarai_saksi: next });
                       }}
                       className={INPUT_CLASS}
                     />
                   </div>
-                  <div className="sm:col-span-2">
+                  <div className="md:col-span-2">
                     <label className="text-xs font-semibold text-slate-600">Peranan</label>
                     <input
                       type="text"
                       placeholder="Pengadu / Pengiring"
                       value={s.jawatan_peranan}
                       onChange={(e) => {
-                        const next = [...draft.senarai_saksi];
+                        const next = [...safeSaksi];
                         next[idx] = { ...next[idx], jawatan_peranan: e.target.value };
                         onChangeDraft({ ...draft, senarai_saksi: next });
                       }}
                       className={INPUT_CLASS}
                     />
                   </div>
-                  <div className="flex items-end justify-end sm:col-span-1">
+                  <div className="flex items-end justify-end md:col-span-1">
                     <button
                       type="button"
                       onClick={() =>
                         onChangeDraft({
                           ...draft,
-                          senarai_saksi: draft.senarai_saksi.filter((_, i) => i !== idx),
+                          senarai_saksi: safeSaksi.filter((_, i) => i !== idx),
                         })
                       }
                       title="Padam saksi"
-                      className="inline-flex min-h-[38px] min-w-[38px] items-center justify-center rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100"
+                      className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
@@ -1157,7 +1172,7 @@ export default function DraftDocxEditor({
           >
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2">
               <h4 className="text-sm font-extrabold text-slate-900">
-                Senarai Barang Kes / Eksibit ({draft.senarai_eksibit.length} Barang Kes)
+                Senarai Barang Kes / Eksibit ({safeEksibit.length} Barang Kes)
               </h4>
               <button
                 type="button"
@@ -1168,74 +1183,74 @@ export default function DraftDocxEditor({
               </button>
             </div>
             <div className="divide-y divide-slate-200">
-              {draft.senarai_eksibit.map((ex, idx) => (
-                <div key={idx} className="grid grid-cols-1 gap-2.5 py-3 first:pt-1 last:pb-0 sm:grid-cols-12">
-                  <div className="sm:col-span-2">
+              {safeEksibit.map((ex, idx) => (
+                <div key={idx} className="grid grid-cols-1 gap-2.5 py-3 first:pt-1 last:pb-0 md:grid-cols-12">
+                  <div className="md:col-span-2">
                     <label className="text-xs font-semibold text-slate-600">Tanda</label>
                     <input
                       type="text"
                       value={ex.tanda}
                       onChange={(e) => {
-                        const next = [...draft.senarai_eksibit];
+                        const next = [...safeEksibit];
                         next[idx] = { ...next[idx], tanda: e.target.value };
                         onChangeDraft({ ...draft, senarai_eksibit: next });
                       }}
                       className={`${INPUT_CLASS} font-bold`}
                     />
                   </div>
-                  <div className="sm:col-span-4">
+                  <div className="md:col-span-4">
                     <label className="text-xs font-semibold text-slate-600">Perihal Barang Kes</label>
                     <input
                       type="text"
                       placeholder="Perihal lengkap barang kes"
                       value={ex.perihal}
                       onChange={(e) => {
-                        const next = [...draft.senarai_eksibit];
+                        const next = [...safeEksibit];
                         next[idx] = { ...next[idx], perihal: e.target.value };
                         onChangeDraft({ ...draft, senarai_eksibit: next });
                       }}
                       className={INPUT_CLASS}
                     />
                   </div>
-                  <div className="sm:col-span-2">
+                  <div className="md:col-span-2">
                     <label className="text-xs font-semibold text-slate-600">No. Lak</label>
                     <input
                       type="text"
                       placeholder="No. Lak KKM"
                       value={ex.no_lak_seal || "-"}
                       onChange={(e) => {
-                        const next = [...draft.senarai_eksibit];
+                        const next = [...safeEksibit];
                         next[idx] = { ...next[idx], no_lak_seal: e.target.value };
                         onChangeDraft({ ...draft, senarai_eksibit: next });
                       }}
                       className={INPUT_CLASS}
                     />
                   </div>
-                  <div className="sm:col-span-3">
+                  <div className="md:col-span-3">
                     <label className="text-xs font-semibold text-slate-600">Lokasi Simpanan</label>
                     <input
                       type="text"
                       placeholder="Stor Eksibit Pejabat Kesihatan"
                       value={ex.lokasi_simpanan || ""}
                       onChange={(e) => {
-                        const next = [...draft.senarai_eksibit];
+                        const next = [...safeEksibit];
                         next[idx] = { ...next[idx], lokasi_simpanan: e.target.value };
                         onChangeDraft({ ...draft, senarai_eksibit: next });
                       }}
                       className={INPUT_CLASS}
                     />
                   </div>
-                  <div className="flex items-end justify-end sm:col-span-1">
+                  <div className="flex items-end justify-end md:col-span-1">
                     <button
                       type="button"
                       onClick={() =>
                         onChangeDraft({
                           ...draft,
-                          senarai_eksibit: draft.senarai_eksibit.filter((_, i) => i !== idx),
+                          senarai_eksibit: safeEksibit.filter((_, i) => i !== idx),
                         })
                       }
                       title="Padam eksibit"
-                      className="inline-flex min-h-[38px] min-w-[38px] items-center justify-center rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100"
+                      className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
@@ -1325,15 +1340,15 @@ export default function DraftDocxEditor({
                   className={INPUT_CLASS}
                 />
               </div>
-              <div className="sm:col-span-2">
+              <div>
                 <label className="text-xs font-semibold text-slate-600">Pencetak Pejabat</label>
                 <input
                   type="text"
-                  value={draft.sijil_90a.perihal_pencetak || ""}
+                  value={sijil90a.perihal_pencetak || ""}
                   onChange={(e) =>
                     onChangeDraft({
                       ...draft,
-                      sijil_90a: { ...draft.sijil_90a, perihal_pencetak: e.target.value },
+                      sijil_90a: { ...sijil90a, perihal_pencetak: e.target.value },
                     })
                   }
                   className={INPUT_CLASS}
@@ -1391,7 +1406,7 @@ export default function DraftDocxEditor({
           >
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2">
               <h4 className="text-sm font-extrabold text-slate-900">
-                Diari Siasatan (DS — Seksyen 119 KTJ) ({draft.diari_siasatan.length} Baris)
+                Diari Siasatan (DS — Seksyen 119 KTJ) ({safeDiari.length} Baris)
               </h4>
               <button
                 type="button"
@@ -1402,77 +1417,77 @@ export default function DraftDocxEditor({
               </button>
             </div>
             <div className="divide-y divide-slate-200">
-              {draft.diari_siasatan.map((row, idx) => (
+              {safeDiari.map((row, idx) => (
                 <div
-                  key={`${row.bil}-${idx}`}
-                  className="grid grid-cols-1 gap-2.5 py-3 first:pt-1 last:pb-0 sm:grid-cols-12"
+                  key={idx}
+                  className="grid grid-cols-1 gap-2.5 py-3 first:pt-1 last:pb-0 md:grid-cols-12"
                 >
-                  <div className="sm:col-span-1">
+                  <div className="md:col-span-1">
                     <label className="text-xs font-semibold text-slate-600">Bil.</label>
                     <input
                       type="text"
                       placeholder="1"
                       value={row.bil}
                       onChange={(e) => {
-                        const next = [...draft.diari_siasatan];
+                        const next = [...safeDiari];
                         next[idx] = { ...next[idx], bil: e.target.value };
                         onChangeDraft({ ...draft, diari_siasatan: next });
                       }}
                       className={`${INPUT_CLASS} font-bold`}
                     />
                   </div>
-                  <div className="sm:col-span-2">
+                  <div className="md:col-span-2">
                     <label className="text-xs font-semibold text-slate-600">Tarikh</label>
                     <input
                       type="text"
                       placeholder="18/11/2026"
                       value={row.tarikh ?? row.tarikh_masa ?? ""}
                       onChange={(e) => {
-                        const next = [...draft.diari_siasatan];
+                        const next = [...safeDiari];
                         next[idx] = { ...next[idx], tarikh: e.target.value, tarikh_masa: "" };
                         onChangeDraft({ ...draft, diari_siasatan: next });
                       }}
                       className={INPUT_CLASS}
                     />
                   </div>
-                  <div className="sm:col-span-2">
+                  <div className="md:col-span-2">
                     <label className="text-xs font-semibold text-slate-600">Masa</label>
                     <input
                       type="text"
                       placeholder="10.30 pagi"
                       value={row.masa || ""}
                       onChange={(e) => {
-                        const next = [...draft.diari_siasatan];
+                        const next = [...safeDiari];
                         next[idx] = { ...next[idx], masa: e.target.value };
                         onChangeDraft({ ...draft, diari_siasatan: next });
                       }}
                       className={INPUT_CLASS}
                     />
                   </div>
-                  <div className="sm:col-span-6">
+                  <div className="md:col-span-6">
                     <label className="text-xs font-semibold text-slate-600">Butiran Tindakan IO</label>
                     <input
                       type="text"
                       placeholder="Catatan tindakan siasatan..."
                       value={row.butiran_tindakan}
                       onChange={(e) => {
-                        const next = [...draft.diari_siasatan];
+                        const next = [...safeDiari];
                         next[idx] = { ...next[idx], butiran_tindakan: e.target.value };
                         onChangeDraft({ ...draft, diari_siasatan: next });
                       }}
                       className={INPUT_CLASS}
                     />
                   </div>
-                  <div className="flex items-end justify-end sm:col-span-1">
+                  <div className="flex items-end justify-end md:col-span-1">
                     <button
                       type="button"
                       onClick={() =>
                         onChangeDraft({
                           ...draft,
-                          diari_siasatan: draft.diari_siasatan.filter((_, i) => i !== idx),
+                          diari_siasatan: safeDiari.filter((_, i) => i !== idx),
                         })
                       }
-                      className="inline-flex min-h-[38px] min-w-[38px] items-center justify-center rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100"
+                      className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100"
                       title="Padam baris"
                     >
                       <Trash2 className="h-4 w-4" />
@@ -1506,14 +1521,14 @@ export default function DraftDocxEditor({
       )}
 
       {/* Petikan Akta Sebenar */}
-      {draft.statutory_citations.length > 0 && (
+      {safeStatutes.length > 0 && (
         <div className="rounded-2xl border border-slate-200 bg-white p-4">
           <div className="mb-2 flex items-center gap-1.5 text-xs font-extrabold text-slate-800">
             <BookCheck className="h-4 w-4 text-teal-700" />
             <span>Teks Akta Sebenar Yang Dirujuk</span>
           </div>
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-            {draft.statutory_citations.slice(0, 2).map((cit, i) => {
+            {safeStatutes.slice(0, 2).map((cit, i) => {
               const isExp = Boolean(expandedCitations[i]);
               return (
                 <div

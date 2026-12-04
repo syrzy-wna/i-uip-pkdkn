@@ -9,8 +9,10 @@ export interface ParsedSopKeputusan {
   cabangTidak: string;
 }
 
+const EMPTY_ARRAY: readonly never[] = Object.freeze([]);
+
 export function safeArray<T>(val: unknown): T[] {
-  return Array.isArray(val) ? (val as T[]) : [];
+  return Array.isArray(val) ? (val as T[]) : (EMPTY_ARRAY as unknown as T[]);
 }
 
 export function safeText(val: unknown, fallback = ""): string {

@@ -14,7 +14,7 @@ from dataclasses import asdict
 from typing import Any, Dict, List, Optional
 from urllib.parse import quote, urlparse
 
-from fastapi import APIRouter, Depends, FastAPI, File, Form, Header, HTTPException, Query, Request, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, FastAPI, File, Form, Header, HTTPException, Query, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
@@ -104,7 +104,7 @@ def _validate_ollama_base_url(raw_url: Optional[str]) -> Optional[str]:
     if parsed.scheme not in ("http", "https") or host not in _ALLOWED_OLLAMA_HOSTS:
         raise HTTPException(
             status_code=400,
-            detail="Alamat pelayan Ollama hanya dibenarkan pada hos tempatan (localhost / 127.0.0.1 / host.docker.internal).",
+            detail="Alamat Ollama hanya dibenarkan pada komputer ini sahaja (localhost / 127.0.0.1).",
         )
     return val
 
@@ -146,6 +146,47 @@ def _archive_safely(**kwargs: Any) -> None:
         dev_vault_service.archive_event(**kwargs)
     except Exception as exc:
         logger.warning("Arkib DevVault gagal (non-fatal): %s", exc)
+
+
+def _log_activity_safely(**kwargs: Any) -> None:
+    """Merekod aktiviti ke pangkalan data secara non-fatal supaya respons HTTP pengguna kekal selamat."""
+    try:
+        db_service.log_activity(**kwargs)
+    except Exception as exc:
+        logger.warning("Log aktiviti gagal (non-fatal): %s", exc)
+
+
+def _build_full_system_status(is_admin: bool = False) -> Dict[str, Any]:
+    """Membina payload `/api/status` penuh yang serasi untuk GET `/api/status` & POST `/api/settings`."""
+    from backend.rag.legal_engine import get_legal_library
+
+    payload = dict(router_service.get_system_status())
+    if not is_admin:
+        payload["masked_api_key"] = "********" if settings.has_gemini_key else ""
+        if isinstance(payload.get("gemini"), dict):
+            payload["gemini"] = {
+                **payload["gemini"],
+                "masked_api_key": "********" if settings.has_gemini_key else "",
+            }
+        if isinstance(payload.get("ollama"), dict):
+            payload["ollama"] = {
+                **payload["ollama"],
+                "base_url": "",
+            }
+    payload["cloud_run_revision"] = os.getenv("K_REVISION") or "local"
+    payload["statute_library_version"] = get_legal_library().statute_library_version
+    payload["agent_search_enabled"] = bool(settings.enable_agent_search)
+    try:
+        payload["qa_collection_count"] = db_service.get_advisor_qa_count()
+    except Exception:
+        payload["qa_collection_count"] = 0
+    try:
+        from backend.services.sop_brain import get_sop_brain
+
+        payload["sop_brain"] = get_sop_brain().get_status_summary()
+    except Exception:
+        payload["sop_brain"] = None
+    return payload
 
 
 def _extract_bearer_token(
@@ -440,34 +481,7 @@ def get_status(
 
     caller = _resolve_current_officer(authorization, x_auth_token)
     is_admin = bool(caller and str(caller.get("email") or "").strip().lower() in settings.dev_admin_emails)
-
-    payload = dict(router_service.get_system_status())
-    if not is_admin:
-        payload["masked_api_key"] = "********" if settings.has_gemini_key else ""
-        if isinstance(payload.get("gemini"), dict):
-            payload["gemini"] = {
-                **payload["gemini"],
-                "masked_api_key": "********" if settings.has_gemini_key else "",
-            }
-        if isinstance(payload.get("ollama"), dict):
-            payload["ollama"] = {
-                **payload["ollama"],
-                "base_url": "",
-            }
-    payload["cloud_run_revision"] = os.getenv("K_REVISION") or "local"
-    payload["statute_library_version"] = get_legal_library().statute_library_version
-    payload["agent_search_enabled"] = bool(settings.enable_agent_search)
-    try:
-        payload["qa_collection_count"] = db_service.get_advisor_qa_count()
-    except Exception:
-        payload["qa_collection_count"] = 0
-    try:
-        from backend.services.sop_brain import get_sop_brain
-
-        payload["sop_brain"] = get_sop_brain().get_status_summary()
-    except Exception:
-        payload["sop_brain"] = None
-    return payload
+    return _build_full_system_status(is_admin=is_admin)
 
 
 @app.get("/api/settings")
@@ -504,7 +518,7 @@ def update_runtime_settings(
     advisor_service.clear_cache()
     return {
         "status": "disimpan",
-        "system_status": router_service.get_system_status(),
+        "system_status": _build_full_system_status(is_admin=True),
         "settings": {
             "gemini_api_key_configured": settings.has_gemini_key,
             "masked_gemini_api_key": settings.masked_gemini_key,
@@ -662,6 +676,7 @@ def check_compound_notice(
 
 @app.post("/api/audit-ip")
 async def audit_ip_endpoint(
+    background_tasks: BackgroundTasks,
     text: Optional[str] = Form(default=None),
     akta_utama: str = Form(default="Akta 852"),
     use_ollama: bool = Form(default=True),
@@ -779,7 +794,8 @@ async def audit_ip_endpoint(
         and "cache" not in audit_model.lower()
     )
     latency_ms = int((time.perf_counter() - t0) * 1000)
-    db_service.log_activity(
+    background_tasks.add_task(
+        _log_activity_safely,
         action_type="AUDIT_IP_20",
         action_detail=f"Semak 20 Kriteria ({akta_utama}) — Skor {report.overall_score:.1f}% ({report.readiness_status})",
         user=current_officer,
@@ -788,7 +804,8 @@ async def audit_ip_endpoint(
         est_output_tokens=550 if is_gemini_audit else 0,
         latency_ms=latency_ms,
     )
-    _archive_safely(
+    background_tasks.add_task(
+        _archive_safely,
         category="AUDIT_IP",
         action_type="AUDIT_IP_20",
         endpoint="/api/audit-ip",
@@ -814,6 +831,7 @@ async def audit_ip_endpoint(
 
 @app.post("/api/extract-evidence")
 async def extract_evidence_endpoint(
+    background_tasks: BackgroundTasks,
     file: UploadFile = File(...),
     doc_hint: str = Form(default="bukti_kesalahan"),
     current_officer: Dict[str, Any] = Depends(_require_authenticated_officer),
@@ -836,7 +854,8 @@ async def extract_evidence_endpoint(
         raise HTTPException(status_code=400, detail=str(exc))
     is_cloud = "gemini" in (result.model_used or "").lower() and "sim" not in (result.model_used or "").lower()
     latency_ms = int((time.perf_counter() - t0) * 1000)
-    db_service.log_activity(
+    background_tasks.add_task(
+        _log_activity_safely,
         action_type="EKSTRAK_BUKTI_OCR",
         action_detail=f"Ekstrak gambar/fail bukti: {safe_filename} ({doc_hint})",
         user=current_officer,
@@ -854,7 +873,8 @@ async def extract_evidence_endpoint(
         "model_used": result.model_used,
         "warnings": result.warnings,
     }
-    _archive_safely(
+    background_tasks.add_task(
+        _archive_safely,
         category="OCR_EVIDENCE",
         action_type="EKSTRAK_BUKTI_OCR",
         endpoint="/api/extract-evidence",
@@ -878,6 +898,7 @@ async def extract_evidence_endpoint(
 @app.post("/api/generate-draft")
 def generate_draft_endpoint(
     req: GenerateDraftRequest,
+    background_tasks: BackgroundTasks,
     current_officer: Dict[str, Any] = Depends(_require_authenticated_officer),
 ) -> Dict[str, Any]:
     if not req.fast_mode:
@@ -916,7 +937,8 @@ def generate_draft_endpoint(
         and "cache" not in draft_model.lower()
     )
     latency_ms = int((time.perf_counter() - t0) * 1000)
-    db_service.log_activity(
+    background_tasks.add_task(
+        _log_activity_safely,
         action_type="JANA_DRAF_IP",
         action_detail=f"Jana draf & Borang 114 ({req.akta_utama}, aliran: {req.workflow})",
         user=current_officer,
@@ -925,7 +947,8 @@ def generate_draft_endpoint(
         est_output_tokens=_est_tokens(json.dumps(result.borang_114, ensure_ascii=False)) if is_cloud else 0,
         latency_ms=latency_ms,
     )
-    _archive_safely(
+    background_tasks.add_task(
+        _archive_safely,
         category="DRAFT_COMPOUND",
         action_type="JANA_DRAF_IP",
         endpoint="/api/generate-draft",
@@ -958,11 +981,17 @@ def export_docx_endpoint(
         enriched_payload["officer_profile"] = _merge_authoritative_officer(
             current_officer, enriched_payload.get("officer_profile")
         )
-    docx_bytes, filename = generate_docx_by_type(
-        req.doc_type,
-        enriched_payload,
-        officer_profile=enriched_payload.get("officer_profile"),
-    )
+    try:
+        docx_bytes, filename = generate_docx_by_type(
+            req.doc_type,
+            enriched_payload,
+            officer_profile=enriched_payload.get("officer_profile"),
+        )
+    except (ValueError, TypeError, KeyError) as exc:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Format draf dokumen tidak lengkap untuk dieksport: {str(exc)[:160]}",
+        ) from exc
     latency_ms = int((time.perf_counter() - t0) * 1000)
     db_service.log_activity(
         action_type="EXPORT_DOCX",
@@ -983,7 +1012,7 @@ def export_docx_endpoint(
         analysis_payload={"filename": filename, "doc_type": req.doc_type, "size_bytes": len(docx_bytes)},
         model_used="python-docx-local",
         latency_ms=latency_ms,
-        status_summary=f"Word .docx ({len(docx_bytes)} bait)",
+        status_summary=f"Word .docx ({round(len(docx_bytes) / 1024, 1)} KB)",
         attachment_bytes=docx_bytes,
         attachment_filename=filename,
         attachment_mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -1008,6 +1037,8 @@ def query_statutory_rag(
     top_k: int = Query(default=4, ge=1, le=10),
     current_officer: Dict[str, Any] = Depends(_require_authenticated_officer),
 ) -> Dict[str, Any]:
+    if len(q.strip()) < 2:
+        raise HTTPException(status_code=400, detail="Sila taip sekurang-kurangnya 2 huruf untuk carian teks Akta.")
     t0 = time.perf_counter()
     chunks = router_service.rag_store.search_statutes(query=q, akta_filter=akta, top_k=top_k)
     latency_ms = int((time.perf_counter() - t0) * 1000)
@@ -1096,7 +1127,7 @@ async def ingest_statutory_act(
         analysis_payload=out,
         model_used=router_service.rag_store.engine_name,
         latency_ms=int((time.perf_counter() - t0) * 1000),
-        status_summary=f"{total_chunks} chunk diindeks",
+        status_summary=f"{total_chunks} bahagian teks dimasukkan",
         attachment_bytes=raw_bytes,
         attachment_filename=fname,
         attachment_mime=file.content_type or "application/octet-stream",
@@ -1267,7 +1298,7 @@ def get_active_sop_detail_endpoint(
     if not detail:
         raise HTTPException(
             status_code=404,
-            detail="SOP tidak dijumpai dalam senarai SOP KKM 2024 yang berkuat kuasa (atau telah dimansuhkan).",
+            detail="SOP ini tiada dalam senarai SOP KKM 2024 yang aktif (atau sudah mansuh).",
         )
     return detail
 
@@ -1558,6 +1589,7 @@ def list_advisor_answered_questions(
 @app.post("/api/advisor/consult")
 def consult_uip_advisor(
     req: AdvisorConsultRequest,
+    background_tasks: BackgroundTasks,
     current_officer: Dict[str, Any] = Depends(_require_authenticated_officer),
 ) -> Dict[str, Any]:
     if not req.question.strip() and not req.scenario_id:
@@ -1590,7 +1622,8 @@ def consult_uip_advisor(
     raw_q_preview = (req.question or req.scenario_id or "Situasi UIP").strip()[:140]
     q_preview = router_service.redactor.redact(raw_q_preview, use_ollama=False).redacted_text[:100]
     latency_ms = int((time.perf_counter() - t0) * 1000)
-    db_service.log_activity(
+    background_tasks.add_task(
+        _log_activity_safely,
         action_type="TANYA_PAKAR_UIP",
         action_detail=f"Soalan ({res.get('akta_disyorkan', req.akta_hint)}): {q_preview}",
         user=current_officer,
@@ -1599,12 +1632,13 @@ def consult_uip_advisor(
         est_output_tokens=_est_tokens(res.get("alasan_keputusan", "")) + 650 if is_cloud else 0,
         latency_ms=latency_ms,
     )
-    # Larang jawapan fallback / ralat / gagal validasi / Seksyen 2 Tafsiran disimpan sebagai cache Koleksi Q&A (TANYA_PAKAR_UIP);
+    # Larang jawapan fallback / ralat / gagal validasi / Seksyen 2 Tafsiran / PPKHT 2004 / CheckGrounding < 0.70 disimpan ke qa_collection (TANYA_PAKAR_UIP);
     # rekod bukan cache disimpan di bawah TANYA_PAKAR_UIP_NO_CACHE untuk audit Dev Vault sahaja (tidak muncul dalam Koleksi Q&A).
-    from backend.core.database import _is_corrupted_or_fallback_qa
+    from backend.core.database import is_qa_collection_eligible
 
-    is_cacheable_qa = (not _is_corrupted_or_fallback_qa(res)) and (not bool(res.get("is_followup")))
-    _archive_safely(
+    is_cacheable_qa = is_qa_collection_eligible(res)
+    background_tasks.add_task(
+        _archive_safely,
         category="ADVISOR_QA",
         action_type="TANYA_PAKAR_UIP" if is_cacheable_qa else "TANYA_PAKAR_UIP_NO_CACHE",
         endpoint="/api/advisor/consult",
@@ -1652,25 +1686,35 @@ def consult_sop_brain_endpoint(
             conversation_history=req.conversation_history,
         )
     except Exception as exc:
-        from backend.services.sop_brain import get_sop_brain
-
         logger.warning("SOP Brain fallback triggered: %s", str(exc)[:240])
-        brain = get_sop_brain()
-        route = brain.route_question_deterministic(req.question.strip())
-        res = {
-            "jawapan": (
-                f"Rujukan SOP KKM 2024 dipadankan secara automatik ({', '.join(route.selected_sop_ids) or 'Tiada SOP khusus'}). "
-                "Bantuan AI sedang sibuk buat sementara waktu."
-            ),
-            "routing": route.model_dump(),
-            "sop_references": brain.get_sop_summaries(route.selected_sop_ids),
-            "mod": "deterministic_fallback",
-            "model_used": "penghala-deterministik-sop-2024",
-            "fallback_error": "Bantuan AI tidak dapat dihubungi buat sementara waktu. Rujukan SOP KKM 2024 dipaparkan mengikut padanan kata kunci rasmi.",
-        }
+        try:
+            from backend.services.sop_brain import get_sop_brain
+
+            brain = get_sop_brain()
+            route = brain.route_question_deterministic(req.question.strip())
+            res = {
+                "jawapan": (
+                    f"Rujukan SOP KKM 2024 dipadankan secara automatik ({', '.join(route.selected_sop_ids) or 'Tiada SOP khusus'}). "
+                    "Bantuan AI sedang tergendala buat sementara waktu."
+                ),
+                "routing": route.model_dump(),
+                "sop_references": brain.get_sop_summaries(route.selected_sop_ids),
+                "mod": "deterministic_fallback",
+                "model_used": "rujukan-pantas-sop-2024",
+                "fallback_error": "Bantuan AI sedang tergendala. Rujukan SOP KKM 2024 dipaparkan mengikut padanan kata kunci.",
+            }
+        except Exception:
+            res = {
+                "jawapan": "Rujukan SOP KKM 2024 sedang tergendala buat sementara waktu. Sila cuba sebentar lagi.",
+                "routing": {},
+                "sop_references": [],
+                "mod": "deterministic_fallback",
+                "model_used": "rujukan-pantas-sop-2024",
+                "fallback_error": "Bantuan AI dan indeks SOP sedang tergendala buat sementara waktu.",
+            }
     latency_ms = int((time.perf_counter() - t0) * 1000)
     q_preview = router_service.redactor.redact(req.question.strip()[:140], use_ollama=False).redacted_text[:100]
-    db_service.log_activity(
+    _log_activity_safely(
         action_type="SOP_BRAIN_2024",
         action_detail=f"Otak SOP 2024 ({req.akta_hint}): {q_preview}",
         user=current_officer,

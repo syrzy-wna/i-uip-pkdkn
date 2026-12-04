@@ -9,9 +9,11 @@ Membantu PPKP / IO / Pegawai Pendakwa menjawab soalan sebenar di lapangan:
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 import logging
 import re
+import threading
 from typing import Any, Dict, List, Optional
 
 from pydantic import BaseModel, Field
@@ -561,7 +563,7 @@ UIP_SCENARIO_LIBRARY: List[Dict[str, Any]] = [
                 "seksyen_kesalahan": "Seksyen 13(1) Akta Makanan 1983 [Bahan Beracun/Memudaratkan] atau Seksyen 13B(1) [Makanan Diaduk/Piawaian]",
                 "seksyen_hukuman": "Seksyen 13(1) [RM100,000 / 10 tahun] atau Seksyen 13B(4) [RM20,000 / 5 tahun] Akta Makanan 1983",
                 "hukuman_maksimum": "S.13(1): Denda maks RM100,000 atau penjara 10 tahun | S.13B(4): Denda maks RM20,000 atau penjara 5 tahun",
-                "boleh_kompaun": "TIDAK BOLEH DIKOMPAUN — Pendakwaan Terus Mahkamah Majistret (Izin Mendakwa TPR Seksyen 32A).",
+                "boleh_kompaun": "TIDAK BOLEH DIKOMPAUN — Pendakwaan di Mahkamah Sesyen (S.63/64 Akta 92; Akta 281 tiada klausa kuasa hukuman penuh melebihi had Majistret) dengan Izin Mendakwa TPR Seksyen 32A.",
             },
         ],
         "sop_lapangan": [
@@ -871,8 +873,8 @@ UIP_SCENARIO_LIBRARY: List[Dict[str, Any]] = [
         "sesuai_buka_ip": True,
         "alasan_keputusan": (
             "Menjual makanan tamat tarikh luput (Peraturan 14(9)(b) PPM 1985), mengubah/memadam tarikh luput (Peraturan 14(9)(a) PPM 1985), pelabelan tidak mematuhi Peraturan 10/11 PPM 1985, "
-            "mengendali Mesin Jual Air tanpa lesen sah KKM (Peraturan 360C(4) PPM 1985), atau menjalankan premis makanan tanpa pendaftaran FoSIM (Peraturan 3(1) PPKM 2009) "
-            "wajib didokumentasikan dengan sitaan produk/mesin dan tindakan Notis S.32B atau buka IP sekiranya berskala besar/berulang/ingkar."
+            "mengendali Mesin Jual Air (MJA) tanpa lesen sah KKM (Peraturan 360C(4) PPM 1985), kebersihan/muncung MJA tidak bertutup (Peraturan 55(1)/(2) PPKM 2009), atau pemasangan/label pemilik MJA tidak mematuhi Peraturan 53(1)/(2) PPKM 2009, "
+            "serta menjalankan premis makanan tanpa pendaftaran FoSIM (Peraturan 3(1) PPKM 2009) wajib didokumentasikan dengan sitaan produk/mesin dan tindakan Notis S.32B atau buka IP sekiranya berskala besar/berulang/ingkar."
         ),
         "cadangan_pertuduhan": [
             {
@@ -883,9 +885,9 @@ UIP_SCENARIO_LIBRARY: List[Dict[str, Any]] = [
                 "boleh_kompaun": "Sita semua stok tamat tempoh di bawah S.4(1)(f) Akta 281; boleh tawar kompaun S.32B atau buka IP bagi kesalahan besar/ubah tarikh/berulang.",
             },
             {
-                "perihal": "Mengendali Mesin Jual Air (MJA) tanpa lesen KKM / Premis tak daftar FoSIM",
-                "seksyen_kesalahan": "Peraturan 360C(4) PPM 1985 [MJA] / Peraturan 3(1) PPKM 2009 [Tiada Pendaftaran Premis]",
-                "seksyen_hukuman": "Peraturan 397(2) PPM 1985 / Peraturan 3(2) PPKM 2009",
+                "perihal": "Mengendali Mesin Jual Air (MJA) tanpa lesen KKM / kebersihan & penutup muncung MJA (P.55/P.53 PPKM 2009) / Premis tak daftar FoSIM",
+                "seksyen_kesalahan": "Peraturan 360C(4) PPM 1985 [Lesen MJA] / Peraturan 55(1) & Peraturan 53(1) PPKM 2009 [Kebersihan & Label MJA] / Peraturan 3(1) PPKM 2009",
+                "seksyen_hukuman": "Peraturan 397(2) PPM 1985 / Peraturan 55(2) & Peraturan 53(2) PPKM 2009 / Peraturan 3(2) PPKM 2009",
                 "hukuman_maksimum": "Denda tidak melebihi RM10,000 atau penjara tidak melebihi 2 tahun.",
                 "boleh_kompaun": "Lak/tahan operasi MJA tanpa lesen; premis tak daftar FoSIM lazimnya boleh dikompaun S.32B berserta arahan daftar.",
             },
@@ -1621,10 +1623,28 @@ class _AdvisorLLMSchema(BaseModel):
     status_kesalahan: Optional[str] = None
     akta_disyorkan: Optional[str] = None
     tajuk_nasihat: str = Field(...)
-    ringkasan_keputusan: Optional[str] = None
-    keputusan_tindakan: str = Field(...)
+    ringkasan_keputusan: Optional[str] = Field(
+        default=None,
+        description=(
+            "WAJIB Direct-Answer First: ayat pertama mesti terus menjawab soalan spesifik pegawai dengan kata putus "
+            "'BOLEH ...' / 'TIDAK BOLEH ...' / 'WAJIB ...' / 'TIADA KESALAHAN ...' beserta seksyen tepat & syarat utama, tanpa syarahan umum."
+        ),
+    )
+    keputusan_tindakan: str = Field(
+        ...,
+        description=(
+            "Keputusan tegas 1-2 ayat terus menjawab soalan spesifik pegawai secara Direct-Answer First "
+            "('BOLEH ...' / 'TIDAK BOLEH ...' / 'WAJIB ...' beserta seksyen tepat & syarat utama)."
+        ),
+    )
     sesuai_buka_ip: bool = Field(...)
-    alasan_keputusan: str = Field(...)
+    alasan_keputusan: str = Field(
+        ...,
+        description=(
+            "Ayat pertama wajib menyokong terus jawapan langsung dengan seksyen/peraturan tepat dan syarat utama kes "
+            "dalam Bahasa Melayu harian pejabat/lapangan KKM yang ringkas dan mudah difahami; elakkan pengenalan panjang, bahasa sastera/aras tinggi, atau istilah IT."
+        ),
+    )
     sebab_tidak_menyalahi: Optional[str] = None
     langkah_susulan_ppkp: List[str] = Field(default_factory=list)
     cadangan_pertuduhan: List[_AdvisorChargeItemSchema] = Field(default_factory=list)
@@ -1665,10 +1685,12 @@ class UIPAdvisorService:
         self.router = router
         self.db = db
         self._consult_cache: Dict[str, Dict[str, Any]] = {}
+        self._consult_cache_lock = threading.RLock()
 
     def clear_cache(self) -> None:
         """Mengosongkan cache konsultasi apabila tetapan atau kunci API diubah."""
-        self._consult_cache.clear()
+        with self._consult_cache_lock:
+            self._consult_cache.clear()
         try:
             from backend.services.sop_brain import get_sop_brain
 
@@ -2439,8 +2461,38 @@ class UIPAdvisorService:
             is_scenario_click or (scenario_id and not use_ai and not force_ai)
         )
 
+        pre_exact_qa: Optional[Dict[str, Any]] = None
+        if (
+            not effective_scenario_click
+            and not force_ai
+            and not scenario_id
+            and not conversation_history
+            and self.db is not None
+            and len((question or "").strip()) >= 8
+        ):
+            try:
+                pre_exact_qa = self.db.find_similar_answered_question(
+                    question=question,
+                    akta_hint=akta_hint,
+                    min_score=0.98,
+                )
+            except Exception:
+                pre_exact_qa = None
+
         # Penghala Pintar gemini-decision-1 (~200ms, 3 keputusan serentak: akta_utama, is_followup, need_deep_ai)
-        if effective_scenario_click or scenario_id:
+        if pre_exact_qa and isinstance(pre_exact_qa.get("answer"), dict):
+            route_info = {
+                "akta_utama": str(pre_exact_qa.get("akta_group") or pre_exact_qa["answer"].get("akta_disyorkan") or "Akta Lain"),
+                "akta_confidence": 0.99,
+                "akta_probabilities": {},
+                "is_followup": False,
+                "is_followup_score": 0.01,
+                "need_deep_ai": False,
+                "need_deep_ai_score": 0.01,
+                "model_used": "padanan-tepat-qa",
+                "used_cloud_decision": False,
+            }
+        elif effective_scenario_click or scenario_id:
             route_info: Dict[str, Any] = {
                 "akta_utama": akta_hint if akta_hint not in ("", "Semua") else "Akta Lain",
                 "akta_confidence": 1.0,
@@ -2676,10 +2728,14 @@ class UIPAdvisorService:
             and len((question or "").strip()) >= 8
         ):
             try:
-                matched_qa = self.db.find_similar_answered_question(
-                    question=question,
-                    akta_hint=effective_akta_hint,
-                    min_score=qa_min_score,
+                matched_qa = (
+                    pre_exact_qa
+                    if pre_exact_qa is not None
+                    else self.db.find_similar_answered_question(
+                        question=question,
+                        akta_hint=effective_akta_hint,
+                        min_score=qa_min_score,
+                    )
                 )
             except TypeError:
                 matched_qa = self.db.find_similar_answered_question(
@@ -2873,12 +2929,142 @@ class UIPAdvisorService:
         if not effective_rag_akta and confident_match and matched.get("akta_utama", "").startswith("Akta "):
             effective_rag_akta = matched["akta_utama"]
 
-        rag_hits = self.router.rag_store.search_statutes(
-            query=rag_query,
-            akta_filter=effective_rag_akta,
-            top_k=5,
-            use_remote_reranker=should_run_cloud_pipeline,
-        )
+        sop_brain = None
+        sop_route = None
+        sop_route_mode = "deterministic"
+        PAKAR_UIP_SYSTEM_PROMPT = ""
+        try:
+            from backend.services.sop_brain import (
+                PAKAR_UIP_SYSTEM_PROMPT as _PAKAR_PROMPT,
+                get_sop_brain,
+            )
+
+            PAKAR_UIP_SYSTEM_PROMPT = _PAKAR_PROMPT
+            sop_brain = get_sop_brain()
+        except Exception as _sop_exc:
+            PAKAR_UIP_SYSTEM_PROMPT = ""
+            logger.warning("SOP KKM 2024 tidak dapat dimulakan: %s", _sop_exc)
+
+        prefetched_bkkm_hits: Optional[List[Any]] = None
+        prefetched_agent_summary = ""
+        safe_question_for_llm = effective_question
+        safe_history_for_llm = ""
+
+        if should_run_cloud_pipeline:
+            # PDPA P0: Nyah-identiti (redaksi) soalan pengguna & sejarah perbualan SEBELUM dihantar ke carian awan/LLM
+            try:
+                redacted_q_res = self.router.redactor.redact(
+                    effective_question,
+                    use_ollama=False,
+                    redact_moh_emails=True,
+                )
+                safe_question_for_llm = redacted_q_res.redacted_text
+                if history_block:
+                    safe_history_for_llm = self.router.redactor.redact(
+                        history_block,
+                        use_ollama=False,
+                        redact_moh_emails=True,
+                    ).redacted_text
+            except TypeError:
+                safe_question_for_llm = self.router.redactor.redact(
+                    effective_question,
+                    use_ollama=False,
+                ).redacted_text
+                if history_block:
+                    safe_history_for_llm = self.router.redactor.redact(
+                        history_block,
+                        use_ollama=False,
+                    ).redacted_text
+            except Exception:
+                safe_question_for_llm = effective_question
+                safe_history_for_llm = ""
+
+            safe_rag_query = (
+                f"{safe_question_for_llm} {matched['akta_utama']} {matched['tajuk']}"
+                if confident_match
+                else safe_question_for_llm
+            )
+
+            def _fetch_statutes() -> List[Any]:
+                try:
+                    return self.router.rag_store.search_statutes(
+                        query=safe_rag_query,
+                        akta_filter=effective_rag_akta,
+                        top_k=5,
+                        use_remote_reranker=True,
+                    )
+                except Exception as _st_exc:
+                    logger.warning("Carian Pustaka Statut AGC gagal (non-fatal): %s", _st_exc)
+                    return []
+
+            def _fetch_agent_search() -> tuple[Optional[List[Any]], str]:
+                try:
+                    from backend.rag.agent_search_client import AgentSearchClient, get_agent_search_client
+
+                    _as_pre = get_agent_search_client()
+                    if not _as_pre.is_active:
+                        return None, ""
+                    if isinstance(_as_pre, AgentSearchClient):
+                        eng_resp = _as_pre.search_engine_with_summary(
+                            query=safe_question_for_llm,
+                            include_sop_store=True,
+                            authority_tier=None,
+                            page_size=5,
+                        )
+                        return eng_resp.results, str(eng_resp.summary_text or "").strip()
+                    hits = _as_pre.search_bkkm_and_puu(
+                        query=safe_question_for_llm,
+                        include_sop_store=True,
+                        authority_tier=None,
+                        page_size=5,
+                    )
+                    raw_summary = getattr(_as_pre, "_last_search_summary", "")
+                    summary = raw_summary.strip() if isinstance(raw_summary, str) else ""
+                    return hits, summary
+                except Exception as _pre_exc:
+                    logger.warning("Carian BKKM/PUU pra-AI gagal (non-fatal): %s", _pre_exc)
+                    return [], ""
+
+            def _fetch_sop_route() -> tuple[Any, str]:
+                if sop_brain is None:
+                    return None, "deterministic"
+                try:
+                    route_res = sop_brain.route_question(safe_question_for_llm, allow_local_fallback=True)
+                    mode_res = "gemini_router_temp_0" if sop_brain.has_api_key else "deterministic"
+                    return route_res, mode_res
+                except Exception as _r_exc:
+                    logger.warning("Penghala SOP Peringkat 1 gagal, guna deterministik: %s", _r_exc)
+                    return sop_brain.route_question_deterministic(safe_question_for_llm), "deterministic"
+
+            # Selarikan 3 sumber utama (Pustaka Statut AGC, Agent Search BKKM/PUU, & Penghala SOP KKM 2024)
+            with ThreadPoolExecutor(max_workers=3) as pool:
+                fut_statutes = pool.submit(_fetch_statutes)
+                fut_agent = pool.submit(_fetch_agent_search)
+                fut_sop = pool.submit(_fetch_sop_route)
+
+                try:
+                    rag_hits = fut_statutes.result(timeout=25.0)
+                except Exception as _fut_st_exc:
+                    logger.warning("Carian Statut tamat masa/gagal (non-fatal): %s", _fut_st_exc)
+                    rag_hits = []
+                try:
+                    prefetched_bkkm_hits, prefetched_agent_summary = fut_agent.result(timeout=25.0)
+                except Exception as _fut_ag_exc:
+                    logger.warning("Carian Agent Search tamat masa/gagal (non-fatal): %s", _fut_ag_exc)
+                    prefetched_bkkm_hits, prefetched_agent_summary = [], ""
+                try:
+                    sop_route, sop_route_mode = fut_sop.result(timeout=25.0)
+                except Exception as _fut_sop_exc:
+                    logger.warning("Penghala SOP tamat masa/gagal (non-fatal): %s", _fut_sop_exc)
+                    sop_route = sop_brain.route_question_deterministic(safe_question_for_llm) if sop_brain is not None else None
+                    sop_route_mode = "deterministic"
+        else:
+            rag_hits = self.router.rag_store.search_statutes(
+                query=rag_query,
+                akta_filter=effective_rag_akta,
+                top_k=5,
+                use_remote_reranker=False,
+            )
         if not confident_match:
             matched = self._build_rag_fallback_scenario(
                 question,
@@ -3046,90 +3232,20 @@ class UIPAdvisorService:
             "route_decision": route_info_public,
         }
 
-        # PERINGKAT 1 (SOP KKM 2024): Kenal pasti Akta & 0-3 SOP aktif daripada sop_index_active_router.json
-        # (Sekatan keras: 5 SOP PPKHT 2004 mansuh TIDAK pernah dimuatkan)
-        sop_brain = None
-        sop_route = None
-        sop_route_mode = "deterministic"
-        try:
-            from backend.services.sop_brain import (
-                PAKAR_UIP_SYSTEM_PROMPT,
-                get_sop_brain,
-            )
+        if prefetched_bkkm_hits:
+            result["bkkm_puu_citations"] = [h.to_dict() for h in prefetched_bkkm_hits]
 
-            sop_brain = get_sop_brain()
-        except Exception as _sop_exc:
-            PAKAR_UIP_SYSTEM_PROMPT = ""  # type: ignore
-            logger.warning("SOP KKM 2024 tidak dapat dimulakan: %s", _sop_exc)
-
-        prefetched_bkkm_hits: Optional[List[Any]] = None
-        prefetched_agent_summary = ""
-        if should_run_cloud_pipeline:
-            try:
-                from backend.rag.agent_search_client import get_agent_search_client
-
-                _as_pre = get_agent_search_client()
-                if _as_pre.is_active:
-                    prefetched_bkkm_hits = _as_pre.search_bkkm_and_puu(
-                        query=effective_question,
-                        include_sop_store=True,
-                        authority_tier=None,
-                        page_size=5,
-                    )
-                    prefetched_agent_summary = str(getattr(_as_pre, "_last_search_summary", "") or "").strip()
-                    if prefetched_bkkm_hits:
-                        result["bkkm_puu_citations"] = [h.to_dict() for h in prefetched_bkkm_hits]
-            except Exception as _pre_exc:
-                logger.warning("Carian BKKM/PUU pra-AI gagal (non-fatal): %s", _pre_exc)
-
-        safe_history_for_llm = ""
+        cache_key: Optional[str] = None
         if should_call_ai and self.router._genai_client is None:
             result["ai_attempted"] = ai_requested
             if ai_requested:
                 result["ai_succeeded"] = False
                 result["is_fallback_response"] = True
                 result["fallback_reason"] = (
-                    "Mod Luar Talian: Kunci API AI belum diaktifkan, oleh itu sistem memaparkan petikan teks Akta berkaitan sebagai rujukan awal sahaja (bukan analisis khusus kes anda)."
+                    "Bantuan AI belum diaktifkan. Sistem memaparkan petikan teks Akta berkaitan sebagai rujukan awal sahaja."
                 )
         elif should_call_ai:
             result["ai_attempted"] = True
-            # PDPA P0: Nyah-identiti (redaksi) soalan pengguna & sejarah perbualan SEBELUM dihantar ke LLM luaran (Gemini)
-            try:
-                redacted_q_res = self.router.redactor.redact(
-                    effective_question,
-                    use_ollama=False,
-                    redact_moh_emails=True,
-                )
-                safe_question_for_llm = redacted_q_res.redacted_text
-                if history_block:
-                    safe_history_for_llm = self.router.redactor.redact(
-                        history_block,
-                        use_ollama=False,
-                        redact_moh_emails=True,
-                    ).redacted_text
-            except TypeError:
-                # Sokongan serasi jika redactor belum dikemas kini parameter tambahan
-                safe_question_for_llm = self.router.redactor.redact(
-                    effective_question,
-                    use_ollama=False,
-                ).redacted_text
-                if history_block:
-                    safe_history_for_llm = self.router.redactor.redact(
-                        history_block,
-                        use_ollama=False,
-                    ).redacted_text
-            except Exception:
-                safe_question_for_llm = effective_question
-                safe_history_for_llm = ""
-
-            if sop_brain is not None:
-                try:
-                    sop_route = sop_brain.route_question(safe_question_for_llm, allow_local_fallback=True)
-                    sop_route_mode = "gemini_router_temp_0" if sop_brain.has_api_key else "deterministic"
-                except Exception as _r_exc:
-                    logger.warning("Penghala SOP Peringkat 1 gagal, guna deterministik: %s", _r_exc)
-                    sop_route = sop_brain.route_question_deterministic(safe_question_for_llm)
-                    sop_route_mode = "deterministic"
 
             cache_key = "|".join(
                 [
@@ -3147,14 +3263,15 @@ class UIPAdvisorService:
             )
             # Apabila pengguna klik secara eksplisit 'Semakan Mendalam dengan AI' (use_ai=True),
             # sentiasa jalankan analisis AI segar (jangan pulangkan cache lama) supaya pengguna nampak kupasan mendalam yang baharu!
-            cached_ai = None if ai_requested else self._consult_cache.get(cache_key)
+            with self._consult_cache_lock:
+                cached_ai = None if ai_requested else self._consult_cache.get(cache_key)
             if cached_ai:
                 result.update(cached_ai)
                 result["ai_attempted"] = True
                 result["ai_succeeded"] = True
                 result["fallback_reason"] = None
                 result["is_fallback_response"] = False
-                result["engine_used"] = f"{cached_ai.get('engine_used', 'Analisis AI')} [Cache]"
+                result["engine_used"] = f"{cached_ai.get('engine_used', 'Analisis AI')} (Pantas)"
             else:
                 statutory_context_block = grounding["statutory_context_block"]
                 amendment_directives_list = grounding.get("amendment_directives") or []
@@ -3207,9 +3324,10 @@ class UIPAdvisorService:
                 )
                 deep_mode_instruction = (
                     "\nMOD SEMAKAN MENDALAM (DIMINTA KHUSUS OLEH PEGAWAI):\n"
-                    "- Jawab soalan sebenar yang ditanya oleh pegawai secara TERUS TERANG pada ayat pertama `ringkasan_keputusan` (cth: boleh kompaun atau tidak, alasan pihak premis sah atau ditolak).\n"
-                    "- Nilai setiap fakta, alasan/pembelaan, pengecualian Jadual, dan siapa yang memikul liabiliti statutori (cth. tuan punya vs penghuni, penyewa vs pengurusan bangunan, individu vs syarikat) berdasarkan teks verbatim Warta dalam <STATUT_TERKINI_DISAHKAN> dan SOP penuh yang disuntik.\n"
-                    "- Nyatakan strategi pembuktian kukuh, eksibit kritikal, nombor Lampiran SOP tepat, dan potensi hujah pembelaan yang perlu dijangka oleh PPKP/TPR.\n"
+                    "- GAYA DIRECT-ANSWER FIRST: Ayat pertama dalam `ringkasan_keputusan`, `keputusan_tindakan`, dan `alasan_keputusan` (kotak 1. KEPUTUSAN SEGERA) WAJIB menjawab terus soalan spesifik pegawai dengan kata putus ('BOLEH ...' / 'TIDAK BOLEH ...' / 'WAJIB ...' / 'TIADA KESALAHAN ...') berserta seksyen tepat & syarat utama — bukan syarahan umum.\n"
+                    "- Guna Bahasa Melayu harian PPKP yang jelas, padat, dan terus kepada tindakan; elakkan bahasa sastera atau jargon IT/akademik.\n"
+                    "- Nilai setiap fakta, alasan/pembelaan, pengecualian Jadual, dan siapa yang memikul tanggungjawab di bawah akta (cth. tuan punya vs penghuni, penyewa vs pengurusan bangunan, individu vs syarikat) berdasarkan teks asal Warta dalam <STATUT_TERKINI_DISAHKAN> dan SOP penuh yang dibekalkan.\n"
+                    "- Nyatakan bukti penting, barang kes wajib, nombor Lampiran SOP tepat, dan hujah pembelaan yang perlu dijangka oleh PPKP/TPR.\n"
                     if ai_requested
                     else ""
                 )
@@ -3229,11 +3347,12 @@ class UIPAdvisorService:
                         bkkm_prompt_block = "\n\n".join(parts_bkkm) + "\n\n"
                 base_closed_book_prompt = (
                     f"{PAKAR_UIP_SYSTEM_PROMPT}\n\n"
-                    "=== ARAHAN KUNCI TERTUTUP, SKEMA JSON & PENAAKULAN DUA-SUMBER (STATUT > SOP) ===\n"
-                    "0) FOKUS 100% PADA SOALAN SEBENAR PEGAWAI: Baca dengan teliti apa yang ditanya (siapa pelaku/pihak terlibat, apa perbuatan atau peninggalan, apa alasan/pengecualian yang disebut). "
+                    "=== ARAHAN RUJUKAN RASMI (AKTA MENGATASI SOP) & FORMAT JAWAPAN ===\n"
+                    "0) FOKUS 100% PADA SOALAN SEBENAR PEGAWAI & GAYA DIRECT-ANSWER FIRST: Baca dengan teliti apa yang ditanya (siapa pelaku/pihak terlibat, apa perbuatan atau peninggalan, apa alasan/pengecualian yang disebut). "
+                    "Ayat pertama `ringkasan_keputusan`, `keputusan_tindakan`, dan `alasan_keputusan` (kotak 1. KEPUTUSAN SEGERA) MESTI menjawab terus soalan spesifik pegawai dengan kata putus tegas ('BOLEH ...' / 'TIDAK BOLEH ...' / 'WAJIB ...' / 'TIADA KESALAHAN ...') beserta seksyen tepat & syarat utama — DILARANG memberi syarahan umum atau pengenalan panjang, dan JANGAN guna bahasa sastera atau jargon IT. "
                     "JANGAN sesekali menjawab tentang seksyen lain yang tidak ditanya (contohnya: jika soalan tentang tiada tanda larangan merokok oleh peniaga, rujuk Seksyen 18(1)(a) & P.U. (A) 258/2024 — BUKAN Seksyen 16(2) perokok individu!). "
                     "Semak [KATALOG RINGKAS SEMUA KESALAHAN DOMAIN], [TEKS PENUH VERBATIM WARTA], dan DOKUMEN SOP KKM PENUH YANG DISUNTIK.\n"
-                    "1) WAJIB kelaskan `status_kesalahan` kepada tepat satu daripada 2 nilai: `TIADA_KESALAHAN` atau `ADA_KESALAHAN`, serta tulis `ringkasan_keputusan` 1–2 baris yang tegas dan terus menjawab soalan pegawai.\n"
+                    "1) WAJIB kelaskan `status_kesalahan` kepada tepat satu daripada 2 nilai: `TIADA_KESALAHAN` atau `ADA_KESALAHAN`, serta tulis `ringkasan_keputusan` 1–2 baris bergaya Direct-Answer First yang tegas dan terus menjawab soalan pegawai.\n"
                     "   - Jika `TIADA_KESALAHAN`: jelaskan dengan tepat mengapa perbuatan/situasi itu tidak menjadi kesalahan atau termasuk dalam pengecualian Jadual dalam `sebab_tidak_menyalahi`, berikan langkah susulan pentadbiran/bukti tambahan dalam `langkah_susulan_ppkp`, dan kosongkan `cadangan_pertuduhan`.\n"
                     "   - Jika `ADA_KESALAHAN`: letakkan seksyen kesalahan PALING UTAMA bagi soalan pegawai di indeks pertama `cadangan_pertuduhan[0]`, nyatakan hukuman & status kompaun tepat, tindakan segera, langkah SOP bernombor kronologi dengan petikan `[Kod SOP, Langkah X, Muka Surat PDF: Y]` (jika SOP disuntik), dan eksibit + nombor Lampiran wajib.\n"
                     "2) Anda DILARANG KERAS memetik mana-mana nombor seksyen, peraturan, denda, atau kompaun yang TIDAK WUJUD dalam blok <STATUT_TERKINI_DISAHKAN> atau SOP yang disuntik, dan DILARANG mencadangkan Seksyen 2 (Tafsiran) sebagai seksyen kesalahan.\n"
@@ -3282,14 +3401,14 @@ class UIPAdvisorService:
                     temperature=0.0,
                     prefer_flash=not force_ai,
                     prefer_fast_gc=True,
-                    max_output_tokens=3600 if ai_requested else 3000,
+                    max_output_tokens=16384,
                 )
 
                 def _clean_ai_text(val: Any, fallback: str = "") -> str:
                     s = str(val if val is not None else fallback).strip()
                     if not s or s.lower() == "none":
                         s = fallback
-                    # Buang kebocoran jargon sistem/prompt daripada paparan pengguna PPKP
+                    # Buang kebocoran jargon sistem/prompt dan tukar istilah aras tinggi/jargon kepada Bahasa Melayu mudah faham PPKP
                     s = re.sub(
                         r"</?(?:STATUTORY_CONTEXT|STATUT_TERKINI_DISAHKAN|TIADA_SOP_KHUSUS)>|"
                         r"Closed-Book(?:\s+Verbatim\s+AGC)?|validateLegalOutput|master_offences_matrix|"
@@ -3299,6 +3418,17 @@ class UIPAdvisorService:
                         s,
                         flags=re.I,
                     )
+                    for _jargon_pat, _plain_bm in (
+                        (r"\blex\s+specialis\b", "utamakan akta khusus KKM dahulu"),
+                        (r"\bklausa\s+non-obstante\b", "kuasa hukuman penuh di bawah akta ini"),
+                        (r"\bnon-obstante\b", "kuasa hukuman penuh"),
+                        (r"\bpenzahiran\b", "serahan dokumen (S.51A)"),
+                        (r"\beskalasi\b", "rujukan lanjut"),
+                        (r"\bstatutori\b", "undang-undang"),
+                        (r"\bmukadimah\b", "pengenalan"),
+                        (r"\bjustifikasi\b", "sebab"),
+                    ):
+                        s = re.sub(_jargon_pat, _plain_bm, s, flags=re.I)
                     return re.sub(r"\s{2,}", " ", s).strip()
 
                 def _clean_ai_list(val: Any, fallback: List[str]) -> List[str]:
@@ -3377,11 +3507,11 @@ class UIPAdvisorService:
                             temperature=0.0,
                             prefer_flash=True,
                             prefer_fast_gc=True,
-                            max_output_tokens=3000,
+                            max_output_tokens=16384,
                         )
                         if retry_json:
                             candidate_patch = _build_ai_patch(retry_json)
-                            used_model = f"{retry_model} [Self-Corrected]"
+                            used_model = f"{retry_model} (Disemak Semula)"
                             ai_val = validate_legal_output(
                                 candidate_patch, lib_snapshot, question_context=effective_question
                             )
@@ -3405,9 +3535,10 @@ class UIPAdvisorService:
                             "legal_validation": ai_val,
                         }
                         if not has_followup_history:
-                            if len(self._consult_cache) >= 64:
-                                self._consult_cache.clear()
-                            self._consult_cache[cache_key] = ai_patch
+                            with self._consult_cache_lock:
+                                if len(self._consult_cache) >= 64:
+                                    self._consult_cache.clear()
+                                self._consult_cache[cache_key] = ai_patch
                         result.update(ai_patch)
                     else:
                         logger.warning("Semakan AI gagal validasi akta: %s", ai_val.get("warning_banner"))
@@ -3421,7 +3552,7 @@ class UIPAdvisorService:
                         result["legal_validation"] = None
                 else:
                     err_detail = self.router._last_ai_error or (
-                        "Semakan mendalam AI tidak dapat dicapai buat sementara waktu. Jawapan dipaparkan mengikut Panduan Akta Rasmi."
+                        "Bantuan AI sedang tergendala buat sementara waktu. Jawapan dipaparkan mengikut Panduan Akta Rasmi."
                     )
                     logger.warning("Tanya Pakar fallback ke enjin tempatan: %s", err_detail)
                     result["ai_attempted"] = True
@@ -3475,7 +3606,7 @@ class UIPAdvisorService:
                         prefetched_bkkm_hits
                         if prefetched_bkkm_hits is not None
                         else agent_search.search_bkkm_and_puu(
-                            query=effective_question,
+                            query=safe_question_for_llm,
                             include_sop_store=True,
                             authority_tier=None,
                             page_size=5,
@@ -3504,6 +3635,27 @@ class UIPAdvisorService:
                                         "source": bh.title,
                                         "doc_id": bh.document_id,
                                         "authority_tier": str(bh.authority_tier),
+                                    },
+                                }
+                            )
+                    # Sertakan petikan teks SOP KKM 2024 yang dipilih supaya semakan fakta tidak jatuh rendah palsu
+                    for sop_idx, sop_ref in enumerate((result.get("sop_references") or [])[:3]):
+                        if not isinstance(sop_ref, dict) or sop_brain is None:
+                            continue
+                        sid_ref = str(sop_ref.get("sop_id") or "").strip()
+                        if not sid_ref:
+                            continue
+                        try:
+                            sop_txt = sop_brain.load_full_sops([sid_ref], max_sops=1).strip()
+                        except Exception:
+                            sop_txt = ""
+                        if sop_txt:
+                            grounding_facts.append(
+                                {
+                                    "fact_text": sop_txt[:900],
+                                    "attributes": {
+                                        "source": f"SOP KKM {sid_ref}",
+                                        "doc_id": sid_ref,
                                     },
                                 }
                             )
@@ -3540,7 +3692,17 @@ class UIPAdvisorService:
             result["legal_validation"] = validate_legal_output(
                 result, lib_snapshot, question_context=effective_question
             )
+        if cache_key and not self.passes_qa_collection_quality_gate(result):
+            with self._consult_cache_lock:
+                self._consult_cache.pop(cache_key, None)
         return result
+
+    @staticmethod
+    def passes_qa_collection_quality_gate(result: Dict[str, Any]) -> bool:
+        """Semak sama ada jawapan layak disimpan ke `qa_collection` (bukan fallback, bebas PPKHT 2004, & support_score >= 0.70)."""
+        from backend.core.database import is_qa_collection_eligible
+
+        return is_qa_collection_eligible(result)
 
     @staticmethod
     def _reconcile_post_answer_grounding(

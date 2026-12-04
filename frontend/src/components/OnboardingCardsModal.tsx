@@ -63,7 +63,7 @@ const CORE_ACTS = [
   {
     no: "Akta 593 & 56",
     name: "Kanun Tatacara Jenayah & Akta Keterangan 1950",
-    scope: "Rakaman S.112, Diari S.119, Penzahiran S.51A, Pelupusan S.407/407A & Sijil S.90A.",
+    scope: "Rakaman S.112, Diari S.119, Serahan Dokumen S.51A, Pelupusan S.407/407A & Sijil S.90A.",
   },
   {
     no: "Akta 574, 344, 388, 92 & 611",

@@ -164,7 +164,7 @@ export default function RedactionPreview({
         </div>
       )}
 
-      {redaction?.warnings && redaction.warnings.length > 0 && (
+      {Array.isArray(redaction?.warnings) && redaction.warnings.length > 0 && (
         <div className="rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-950">
           {redaction.warnings.map((w, idx) => (
             <div key={idx}>{w}</div>
@@ -232,7 +232,7 @@ export default function RedactionPreview({
             <h4 className="mb-3 text-sm font-extrabold text-slate-900">
               Senarai Maklumat Dilindungi ({redaction.entities.length} Butiran)
             </h4>
-            {redaction.entities.length === 0 ? (
+            {!Array.isArray(redaction.entities) || redaction.entities.length === 0 ? (
               <p className="text-sm text-slate-500">
                 Tiada nama OKT, No. K/P atau nombor syarikat dijumpai dalam teks ini.
               </p>

@@ -449,29 +449,29 @@ export default function CompoundNoticePanel({
         </div>
 
         {/* Kad Tindakan Hero: Imbas SSM / Kamera / Contoh */}
-        <div className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+        <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3 sm:p-3.5">
           <div className="text-xs font-bold text-slate-800">
             Imbasan Automatik: Baca Butiran daripada Foto SSM atau Kes Sedia Ada
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
             <button
               type="button"
               disabled={scanningFile}
               onClick={() => cameraInputRef.current?.click()}
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#0f2744] px-4 py-2 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-60"
+              className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-[#0f2744] px-3 py-2 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-60 sm:px-4"
             >
               {scanningFile ? <Loader2 className="h-4 w-4 animate-spin" /> : <Camera className="h-4 w-4" />}
-              {scanningFile ? "Sedang membaca foto..." : "Ambil Foto SSM"}
+              <span className="truncate">{scanningFile ? "Membaca..." : "Ambil Foto SSM"}</span>
             </button>
 
             <button
               type="button"
               disabled={scanningFile}
               onClick={() => fileInputRef.current?.click()}
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-800 hover:bg-slate-100 disabled:opacity-60"
+              className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-800 hover:bg-slate-100 disabled:opacity-60 sm:px-4"
             >
-              <FileUp className="h-4 w-4 text-[#0f2744]" />
-              Muat Naik Foto / PDF
+              <FileUp className="h-4 w-4 shrink-0 text-[#0f2744]" />
+              <span className="truncate">Foto / PDF</span>
             </button>
 
             {hasCaseSource ? (
@@ -479,20 +479,20 @@ export default function CompoundNoticePanel({
                 type="button"
                 disabled={autoFillLoading}
                 onClick={onAutoFillFromCase}
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-bold text-slate-800 hover:bg-slate-100 disabled:opacity-60"
+                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-800 hover:bg-slate-100 disabled:opacity-60 sm:px-3.5"
               >
-                {autoFillLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4 text-amber-600" />}
-                Isi Automatik daripada Kes
+                {autoFillLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4 shrink-0 text-amber-600" />}
+                <span className="truncate">Isi daripada Kes</span>
               </button>
             ) : (
               onOpenCases && (
                 <button
                   type="button"
                   onClick={onOpenCases}
-                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-bold text-slate-800 hover:bg-slate-100"
+                  className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-800 hover:bg-slate-100 sm:px-3.5"
                 >
-                  <FolderOpen className="h-4 w-4 text-slate-600" />
-                  Pilih Fail Kes
+                  <FolderOpen className="h-4 w-4 shrink-0 text-slate-600" />
+                  <span className="truncate">Pilih Fail Kes</span>
                 </button>
               )
             )}
@@ -501,10 +501,10 @@ export default function CompoundNoticePanel({
               type="button"
               disabled={checking}
               onClick={() => void handleLoadDemoSample()}
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-bold text-[#0f2744] hover:bg-slate-100 disabled:opacity-60"
+              className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-[#0f2744] hover:bg-slate-100 disabled:opacity-60 sm:px-3.5"
             >
-              {checking ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4 text-amber-600" />}
-              Cuba Contoh (Lihat Amaran Had RM500)
+              {checking ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4 shrink-0 text-amber-600" />}
+              <span className="truncate">Cuba Contoh</span>
             </button>
           </div>
         </div>
@@ -619,9 +619,9 @@ export default function CompoundNoticePanel({
                   <button
                     type="button"
                     onClick={() => updateField("tarikh_masa", formatDateTimeNowMalay(true))}
-                    className="inline-flex min-h-[32px] items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-[#0f2744] hover:bg-slate-200"
+                    className="inline-flex min-h-[44px] items-center gap-1 rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-bold text-[#0f2744] hover:bg-slate-200 sm:min-h-[36px]"
                   >
-                    <Clock className="h-3 w-3" />
+                    <Clock className="h-3.5 w-3.5" />
                     Sekarang
                   </button>
                 </div>
@@ -844,11 +844,11 @@ export default function CompoundNoticePanel({
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-4">
+            <div className="flex flex-col-reverse gap-2 border-t border-slate-200 pt-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
               <button
                 type="button"
                 onClick={() => setStep(1)}
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50"
+                className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50 sm:w-auto"
               >
                 <ArrowLeft className="h-4 w-4" /> Kembali
               </button>
@@ -858,7 +858,7 @@ export default function CompoundNoticePanel({
                   setStep(3);
                   void handleCheck();
                 }}
-                className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl bg-[#0f2744] px-6 py-2.5 text-sm font-extrabold text-white hover:bg-slate-800"
+                className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-[#0f2744] px-6 py-2.5 text-sm font-extrabold text-white hover:bg-slate-800 sm:w-auto"
               >
                 Semak 10 Perkara &amp; Sedia Muat Turun <ArrowRight className="h-4 w-4" />
               </button>
@@ -1084,7 +1084,7 @@ export default function CompoundNoticePanel({
               <div className="font-bold text-slate-900">Cadangan Ayat Rasmi Butiran Kesalahan:</div>
               <button
                 type="button"
-                disabled={notice.kesalahan_ringkas.trim() === checkResult.suggested_offense_text.trim()}
+                disabled={(notice.kesalahan_ringkas || "").trim() === (checkResult.suggested_offense_text || "").trim()}
                 onClick={() => {
                   const suggested = (checkResult.suggested_offense_text || "").trim();
                   if (!suggested) return;
@@ -1093,13 +1093,13 @@ export default function CompoundNoticePanel({
                 }}
                 className="min-h-[44px] rounded-lg bg-[#0f2744] px-3.5 py-2 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-50"
               >
-                {notice.kesalahan_ringkas.trim() === checkResult.suggested_offense_text.trim()
+                {(notice.kesalahan_ringkas || "").trim() === (checkResult.suggested_offense_text || "").trim()
                   ? "Ayat Sudah Digunakan"
                   : "Guna Ayat Ini"}
               </button>
             </div>
             <p className="mt-2 break-words text-sm leading-relaxed text-slate-700">
-              {checkResult.suggested_offense_text}
+              {checkResult.suggested_offense_text || ""}
             </p>
           </div>
 

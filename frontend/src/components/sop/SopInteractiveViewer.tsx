@@ -385,7 +385,7 @@ export default function SopInteractiveViewer({
                   ))
                 ) : (
                   <span className="text-slate-500">
-                    Tiada had tempoh statutori khusus dinyatakan.
+                    Tiada had tempoh masa khusus dinyatakan.
                   </span>
                 )}
               </div>
@@ -445,7 +445,7 @@ export default function SopInteractiveViewer({
               <span>{tab.label}</span>
               {tab.badge !== undefined && (
                 <span
-                  className={`rounded-full px-1.5 py-0.2 text-[10px] font-bold ${
+                  className={`rounded-full px-1.5 py-0.5 text-xs font-bold ${
                     active ? "bg-indigo-100 text-indigo-800" : "bg-slate-200 text-slate-700"
                   }`}
                 >
@@ -594,12 +594,12 @@ export default function SopInteractiveViewer({
                           </span>
                           <div className="flex items-center gap-1">
                             {lp?.status_ekstrak === "imej_raster_borang" && (
-                              <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-900">
+                              <span className="rounded bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-900">
                                 Templat Imej
                               </span>
                             )}
                             <span
-                              className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                              className={`rounded-full px-2 py-0.5 text-xs font-bold ${
                                 isRepealed
                                   ? "bg-rose-200 text-rose-900"
                                   : "bg-emerald-100 text-emerald-800"
@@ -707,7 +707,7 @@ export default function SopInteractiveViewer({
             <div className="mb-3 border-b border-slate-100 pb-2 text-xs font-semibold text-slate-600">
               Dokumen penuh SOP rasmi KKM (paparan visual bersih tanpa sintaks mentah)
             </div>
-            <div className="max-h-[68vh] overflow-y-auto pr-1">
+            <div className="lg:max-h-[68vh] lg:overflow-y-auto lg:pr-1">
               <RichLegalText text={fullDocumentText} onOpenSop={onOpenSop} />
             </div>
           </div>

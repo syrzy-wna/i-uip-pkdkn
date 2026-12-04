@@ -19,7 +19,13 @@ import type {
 function canonicalizeAct(raw: string): string {
   const up = (raw || "").toUpperCase().trim();
   if (/\b852\b|AKTA_852|25[7-9]\/2024|26[0-4]\/2024/.test(up)) return "AKTA 852";
-  if (/\b281\b|AKTA_281|A1702|\bPPKM\b|\bPPM\b|95\/2009|437\/1985/.test(up)) {
+  if (/(?:^|[\s_])PPKM(?:$|[\s_])|95\/2009|KEBERSIHAN\s+MAKANAN\s+2009/.test(up)) {
+    return "PPKM_2009";
+  }
+  if (/(?:^|[\s_])PPM(?:$|[\s_])|437\/1985|PERATURAN[- ]PERATURAN\s+MAKANAN\s+1985/.test(up)) {
+    return "PPM_1985";
+  }
+  if (/\b281\b|AKTA_281|A1702|AKTA\s+MAKANAN|FOOD\s+ACT/.test(up)) {
     return "AKTA 281";
   }
   if (/\b154\b|AKTA_154/.test(up)) return "AKTA 154";
@@ -45,6 +51,8 @@ export function extractLegalCitations(text: string): Array<{
   actRef: string;
   inferredFromTail: boolean;
   rawCitation: string;
+  matchStart: number;
+  matchEnd: number;
 }> {
   if (!text) return [];
   const results: Array<{
@@ -54,6 +62,8 @@ export function extractLegalCitations(text: string): Array<{
     actRef: string;
     inferredFromTail: boolean;
     rawCitation: string;
+    matchStart: number;
+    matchEnd: number;
   }> = [];
   const seen = new Set<string>();
 
@@ -82,12 +92,26 @@ export function extractLegalCitations(text: string): Array<{
     let inferredFromTail = false;
     if (!actRef) {
       const rawTail = text.slice(match.index + match[0].length, match.index + match[0].length + 85);
-      const clauseStop = rawTail.search(/[.;\n]|\b(?:Seksyen|Peraturan|Section)\s+\d+/i);
+      const clauseStop = rawTail.search(/[.;\n)]|\b(?:Seksyen|Peraturan|Section|Sek\.|Per\.|S\.|P\.)\s*\d+/i);
       const tail = clauseStop >= 0 ? rawTail.slice(0, clauseStop) : rawTail;
       const tailMatch = tail.match(tailActRe);
       if (tailMatch) {
         actRef = tailMatch[1].trim();
         inferredFromTail = true;
+      } else {
+        const beforeSlice = text.slice(Math.max(0, match.index - 45), match.index);
+        const lastSep = Math.max(
+          beforeSlice.lastIndexOf("."),
+          beforeSlice.lastIndexOf(";"),
+          beforeSlice.lastIndexOf("\n"),
+          beforeSlice.lastIndexOf(")")
+        );
+        const beforeClause = lastSep >= 0 ? beforeSlice.slice(lastSep + 1) : beforeSlice;
+        const headMatches = Array.from(beforeClause.matchAll(new RegExp(`\\b(${actPat})\\b`, "gi")));
+        if (headMatches.length > 0) {
+          actRef = headMatches[headMatches.length - 1][1].trim();
+          inferredFromTail = true;
+        }
       }
     }
     const baseMatch = num.match(/^\d+[A-Za-z]{0,3}/);
@@ -102,6 +126,8 @@ export function extractLegalCitations(text: string): Array<{
         actRef,
         inferredFromTail,
         rawCitation: match[0].trim(),
+        matchStart: match.index,
+        matchEnd: match.index + match[0].length,
       });
     }
   }
@@ -160,9 +186,8 @@ export function validateLegalOutput(
       listField("sop_lapangan"),
       listField("langkah_susulan_ppkp"),
       listField("eksibit_wajib"),
-      listField("perangkap_kesilapan"),
       chargesTxt,
-    ].join(" ");
+    ].join("\n");
   }
 
   // Bina indeks nombor seksyen sah daripada section_code & section_heading SAHAJA (elak tahun dalam teks badan dianggap seksyen sah)
@@ -256,22 +281,69 @@ export function validateLegalOutput(
     "15", "83", "91",
   ]);
 
+  const repealedWarnKeywords = [
+    "dimansuhkan",
+    "digugurkan",
+    "diganti",
+    "digantikan",
+    "mansuh",
+    "terbatal",
+    "dibatalkan",
+    "tamat tempoh",
+    "tidak sah",
+    "jangan",
+    "bukan",
+    "elakkan",
+    "terlarang",
+    "dilarang",
+    "berbeza dengan",
+    "disekat",
+    "ralat",
+    "salah",
+  ];
+  const lowCombined = combinedText.toLowerCase();
+  const hasLocalWarningCtx = (idx: number, spanLen: number) => {
+    if (idx < 0) return false;
+    const win = lowCombined.slice(Math.max(0, idx - 85), Math.min(lowCombined.length, idx + spanLen + 100));
+    return repealedWarnKeywords.some((w) => win.includes(w));
+  };
+
+  for (const c of chargesArr) {
+    const chSec = String(c.seksyen_kesalahan || "").trim();
+    const chAct = canonicalizeAct(`${chSec} ${String(respObj.akta_disyorkan || "")}`);
+    const s12m = chSec.match(/^(Seksyen|Peraturan|Sek\.|Per\.|S\.|P\.)\s*([12])(?:\([^)]*\))?(?:\s|$)/i);
+    if (s12m && chAct !== "AKTA 388" && !chSec.includes("388")) {
+      const isRegKw = /^[pr]/i.test(s12m[1]);
+      const isP2Akta852 = isRegKw && s12m[2] === "2" && (chSec.includes("852") || chSec.includes("258/2024") || chAct === "AKTA 852");
+      if (!isP2Akta852) {
+        invalidCitations.push(
+          `${chSec} — Seksyen/Peraturan ${s12m[2]} (Tajuk Ringkas/Tafsiran) bukan seksyen kesalahan aktif.`
+        );
+      }
+    }
+    if (/36\b/.test(chSec) && chAct === "AKTA 281") {
+      invalidCitations.push(`${chSec} — Seksyen 36 Akta 281 telah dimansuhkan oleh Akta A1702 (1 Okt 2024).`);
+    }
+  }
+
   for (const cit of extracted) {
     const actUp = cit.actRef.toUpperCase();
     if (actUp.includes("PPKHT")) {
-      const lowAll = combinedText.toLowerCase();
       const isWarningOnly =
         !chargesSecOnly.includes("ppkht") &&
-        ["dimansuhkan", "digugurkan", "diganti", "mansuh", "berbeza dengan", "jangan", "tidak sah", "bukan"].some(
-          (w) => lowAll.includes(w)
-        );
+        hasLocalWarningCtx(cit.matchStart, cit.matchEnd - cit.matchStart);
       if (!isWarningOnly) {
         invalidCitations.push(`${cit.rawCitation} (PPKHT 2004 telah dimansuhkan oleh Akta 852)`);
       }
       continue;
     }
     if (actUp === "AKTA 514" && cit.baseNumber === "22") {
-      invalidCitations.push(`${cit.rawCitation} (Akta 514 ialah OSHA 1994; kes Tibi ialah Seksyen 22(b) Akta 342)`);
+      const inWarn =
+        !chargesSecOnly.includes("514") &&
+        hasLocalWarningCtx(cit.matchStart, cit.matchEnd - cit.matchStart);
+      if (!inWarn) {
+        invalidCitations.push(`${cit.rawCitation} (Akta 514 ialah OSHA 1994; kes Tibi ialah Seksyen 22(b) Akta 342)`);
+      }
       continue;
     }
     if (crossAgencyActs.has(actUp)) {
@@ -279,22 +351,44 @@ export function validateLegalOutput(
       continue;
     }
     const explicitActLookup = cit.actRef ? canonicalizeAct(cit.actRef) : "";
-    const lookupAct = explicitActLookup || defaultAct;
-    const actSet = validSectionsByAct.get(lookupAct);
-    if (explicitActLookup && actSet) {
-      if (actSet.has(cit.baseNumber) || (cit.inferredFromTail && proceduralCrossRefs.has(cit.baseNumber))) {
+    let lookupKeys: string[] = [];
+    if (explicitActLookup) {
+      if (cit.kind === "Peraturan" && explicitActLookup === "AKTA 281") {
+        lookupKeys = ["PPKM_2009", "PPM_1985", "AKTA 281"];
+      } else {
+        lookupKeys = [explicitActLookup];
+      }
+    } else if (defaultAct) {
+      if (cit.kind === "Peraturan" && defaultAct === "AKTA 281") {
+        lookupKeys = ["PPKM_2009", "PPM_1985", "AKTA 281"];
+      } else {
+        lookupKeys = [defaultAct];
+      }
+    }
+    const actSets = lookupKeys.map((k) => validSectionsByAct.get(k)).filter(Boolean) as Array<Set<string>>;
+    if (explicitActLookup && actSets.length > 0) {
+      if (
+        actSets.some((s) => s.has(cit.baseNumber)) ||
+        (cit.inferredFromTail && proceduralCrossRefs.has(cit.baseNumber))
+      ) {
+        verifiedCitations.push(cit.rawCitation);
+      } else if (!chargesSecOnly.includes(cit.rawCitation.toLowerCase()) && hasLocalWarningCtx(cit.matchStart, cit.matchEnd - cit.matchStart)) {
         verifiedCitations.push(cit.rawCitation);
       } else {
         invalidCitations.push(
-          `${cit.rawCitation} — Seksyen/Peraturan ${cit.number} tidak ditemui dalam teks rasmi ${lookupAct}.`
+          `${cit.rawCitation} — Seksyen/Peraturan ${cit.number} tidak ditemui dalam teks rasmi ${explicitActLookup}.`
         );
       }
-    } else if (actSet) {
-      if (actSet.has(cit.baseNumber) || allValidNums.has(cit.baseNumber) || proceduralCrossRefs.has(cit.baseNumber)) {
+    } else if (actSets.length > 0) {
+      if (
+        actSets.some((s) => s.has(cit.baseNumber)) ||
+        allValidNums.has(cit.baseNumber) ||
+        proceduralCrossRefs.has(cit.baseNumber)
+      ) {
         verifiedCitations.push(cit.rawCitation);
       } else {
         invalidCitations.push(
-          `${cit.rawCitation} — Seksyen/Peraturan ${cit.number} tidak ditemui dalam teks rasmi ${lookupAct}.`
+          `${cit.rawCitation} — Seksyen/Peraturan ${cit.number} tidak ditemui dalam teks rasmi ${lookupKeys[0]}.`
         );
       }
     } else if (allValidNums.size > 0) {
@@ -310,26 +404,10 @@ export function validateLegalOutput(
 
   // Semak peruntukan dimansuhkan / tamat tempoh
   const repealedHits: RepealedProvisionHit[] = [];
-  const lowCombined = combinedText.toLowerCase();
-  const repealedWarnKeywords = [
-    "dimansuhkan",
-    "digugurkan",
-    "diganti",
-    "mansuh",
-    "terbatal",
-    "dibatalkan",
-    "tamat tempoh",
-    "tidak sah",
-    "jangan",
-    "bukan",
-    "berbeza dengan",
-    "disekat",
-    "ralat",
-    "salah",
-  ];
+  const ppkhtPos = lowCombined.indexOf("ppkht 2004") >= 0 ? lowCombined.indexOf("ppkht 2004") : lowCombined.indexOf("324/2004");
   if (
-    (lowCombined.includes("ppkht 2004") || lowCombined.includes("324/2004")) &&
-    (chargesSecOnly.includes("ppkht") || !repealedWarnKeywords.some((w) => lowCombined.includes(w)))
+    ppkhtPos >= 0 &&
+    (chargesSecOnly.includes("ppkht") || !hasLocalWarningCtx(ppkhtPos, 10))
   ) {
     repealedHits.push({
       provision_id: "REPEALED_PPKHT_2004_ALL",
@@ -339,10 +417,11 @@ export function validateLegalOutput(
         "Peruntukan Dimansuhkan: PPKHT 2004 telah dimansuhkan sepenuhnya dan digantikan oleh Akta 852.",
     });
   }
+  const odPos = lowCombined.indexOf("ordinan darurat");
   if (
-    lowCombined.includes("ordinan darurat") &&
+    odPos >= 0 &&
     lowCombined.includes("2021") &&
-    (chargesSecOnly.includes("ordinan darurat") || !repealedWarnKeywords.some((w) => lowCombined.includes(w)))
+    (chargesSecOnly.includes("ordinan darurat") || !hasLocalWarningCtx(odPos, 20))
   ) {
     repealedHits.push({
       provision_id: "EXPIRED_ORDINAN_DARURAT_342_2021",
@@ -406,7 +485,8 @@ export function validateLegalOutput(
     for (const m of rmHits) {
       const val = parseFloat((m[1] || "0").replace(/,/g, ""));
       const idx = m.index ?? 0;
-      const win = lowCombined.slice(Math.max(0, idx - 65), Math.min(lowCombined.length, idx + m[0].length + 55));
+      const win = lowCombined.slice(Math.max(0, idx - 75), Math.min(lowCombined.length, idx + m[0].length + 75));
+      if (hasLocalWarningCtx(idx, m[0].length)) continue;
       const isCorp = ["syarikat", "korporat", "pertubuhan perbadanan"].some((k) => win.includes(k));
       const limit = isCorp ? 50000 : 5000;
       if (val > limit) {

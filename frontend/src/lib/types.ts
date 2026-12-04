@@ -64,12 +64,16 @@ export interface SystemStatus {
   sop_brain?: {
     version: string;
     active_sops_indexed: number;
+    structured_sops_ready?: number;
+    pekeliling_rujukan_count?: number;
     deprecated_sops_quarantined: number;
     router_model: string;
     answer_model: string;
     temperature: number;
     context_cache_enabled: boolean;
-  };
+  } | null;
+  cloud_run_revision?: string;
+  statute_library_version?: string;
   agent_search_enabled?: boolean;
   qa_collection_count?: number;
 }
@@ -856,6 +860,8 @@ export interface AdvisorConsultResult {
   agent_search_grounding?: AgentSearchGroundingResult | null;
   is_followup?: boolean;
   auto_escalated?: boolean;
+  amendment_companions_applied?: string[];
+  route_decision?: Record<string, unknown> | null;
 }
 
 export interface AdvisorAnsweredItem {
@@ -869,6 +875,7 @@ export interface AdvisorAnsweredItem {
   seksyen_utama: string;
   sesuai_buka_ip: boolean;
   is_ai_answered: boolean;
+  is_scenario_click?: boolean;
   engine_used: string;
   statute_library_version?: string;
   cache_status?: string;

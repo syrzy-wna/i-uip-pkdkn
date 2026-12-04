@@ -103,14 +103,16 @@ export default function AuditPanel({
       setView(report && totalIssues === 0 ? "all" : "issues");
     }
     if (report) {
-      const firstIssue = report.criteria_results.find((c) => c.status !== "LULUS");
+      const criteria = Array.isArray(report.criteria_results) ? report.criteria_results : [];
+      const firstIssue = criteria.find((c) => c.status !== "LULUS");
       setExpandedCode(firstIssue ? firstIssue.code : null);
     }
   }, [initialSubView, report]);
 
   const priorityCodes = useMemo(() => {
     const map = new Map<string, string>();
-    for (const q of report?.kuiri_tpr || []) {
+    const kuiriList = Array.isArray(report?.kuiri_tpr) ? report.kuiri_tpr : [];
+    for (const q of kuiriList) {
       map.set(q.code, q.tahap || "KUIRI WAJIB");
     }
     return map;
@@ -118,10 +120,11 @@ export default function AuditPanel({
 
   const sortedItems = useMemo(() => {
     if (!report) return [];
+    const criteria = Array.isArray(report.criteria_results) ? report.criteria_results : [];
     const list =
       view === "issues"
-        ? report.criteria_results.filter((c) => c.status !== "LULUS")
-        : report.criteria_results;
+        ? criteria.filter((c) => c.status !== "LULUS")
+        : criteria;
     return [...list].sort((a, b) => {
       const aPri = priorityCodes.has(a.code) ? 0 : a.status === "GAGAL" ? 1 : a.status === "SEMAK" ? 2 : 3;
       const bPri = priorityCodes.has(b.code) ? 0 : b.status === "GAGAL" ? 1 : b.status === "SEMAK" ? 2 : 3;
@@ -132,7 +135,7 @@ export default function AuditPanel({
 
   if (!report) {
     return (
-      <div className="mx-auto max-w-3xl space-y-4">
+      <div className="mx-auto max-w-5xl space-y-4">
         {view === "privacy" ? (
           <div className="space-y-3">
             <button
@@ -216,12 +219,21 @@ export default function AuditPanel({
         : "bg-amber-100 text-amber-900 border-amber-300";
 
   const folderItems =
-    report.ip_folder_checklist && report.ip_folder_checklist.length > 0
+    Array.isArray(report.ip_folder_checklist) && report.ip_folder_checklist.length > 0
       ? report.ip_folder_checklist
       : DEFAULT_FOLDER_INDEX;
+  const safeTprNotes = Array.isArray(report.tpr_summary_notes) ? report.tpr_summary_notes : [];
+  const safeSopsDirujuk = Array.isArray(report.sop_audit_pra_tpr?.sops_dirujuk)
+    ? report.sop_audit_pra_tpr.sops_dirujuk
+    : [];
+  const safeDapatanSop = Array.isArray(report.sop_audit_pra_tpr?.dapatan_sop)
+    ? report.sop_audit_pra_tpr.dapatan_sop
+    : [];
+  const safeStatutes = Array.isArray(report.statutory_citations) ? report.statutory_citations : [];
+  const safeCriteriaCount = Array.isArray(report.criteria_results) ? report.criteria_results.length : 0;
 
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
+    <div className="mx-auto max-w-5xl space-y-4">
       {/* Kad Skor Ringkas + 1 CTA Utama */}
       <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -250,9 +262,9 @@ export default function AuditPanel({
           </button>
         </div>
 
-        {report.tpr_summary_notes.length > 0 && (
+        {safeTprNotes.length > 0 && (
           <ul className="list-disc space-y-1 border-t border-slate-200 pl-5 pt-3 text-xs leading-relaxed text-slate-700 sm:text-sm">
-            {report.tpr_summary_notes.map((note, idx) => (
+            {safeTprNotes.map((note, idx) => (
               <li key={idx}>{note}</li>
             ))}
           </ul>
@@ -264,14 +276,14 @@ export default function AuditPanel({
               <div className="font-extrabold text-indigo-950">
                 Semakan SOP KKM Pra-TPR ({report.sop_audit_pra_tpr.lampiran_ks_wajib})
               </div>
-              {report.sop_audit_pra_tpr.sops_dirujuk.length > 0 && (
-                <div className="flex flex-wrap gap-1">
-                  {report.sop_audit_pra_tpr.sops_dirujuk.map((s) => (
+              {safeSopsDirujuk.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {safeSopsDirujuk.map((s) => (
                     <button
                       key={s.sop_id}
                       type="button"
                       onClick={() => setModalSopCode(s.file_stem || s.sop_id)}
-                      className="rounded-full bg-white px-2.5 py-0.5 text-[10px] font-bold text-indigo-800 ring-1 ring-indigo-300 transition hover:bg-indigo-100"
+                      className="inline-flex min-h-[44px] items-center rounded-full bg-white px-3 py-1.5 text-xs font-bold text-indigo-800 ring-1 ring-indigo-300 transition hover:bg-indigo-100"
                     >
                       {s.sop_id} ↗
                     </button>
@@ -281,17 +293,18 @@ export default function AuditPanel({
             </div>
 
             {report.sop_audit_pra_tpr.butiran_lampiran_ks && (
-              <div className="rounded-lg border border-indigo-200/80 bg-white px-3 py-2 text-[11px] leading-relaxed text-slate-700">
+              <div className="rounded-lg border border-indigo-200/80 bg-white px-3 py-2 text-xs leading-relaxed text-slate-700">
                 <span className="font-bold text-indigo-950">Keperluan Lampiran K/S: </span>
                 {report.sop_audit_pra_tpr.butiran_lampiran_ks}
               </div>
             )}
 
-            {report.sop_audit_pra_tpr.dapatan_sop.length > 0 && (
+            {safeDapatanSop.length > 0 && (
               <div className="space-y-1.5">
-                {report.sop_audit_pra_tpr.dapatan_sop.map((d, i) => {
-                  const isCrit = d.status.includes("KRITIKAL");
-                  const isWarn = d.status.includes("AMARAN");
+                {safeDapatanSop.map((d, i) => {
+                  const statusStr = String(d.status || "");
+                  const isCrit = statusStr.includes("KRITIKAL");
+                  const isWarn = statusStr.includes("AMARAN");
                   return (
                     <div
                       key={i}
@@ -337,13 +350,13 @@ export default function AuditPanel({
           </div>
         )}
 
-        {report.statutory_citations && report.statutory_citations.length > 0 && (
+        {safeStatutes.length > 0 && (
           <details className="rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-xs">
             <summary className="cursor-pointer font-extrabold text-[#0f2744]">
-              Rujukan Seksyen Akta Berkaitan ({report.statutory_citations.length})
+              Rujukan Seksyen Akta Berkaitan ({safeStatutes.length})
             </summary>
             <div className="mt-2 space-y-2">
-              {report.statutory_citations.map((cit, cIdx) => (
+              {safeStatutes.map((cit, cIdx) => (
                 <div
                   key={`${cit.akta_code}-${cit.section}-${cIdx}`}
                   className="rounded-lg border border-slate-200 bg-white p-2.5"
@@ -361,14 +374,14 @@ export default function AuditPanel({
         )}
 
         {/* 1 Bar Sub-Tab Tunggal */}
-        <div className="flex gap-1.5 overflow-x-auto border-t border-slate-200 pt-3 no-scrollbar">
+        <div className="grid grid-cols-2 gap-1.5 border-t border-slate-200 pt-3 sm:flex sm:flex-wrap">
           {[
             { id: "issues" as AuditTabView, label: `Perlu Dibaiki (${issueCount})`, icon: AlertTriangle },
-            { id: "all" as AuditTabView, label: `Semua (${report.criteria_results.length})`, icon: Scale },
+            { id: "all" as AuditTabView, label: `Semua (${safeCriteriaCount})`, icon: Scale },
             { id: "folder" as AuditTabView, label: "Susunan Fail A–G", icon: ClipboardList },
             {
               id: "privacy" as AuditTabView,
-              label: `Perlindungan Data${redaction ? ` (${redaction.entities.length})` : ""}`,
+              label: `Perlindungan Data${Array.isArray(redaction?.entities) ? ` (${redaction.entities.length})` : ""}`,
               icon: Lock,
             },
           ].map((tab) => {
@@ -379,7 +392,7 @@ export default function AuditPanel({
                 key={tab.id}
                 type="button"
                 onClick={() => setView(tab.id)}
-                className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition ${
+                className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition sm:shrink-0 sm:px-3.5 ${
                   active
                     ? "bg-[#0f2744] text-white"
                     : "bg-slate-100 text-slate-700 hover:bg-slate-200"
@@ -575,7 +588,7 @@ export default function AuditPanel({
 
       <ErrorBoundary
         resetKey={modalSopCode}
-        title="Paparan Visual SOP Tergendala"
+        title="Paparan SOP Bermasalah"
         message="Paparan visual SOP gagal dimuatkan — cuba tutup dan buka semula."
         onClose={() => setModalSopCode(null)}
       >

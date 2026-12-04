@@ -227,7 +227,7 @@ class CompoundNoticeChecker:
         ok_kp, kp_msg, recipient_age = self._validate_recipient_id(no_kp, ref_date=incident_dt)
         checks.append({
             "code": "K02",
-            "label": "Kesahihan No. Kad Pengenalan / Pasport / SSM",
+            "label": "Semakan No. Kad Pengenalan / Pasport / SSM",
             "status": "LULUS" if ok_kp else "GAGAL",
             "note": kp_msg,
         })
@@ -392,8 +392,23 @@ class CompoundNoticeChecker:
             )
 
         # Semak seksyen rekaan, peruntukan dimansuhkan, penalti/kompaun tidak sah, atau unsur tidak dipenuhi melalui validate_legal_output
+        akta_val = str(payload.get("akta_induk") or "").strip()
+        if not akta_val:
+            if "852" in low_sec:
+                akta_val = "Akta 852"
+            elif "154" in low_sec:
+                akta_val = "Akta 154"
+            elif "342" in low_sec:
+                akta_val = "Akta 342"
+            elif "ppkm" in low_sec:
+                akta_val = "PPKM 2009"
+            elif "ppm" in low_sec:
+                akta_val = "PPM 1985"
+            elif "281" in low_sec:
+                akta_val = "Akta 281"
         val_res = validate_legal_output(
             {
+                "akta_disyorkan": akta_val,
                 "peruntukan_undang": akta_seksyen,
                 "keputusan_tindakan": f"Kompaun {akta_seksyen} {amaun_rm}",
                 "alasan_keputusan": kesalahan_ringkas,
@@ -550,7 +565,7 @@ class CompoundNoticeChecker:
             serahan_note = "Serahan tangan berserta akuan tandatangan penerima."
         checks.append({
             "code": "K10",
-            "label": "Tatacara Serahan & Tandatangan Terima / Saksi",
+            "label": "Cara Serahan & Tandatangan Terima / Saksi",
             "status": "LULUS" if ok_serahan else "GAGAL",
             "note": serahan_note,
         })

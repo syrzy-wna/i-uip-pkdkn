@@ -39,7 +39,7 @@ export default function AppGuidePanel({
   ];
 
   return (
-    <div className="mx-auto max-w-4xl space-y-4">
+    <div className="mx-auto max-w-5xl space-y-4">
       <div className="rounded-2xl border border-slate-200 bg-[#0f2744] p-5 text-white shadow-sm">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -84,20 +84,20 @@ export default function AppGuidePanel({
           </div>
         </div>
 
-        <div className="mt-4 flex gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+        <div className="mt-4 grid grid-cols-2 gap-1.5 sm:flex sm:flex-wrap">
           {tabs.map((t) => (
             <button
               key={t.id}
               type="button"
               onClick={() => setSection(t.id)}
-              className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3.5 py-2 text-xs font-bold transition ${
+              className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-center text-xs font-bold transition sm:shrink-0 sm:px-3.5 ${
                 section === t.id
                   ? "bg-white text-[#0f2744] shadow-sm"
                   : "bg-white/10 text-slate-100 hover:bg-white/20"
               }`}
             >
               {t.icon}
-              {t.label}
+              <span>{t.label}</span>
             </button>
           ))}
         </div>

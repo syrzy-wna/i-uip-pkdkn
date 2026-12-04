@@ -33,7 +33,16 @@ DEFAULT_DECISION_MODEL = "gemini-decision-1"
 DEFAULT_MULTIMODAL_MODEL = "gemini-4-hydrogen"
 DEFAULT_REASONING_MODEL = "gemini-4-argon"
 
-_LEGACY_MODEL_PREFIXES = ("gemini-2.5", "gemini-2.0", "gemini-1.5")
+_LEGACY_MODEL_PREFIXES = (
+    "gemini-2.5",
+    "gemini-2.0",
+    "gemini-1.5",
+    "gemini-3.7-flash",
+    "gemini-3.5-flash",
+    "gemini-3.1-pro-preview",
+    "gemini-3-pro-preview",
+    "gemini-3-flash-preview",
+)
 
 
 def sanitize_gemini_model_id(key: str, raw_val: str) -> str:
@@ -244,6 +253,7 @@ class Settings:
             self.multimodal_model = sanitize_gemini_model_id("multimodal_model", str(overrides["multimodal_model"]))
         if "reasoning_model" in overrides and overrides["reasoning_model"]:
             self.reasoning_model = sanitize_gemini_model_id("reasoning_model", str(overrides["reasoning_model"]))
+            self.reasoning_model_alias = self.reasoning_model
         if "standard_fallback_model" in overrides and overrides["standard_fallback_model"]:
             self.standard_fallback_model = sanitize_gemini_model_id("standard_fallback_model", str(overrides["standard_fallback_model"]))
         if "sop_brain_router_model" in overrides and overrides["sop_brain_router_model"]:

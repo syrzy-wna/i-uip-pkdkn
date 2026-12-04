@@ -163,7 +163,7 @@ DEFAULT_REPEALED_AND_BLOCKED_PROVISIONS: List[Dict[str, Any]] = [
         "match_patterns": [
             r"\bsitaan\s+seksyen\s+38\b",
             r"\bborang\s+sitaan\s+seksyen\s+38\b",
-            r"\bdisita\s+di\s+bawah\s+seksyen\s+38\s+akta\s+852\b",
+            r"\b(?:sita|menyita|disita|penyitaan|borang\s+sitaan)\b.{0,35}\b(?:seksyen|sek\.?|s\.?)\s*38\b(?=.*\b852\b|)",
         ],
         "status": "SALAH_PETIK_SEKSYEN",
         "replacement_statute_id": "AKTA_852",
@@ -220,6 +220,21 @@ DEFAULT_REPEALED_AND_BLOCKED_PROVISIONS: List[Dict[str, Any]] = [
             "Semua rakaman percakapan saksi dan OYDS wajib diambil di bawah Seksyen 112 KTJ."
         ),
         "key_differences_note": "Seksyen 113 KTJ terkini menyekat kebolehterimaan pernyataan kepada pegawai penyiasat sebagai keterangan pendakwaan kecuali bagi tujuan tertentu; rakaman percakapan wajib mematuhi Seksyen 112(2)–(5) KTJ.",
+    },
+    {
+        "provision_id": "REPEALED_AKTA_281_S36",
+        "repealed_statute_or_section": "Seksyen 36 Akta Makanan 1983 [Akta 281] — Dimansuhkan oleh Akta A1702",
+        "match_patterns": [
+            r"\b(?:seksyen|sek\.?|s\.?)\s*36(?:\(\d+\))?\s+(?:akta\s+(?:makanan|281)|am\s*1983)\b",
+        ],
+        "status": "DIMANSUHKAN",
+        "replacement_statute_id": "AKTA_852",
+        "replacement_section": "Akta Kawalan Produk Merokok Demi Kesihatan Awam 2024 [Akta 852]",
+        "warning_message_bm": (
+            "DISEKAT (DIMANSUHKAN AKTA A1702): Seksyen 36 Akta Makanan 1983 telah DIMANSUHKAN mulai 1 Oktober 2024. "
+            "Semua kesalahan produk merokok/vape kini di bawah Akta 852."
+        ),
+        "key_differences_note": "Akta A1702 memansuhkan Seksyen 36 Akta 281 mulai 1 Oktober 2024.",
     },
 ]
 
@@ -3448,7 +3463,7 @@ def sweep_sections_for_offences(
             continue
 
         text = str(sec.get("verbatim_text_bm") or "")
-        low = text.lower()
+        low = re.sub(r"\s+", " ", text.lower()).strip()
         heading_low = str(sec.get("section_heading") or "").lower()
 
         sec_nums = re.findall(r"\d+[A-Za-z]{0,2}", sec_code)
@@ -3510,14 +3525,24 @@ def sweep_sections_for_offences(
         if primary_num and (sid, primary_num) in seen_swept_keys:
             continue
 
-        # Ekstrak nilai denda & penjara daripada teks verbatim secara deterministik
+        # Ekstrak nilai denda kesalahan pertama individu (elak terkeliru dengan denda ulangan korporat dalam seksyen sama)
+        first_off_slice = low
+        for stop_kw in ("kesalahan yang kedua", "kesalahan kedua", "suatu pertubuhan perbadanan"):
+            s_idx = first_off_slice.find(stop_kw)
+            if s_idx > 40:
+                first_off_slice = first_off_slice[:s_idx]
         fine_rm: Optional[int] = None
-        fine_m = re.search(r"RM\s?([\d,]+)", text, flags=re.I)
+        fine_m = re.search(r"RM\s?([\d,]+)", first_off_slice, flags=re.I)
         if fine_m:
             try:
                 fine_rm = int(fine_m.group(1).replace(",", ""))
             except ValueError:
                 fine_rm = None
+        if fine_rm is None:
+            for phrase, amount in bm_fine_words:
+                if phrase in first_off_slice:
+                    fine_rm = amount
+                    break
         if fine_rm is None:
             for phrase, amount in bm_fine_words:
                 if phrase in low:
@@ -3553,6 +3578,12 @@ def sweep_sections_for_offences(
         is_reg_sid = sid in REGULATION_STATUTE_IDS or "PERATURAN" in sid or "PERINTAH" in sid
         label_prefix = "Peraturan" if is_reg_sid or "peraturan" in sec_code.lower() else "Seksyen"
         clean_sec_label = sec_code if sec_code.lower().startswith(("seksyen", "peraturan")) else f"{label_prefix} {sec_code}"
+        if sid == "AKTA_154" and fine_rm is None:
+            default_penalty_sec = "Seksyen 23 Akta 154"
+        elif sid in ("AKTA_342", "AKTA_342_PINDAAN_2025") and fine_rm is None:
+            default_penalty_sec = "Seksyen 24(a)/(b) Akta 342 (Pindaan Akta A1742)"
+        else:
+            default_penalty_sec = clean_sec_label
 
         slug = re.sub(r"[^A-Z0-9]+", "_", sec_code.upper()).strip("_")
         off_id = f"{sid}_{slug}"
@@ -3592,7 +3623,7 @@ def sweep_sections_for_offences(
                 "explicit_exclusions_and_traps": [
                     f"Sahkan semua unsur dalam {clean_sec_label} dipenuhi sebelum mengeluarkan notis atau membuka IP."
                 ],
-                "penalty_section": clean_sec_label,
+                "penalty_section": default_penalty_sec,
                 "penalty_first_offence": {
                     "max_fine_rm": fine_rm,
                     "max_jail_months": jail_months,
@@ -4715,13 +4746,17 @@ def extract_legal_citations_from_text(text: str) -> List[Dict[str, str]]:
     )
     tail_act_re = re.compile(rf"\b({act_ref_pat})\b", re.I)
 
+    lab_prefix_re = re.compile(r"\b(?:mmef|iso|aoac|part|bab|bahagian)\s*\d*\s*$", re.I)
     for m in paired_re.finditer(text):
         raw_kind = m.group(1).strip().lower()
-        # Elak padanan palsu pada "P.U." atau "B.P.1" atau "K/S"
+        # Elak padanan palsu pada "P.U.", "B.P.1", "K/S", atau kaedah makmal "MMEF Part 4 Section 8A"
         if raw_kind in ("s.", "p."):
             prev_ch = text[m.start() - 1] if m.start() > 0 else " "
             if prev_ch in ("/", "-", "."):
                 continue
+        before_prefix = text[max(0, m.start() - 28) : m.start()]
+        if lab_prefix_re.search(before_prefix):
+            continue
         if raw_kind in ("peraturan", "subperaturan", "regulation", "per.", "p."):
             kind = "Peraturan"
         else:
@@ -4729,19 +4764,44 @@ def extract_legal_citations_from_text(text: str) -> List[Dict[str, str]]:
         num = m.group(2).strip()
         act_raw = (m.group(3) or "").strip()
         inferred_from_tail = False
-        # Cuba kesan Akta dalam klausa yang sama sahaja (berhenti pada tanda baca atau petikan Seksyen/Peraturan baharu)
+        # Cuba kesan Akta dalam klausa yang sama sahaja (berhenti pada tanda baca, tutup kurungan, atau petikan Seksyen/Peraturan baharu)
         if not act_raw:
-            raw_tail = text[m.end() : m.end() + 90]
-            clause_stop = re.search(
-                r"[.;\n]|(?<!\w)(?:Seksyen|Subseksyen|Perenggan|Peraturan|Subperaturan|Section|Sek\.|Per\.|S\.|P\.)\s*\d+",
-                raw_tail,
+            raw_tail = text[m.end() : m.end() + 150]
+            # Benarkan senarai seksyen berkongsi dipisahkan koma/`&`/`dan`/`/` (cth: "Seksyen 186 / S.189 / S.353 Kanun Keseksaan") tanpa terhenti pada titik singkatan "S."
+            list_stop = re.search(r"(?:(?<![A-Za-z])\.(?!\d)|[;\n)])", raw_tail)
+            list_slice = raw_tail[: list_stop.start()] if list_stop else raw_tail
+            shared_tail_m = re.match(
+                rf"^(?:\s*(?:,|&|/|dan|serta|atau)\s*(?:Seksyen|Subseksyen|Peraturan|Subperaturan|Section|Sek\.|Per\.|S\.|P\.)\s*\d+[A-Za-z]{{0,2}}(?:\(\d+[A-Za-z]?\))?(?:\([a-z]+\))?)*\s*(?:di\s+bawah\s+)?({act_ref_pat})",
+                list_slice,
                 re.I,
             )
-            tail = raw_tail[: clause_stop.start()] if clause_stop else raw_tail
-            tail_m = tail_act_re.search(tail)
-            if tail_m:
-                act_raw = tail_m.group(1).strip()
+            if shared_tail_m:
+                act_raw = shared_tail_m.group(1).strip()
                 inferred_from_tail = True
+            else:
+                clause_stop = re.search(
+                    r"(?:(?<![A-Za-z])\.(?!\d)|[;\n)])|(?<!\w)(?:Seksyen|Subseksyen|Perenggan|Peraturan|Subperaturan|Section|Sek\.|Per\.|S\.|P\.)\s*\d+",
+                    raw_tail,
+                    re.I,
+                )
+                tail = raw_tail[: clause_stop.start()] if clause_stop else raw_tail
+                tail_m = tail_act_re.search(tail)
+                if tail_m:
+                    act_raw = tail_m.group(1).strip()
+                    inferred_from_tail = True
+                else:
+                    # Look-behind dalam klausa sama untuk corak seperti "Akta 852 (S.43)" atau "PPKM 2009 P.31(1)"
+                    before_slice = text[max(0, m.start() - 48) : m.start()]
+                    sep_idxs = [before_slice.rfind(ch) for ch in (";", "\n", ")")]
+                    dot_m = list(re.finditer(r"(?<![A-Za-z])\.(?!\d)", before_slice))
+                    if dot_m:
+                        sep_idxs.append(dot_m[-1].start())
+                    last_sep = max(sep_idxs)
+                    before_clause = before_slice[last_sep + 1 :] if last_sep >= 0 else before_slice
+                    head_matches = list(tail_act_re.finditer(before_clause))
+                    if head_matches:
+                        act_raw = head_matches[-1].group(1).strip()
+                        inferred_from_tail = True
         key = f"{kind.upper()}:{num.upper()}:{act_raw.upper()}"
         if key not in seen:
             seen.add(key)
@@ -4891,7 +4951,7 @@ def validate_legal_output(
         saman_111 = resp_dict.get("saman_111") if isinstance(resp_dict.get("saman_111"), dict) else {}
         izin_mdk = resp_dict.get("izin_mendakwa") if isinstance(resp_dict.get("izin_mendakwa"), dict) else {}
         notis_kmp = resp_dict.get("notis_kompaun") if isinstance(resp_dict.get("notis_kompaun"), dict) else {}
-        combined_text = " ".join(
+        combined_text = "\n".join(
             [
                 str(resp_dict.get("akta_disyorkan") or ""),
                 str(resp_dict.get("tajuk_nasihat") or ""),
@@ -5031,9 +5091,10 @@ def validate_legal_output(
     )
 
     _warn_ctx_words = (
-        "dimansuhkan", "digugurkan", "diganti", "mansuh", "berbeza dengan",
-        "jangan", "tidak sah", "bukan ", "salah petik", "adalah salah", "ralat cetak", "tiada subseksyen",
-        "kod lama", "silap cetak", "sebaliknya",
+        "dimansuhkan", "digugurkan", "diganti", "digantikan", "mansuh", "berbeza dengan",
+        "jangan", "tidak sah", "bukan ", "elakkan", "terlarang", "dilarang", "salah petik",
+        "adalah salah", "ralat cetak", "tiada subseksyen", "kod lama", "silap cetak",
+        "sebaliknya", "dahulunya", "sebelum ", "ditolak",
     )
 
     def _is_cit_in_warning_context(cit_item: Dict[str, str]) -> bool:
@@ -5066,6 +5127,29 @@ def validate_legal_output(
             return sub_token
         return None
 
+    # Semak seksyen bukan kesalahan dalam `cadangan_pertuduhan` (Seksyen 1/2 bukan Akta 388, & Seksyen 16(1) Akta 852)
+    for _ch in resp_dict.get("cadangan_pertuduhan") or []:
+        if not isinstance(_ch, dict):
+            continue
+        _ch_sec = str(_ch.get("seksyen_kesalahan") or "").strip()
+        if not _ch_sec:
+            continue
+        _ch_canon = canonical_akta_code_for_statute(f"{_ch_sec} {akta_disyorkan_up}").upper()
+        _s12_m = re.match(r"^(Seksyen|Peraturan|Section|Regulation|Sek\.|Per\.|S\.|P\.)\s*([12])(?:\([^)]*\))?(?:\s|$)", _ch_sec, re.I)
+        if _s12_m and _ch_canon != "AKTA_388" and "388" not in _ch_sec and "tafsiran" not in _ch_sec.lower():
+            _is_reg_kw = _s12_m.group(1).lower().startswith(("p", "r"))
+            _is_p2_akta_852 = _is_reg_kw and _s12_m.group(2) == "2" and (
+                "852" in _ch_sec or "258/2024" in _ch_sec or "AKTA_852" in _ch_canon
+            )
+            if not _is_p2_akta_852:
+                invalid_citations.append(
+                    f"{_ch_sec} — Seksyen/Peraturan {_s12_m.group(2)} (Tajuk Ringkas/Tafsiran) bukan seksyen kesalahan aktif."
+                )
+        if re.search(r"\b16\(1\)\b", _ch_sec) and ("852" in _ch_sec or _ch_canon == "AKTA_852"):
+            invalid_citations.append(
+                f"{_ch_sec} — Seksyen 16(1) Akta 852 ialah kuasa Menteri mengisytiharkan kawasan larangan, bukan seksyen kesalahan (kesalahan merokok ialah S.16(2))."
+            )
+
     for cit in extracted_citations:
         base_num = cit["base_number"].upper()
         act_ref = cit["act_ref"].upper().strip()
@@ -5078,9 +5162,10 @@ def validate_legal_output(
                 invalid_citations.append(f"{raw_cit} (PPKHT 2004 telah dimansuhkan oleh Akta 852)")
             continue
 
-        # Jika menyebut Akta 514 untuk Seksyen 22(b) (kesilapan Tibi), gagal
+        # Jika menyebut Akta 514 untuk Seksyen 22(b) (kesilapan Tibi), gagal melainkan dalam konteks amaran pembetulan
         if act_ref == "AKTA 514" and base_num == "22":
-            invalid_citations.append(f"{raw_cit} (Akta 514 ialah OSHA 1994; kes Tibi ialah Seksyen 22(b) Akta 342)")
+            if "514" in charges_sec_only_check or not _is_cit_in_warning_context(cit):
+                invalid_citations.append(f"{raw_cit} (Akta 514 ialah OSHA 1994; kes Tibi ialah Seksyen 22(b) Akta 342)")
             continue
 
         if act_ref in cross_agency_acts:
@@ -5096,8 +5181,12 @@ def validate_legal_output(
         if not explicit_keys and act_ref:
             if "PPKM" in act_ref or "KEBERSIHAN MAKANAN" in act_ref:
                 explicit_keys.append("PPKM_2009")
+                if kind == "Seksyen" and base_num == "32B":
+                    explicit_keys.append("AKTA_281")
             elif "PPM" in act_ref or "PERATURAN-PERATURAN MAKANAN" in act_ref:
                 explicit_keys.append("PPM_1985")
+                if kind == "Seksyen" and base_num == "32B":
+                    explicit_keys.append("AKTA_281")
             elif re.search(r"\b852\b|PRODUK\s+MEROKOK", act_ref):
                 explicit_keys.append("AKTA_852")
             elif re.search(r"\b281\b|A1702|AKTA\s+MAKANAN|FOOD\s+ACT", act_ref):
@@ -5176,7 +5265,7 @@ def validate_legal_output(
                     )
                 else:
                     verified_citations.append(raw_cit)
-            elif base_num in procedural_support_nums or (_is_cit_in_warning_context(cit) and raw_cit.lower() not in charges_sec_only_check):
+            elif (base_num in procedural_support_nums and base_num not in charges_sec_only_check) or (_is_cit_in_warning_context(cit) and raw_cit.lower() not in charges_sec_only_check):
                 verified_citations.append(raw_cit)
             else:
                 invalid_citations.append(
@@ -5218,7 +5307,7 @@ def validate_legal_output(
                 invalid_citations.append(f"{sop_code} — {_deprecated_or_typo_sops[sop_code]}.")
         elif _active_sop_stems and sop_code not in _active_sop_stems:
             if not in_sop_warn:
-                invalid_citations.append(f"{sop_code} — Kod SOP TIDAK WUJUD dalam indeks 22 SOP KKM Pindaan 2024.")
+                invalid_citations.append(f"{sop_code} — Kod SOP TIDAK WUJUD dalam indeks {len(_active_sop_stems)} SOP KKM Pindaan 2024.")
 
     # 2. Semak senarai hitam `repealed_and_blocked_provisions`
     repealed_hits: List[Dict[str, str]] = []
@@ -5244,6 +5333,9 @@ def validate_legal_output(
                     "tidak sah",
                     "jangan",
                     "bukan ",
+                    "elakkan",
+                    "terlarang",
+                    "dilarang",
                     "berbeza dengan",
                     "disekat",
                     "ralat",
@@ -5290,15 +5382,22 @@ def validate_legal_output(
 
     # Semak had kompaun Akta 342 Pindaan Akta A1742 / P.U.(A) 139/2025 (Individu maks RM5,000 / Korporat maks RM50,000)
     if re.search(r"\bakta\s+342\b", low_combined):
-        for comp_m in re.finditer(r"kompaun(?:\s+(?:individu|sebanyak|maksimum|sehingga))?\s+rm\s?([\d,]+(?:\.\d{1,2})?)", low_combined):
+        for comp_m in re.finditer(r"kompaun(?:\s+(?:individu|maksimum|sehingga|sebanyak))?(?:\s+seksyen\s+25\s+akta\s+342)?(?:\s+ialah)?\s+rm\s?([\d,]+(?:\.\d{1,2})?)", low_combined):
             try:
                 val = float(comp_m.group(1).replace(",", ""))
-                ctx_both = low_combined[max(0, comp_m.start() - 65) : min(len(low_combined), comp_m.end() + 55)]
+                ctx_both = low_combined[max(0, comp_m.start() - 80) : min(len(low_combined), comp_m.end() + 80)]
+                is_warn_342 = any(w in ctx_both for w in _warn_ctx_words)
+                if is_warn_342:
+                    continue
                 is_corp_ctx = any(k in ctx_both for k in ("syarikat", "korporat", "pertubuhan perbadanan"))
                 limit = 50000.0 if is_corp_ctx else 5000.0
                 if val > limit:
                     penalty_mismatches.append(
                         f"Had kompaun Seksyen 25 Akta 342 (Akta A1742) ialah maksimum RM{limit:,.0f} (nilai RM{val:,.2f} melebihi had)."
+                    )
+                elif abs(val - 1000.0) < 0.01 and any(k in ctx_both for k in ("maksimum", "paling tinggi", "had kompaun")):
+                    penalty_mismatches.append(
+                        "Had kompaun lama RM1,000 di bawah Akta 342 asal telah dipinda oleh Akta A1742 (mulai 1 Mei 2025) kepada maksimum RM5,000 (individu) / RM50,000 (pertubuhan perbadanan)."
                     )
             except ValueError:
                 pass
@@ -5372,7 +5471,11 @@ def validate_legal_output(
                 ctx_w = low_combined[max(0, cm.start() - 60) : min(len(low_combined), cm.end() + 80)]
                 has_neg = any(
                     n in ctx_w
-                    for n in ("tidak boleh", "tiada kompaun", "bukan", "jangan", "dilarang", "tiada kuasa", "bukan kesalahan kompaun")
+                    for n in (
+                        "tidak boleh", "tiada kompaun", "bukan", "jangan", "dilarang",
+                        "tiada kuasa", "bukan kesalahan kompaun", "sama ada boleh",
+                        "atau tidak", "tak boleh", "supaya tidak", "boleh jamin",
+                    )
                 )
                 near_act = bool(re.search(act_pat, ctx_w)) or (
                     act_num in ("574", "344") and not re.search(r"\bakta\s+(?:852|281|154|342)\b", low_combined)
@@ -5656,6 +5759,8 @@ class ClosedBookLegalLibrary:
                     "notice_section": None,
                 }
             elif oid == "AKTA_342_PINDAAN_2025_21A":
+                off["offence_section"] = "Seksyen 21A(3)"
+                off["penalty_section"] = "Seksyen 24(a)/(b) Akta 342 (Pindaan Akta A1742)"
                 off["compound_info"] = {
                     "is_compoundable": True,
                     "compound_authority_section": "Seksyen 25 Akta 342 (Pindaan Akta A1742)",
@@ -5697,6 +5802,44 @@ class ClosedBookLegalLibrary:
 
         if "AKTA_281_S13A_2" not in existing_oids and "AKTA_281_S13A_2" in curated_by_id:
             self.master_offences_matrix.append(json.loads(json.dumps(curated_by_id["AKTA_281_S13A_2"])))
+
+        # Pastikan Peraturan 386, 386A dan 386B PPM 1985 diindeks secara berasingan walaupun selepas PDF rebuild
+        sec_ids_existing = {str(s.get("doc_id") or "") for s in self.statute_sections_verbatim}
+        if "PPM_1985__P386" in sec_ids_existing and (
+            "PPM_1985__P386A" not in sec_ids_existing or "PPM_1985__P386B" not in sec_ids_existing
+        ):
+            for _sec in list(self.statute_sections_verbatim):
+                if str(_sec.get("doc_id") or "") != "PPM_1985__P386":
+                    continue
+                _full_386 = str(_sec.get("verbatim_text_bm") or "")
+                _m386a = re.search(r"(?:\n|^)386A(?:\.|\s|$)", _full_386)
+                _m386b = re.search(r"(?:\n|^)386B(?:\.|\s|$)", _full_386)
+                if _m386a and _m386b and _m386a.start() < _m386b.start():
+                    _p386_txt = _full_386[: _m386a.start()].strip()
+                    _p386a_txt = _full_386[_m386a.start() : _m386b.start()].strip()
+                    _p386b_txt = _full_386[_m386b.start() :].strip()
+                    _sec["verbatim_text_bm"] = _p386_txt
+                    if "PPM_1985__P386A" not in sec_ids_existing:
+                        self.statute_sections_verbatim.append(
+                            {
+                                **_sec,
+                                "doc_id": "PPM_1985__P386A",
+                                "section_code": "Peraturan 386A",
+                                "section_heading": _p386a_txt.splitlines()[0][:120],
+                                "verbatim_text_bm": _p386a_txt,
+                            }
+                        )
+                    if "PPM_1985__P386B" not in sec_ids_existing:
+                        self.statute_sections_verbatim.append(
+                            {
+                                **_sec,
+                                "doc_id": "PPM_1985__P386B",
+                                "section_code": "Peraturan 386B",
+                                "section_heading": _p386b_txt.splitlines()[0][:120],
+                                "verbatim_text_bm": _p386b_txt,
+                            }
+                        )
+                break
 
         self._valid_sections_cache = _build_valid_sections_index(
             self.statute_sections_verbatim,

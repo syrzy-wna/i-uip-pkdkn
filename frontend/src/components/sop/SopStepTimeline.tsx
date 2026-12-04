@@ -52,6 +52,7 @@ export default function SopStepTimeline({
   onOpenSop,
 }: SopStepTimelineProps) {
   const phases = safeArray<SopFasaKerja>(fasaKerja);
+  const phasesKey = phases.map((ph, idx) => ph?.fasa_id || `fasa-${idx}`).join("|");
   const [openPhases, setOpenPhases] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
@@ -60,7 +61,8 @@ export default function SopStepTimeline({
       if (ph?.fasa_id) initial[ph.fasa_id] = true;
     }
     setOpenPhases(initial);
-  }, [phases]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phasesKey]);
 
   useEffect(() => {
     if (!highlightedStepNo) return;
@@ -80,7 +82,7 @@ export default function SopStepTimeline({
   if (phases.length === 0) {
     return (
       <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center text-sm text-slate-500">
-        Tiada langkah berstruktur ditemui. Sila rujuk tab <strong>Dokumen Lengkap</strong>.
+        Tiada pecahan langkah ditemui. Sila rujuk tab <strong>Dokumen Lengkap</strong>.
       </div>
     );
   }

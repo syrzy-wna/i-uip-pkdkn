@@ -262,7 +262,7 @@ export default function RichLegalText({
       blocks.push(
         <div
           key={`tbl-${startTbl}`}
-          className="my-3 overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-xs"
+          className="my-3 overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm"
         >
           <table className="min-w-full divide-y divide-slate-200 text-xs">
             <thead className="bg-slate-50">

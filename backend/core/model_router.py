@@ -242,13 +242,15 @@ class UIPModelRouter:
         self._decision_client = None
         self._real_genai_client = None
         self._real_decision_client = None
+        self._client_init_error: Optional[str] = None
         self._decision_cache: Dict[str, tuple[List[Dict[str, Any]], str]] = {}
         self._advisor_route_cache: Dict[str, Dict[str, Any]] = {}
         self.refresh_clients()
 
     @property
     def _last_ai_error(self) -> Optional[str]:
-        return getattr(self._thread_state, "last_ai_error", None)
+        val = getattr(self._thread_state, "last_ai_error", None)
+        return val if val is not None else self._client_init_error
 
     @_last_ai_error.setter
     def _last_ai_error(self, val: Optional[str]) -> None:
@@ -270,7 +272,7 @@ class UIPModelRouter:
                     http_options={
                         "api_version": "v1beta",
                         "timeout": 30_000,
-                        "retry_options": {"attempts": 1},
+                        "retry_options": {"attempts": 2, "initial_delay": 0.5, "max_delay": 4.0},
                     },
                 )
                 new_decision = genai.Client(
@@ -278,11 +280,11 @@ class UIPModelRouter:
                     http_options={
                         "api_version": "v1beta",
                         "timeout": 28_000,
-                        "retry_options": {"attempts": 2},
+                        "retry_options": {"attempts": 2, "initial_delay": 0.4, "max_delay": 3.0},
                     },
                 )
             except Exception as exc:
-                init_err = "Konfigurasi klien AI tidak dapat dimulakan."
+                init_err = "Tetapan sambungan AI gagal dimulakan."
                 logger.warning("Gagal membina klien Gemini (%s): %s", type(exc).__name__, str(exc)[:180])
 
         with self._client_lock:
@@ -292,6 +294,7 @@ class UIPModelRouter:
             self._decision_client = new_decision
             self._real_genai_client = new_genai
             self._real_decision_client = new_decision
+            self._client_init_error = init_err
             self._last_ai_error = init_err
 
     def _resolve_decision_client(self) -> Any:
@@ -508,13 +511,13 @@ class UIPModelRouter:
                 try:
                     return self._parse_json_payload(text), f"{model_name} (Gemini API)"
                 except ValueError:
-                    if "MAX_TOKENS" in finish_reason and (max_output_tokens or 0) < 4096:
+                    if "MAX_TOKENS" in finish_reason and (max_output_tokens or 0) < 32768:
                         retry_cfg = self._build_generate_content_config(
                             model_name=model_name,
                             temperature=temperature,
                             schema=schema,
                             prefer_flash=prefer_flash,
-                            max_output_tokens=4096,
+                            max_output_tokens=32768,
                         )
                         resp2 = client.models.generate_content(
                             model=model_name,
@@ -532,6 +535,23 @@ class UIPModelRouter:
             logger.warning("Gemini %s", msg)
         return None
 
+    @staticmethod
+    def _is_permanent_auth_error(attempt_errors: List[str]) -> bool:
+        if not attempt_errors:
+            return False
+        last = attempt_errors[-1].lower()
+        return any(
+            k in last
+            for k in (
+                "401",
+                "403",
+                "api_key_invalid",
+                "api key not valid",
+                "permission_denied",
+                "unauthorized",
+            )
+        )
+
     def _call_gemini_structured_json(
         self,
         model_candidates: List[str],
@@ -545,13 +565,23 @@ class UIPModelRouter:
         """Menjana JSON berstruktur dengan laluan pantas (~15s) atau fallback berhad yang tahan ralat."""
         if not self._genai_client:
             self._last_ai_error = (
-                "Tetapan semakan mendalam AI belum diaktifkan oleh pentadbir sistem. Buat masa ini, jawapan dipaparkan mengikut Panduan Akta Rasmi."
+                "Bantuan AI belum diaktifkan oleh pentadbir sistem. Buat masa ini, jawapan dipaparkan mengikut Panduan Akta Rasmi."
             )
-            return None, "enjin-statutori-tempatan"
+            return None, "semakan-akta-tempatan"
 
         self._last_ai_error = None
         attempt_errors: List[str] = []
-        gc_contents = self._to_generate_content_parts(input_payload) if genai_types is not None else input_payload
+        gc_contents_cache: Optional[Any] = None
+
+        def _get_gc_contents() -> Any:
+            nonlocal gc_contents_cache
+            if gc_contents_cache is None:
+                gc_contents_cache = (
+                    self._to_generate_content_parts(input_payload)
+                    if genai_types is not None
+                    else input_payload
+                )
+            return gc_contents_cache
 
         if prefer_fast_gc or prefer_flash:
             gc_list: List[str] = []
@@ -574,10 +604,10 @@ class UIPModelRouter:
                 gc_list.append(settings.standard_fallback_model)
 
             gc_unique = list(dict.fromkeys(gc_list))
-            for idx, m_name in enumerate(gc_unique[:3]):
+            for idx, m_name in enumerate(gc_unique[:2]):
                 res = self._try_generate_content_json(
                     model_name=m_name,
-                    gc_contents=gc_contents,
+                    gc_contents=_get_gc_contents(),
                     schema=schema,
                     temperature=temperature,
                     prefer_flash=prefer_flash or idx > 0,
@@ -586,6 +616,9 @@ class UIPModelRouter:
                 )
                 if res:
                     return res
+                if self._is_permanent_auth_error(attempt_errors):
+                    self._last_ai_error = self._classify_friendly_ai_error(attempt_errors)
+                    return None, "semakan-akta-tempatan"
 
             inter_fallback = settings.multimodal_model or settings.standard_fallback_model
             res = self._try_interactions_json(
@@ -598,11 +631,14 @@ class UIPModelRouter:
             )
             if res:
                 return res
+            if self._is_permanent_auth_error(attempt_errors):
+                self._last_ai_error = self._classify_friendly_ai_error(attempt_errors)
+                return None, "semakan-akta-tempatan"
 
-            if settings.standard_fallback_model and settings.standard_fallback_model not in gc_unique[:3]:
+            if settings.standard_fallback_model and settings.standard_fallback_model not in gc_unique[:2]:
                 res = self._try_generate_content_json(
                     model_name=settings.standard_fallback_model,
-                    gc_contents=gc_contents,
+                    gc_contents=_get_gc_contents(),
                     schema=schema,
                     temperature=temperature,
                     prefer_flash=True,
@@ -613,18 +649,15 @@ class UIPModelRouter:
                     return res
 
             self._last_ai_error = self._classify_friendly_ai_error(attempt_errors)
-            return None, "enjin-statutori-tempatan"
+            return None, "semakan-akta-tempatan"
 
-        attempts_left = 3
         ordered_candidates = [m for m in model_candidates if m]
         if settings.standard_fallback_model and settings.standard_fallback_model not in ordered_candidates:
             ordered_candidates.append(settings.standard_fallback_model)
         if settings.multimodal_model and settings.multimodal_model not in ordered_candidates:
             ordered_candidates.append(settings.multimodal_model)
-        for model_name in dict.fromkeys(ordered_candidates):
-            if attempts_left <= 0:
-                break
-            attempts_left -= 1
+        inter_unique = list(dict.fromkeys(ordered_candidates))[:2]
+        for model_name in inter_unique:
             res = self._try_interactions_json(
                 model_name=model_name,
                 input_payload=input_payload,
@@ -635,20 +668,20 @@ class UIPModelRouter:
             )
             if res:
                 return res
+            if self._is_permanent_auth_error(attempt_errors):
+                self._last_ai_error = self._classify_friendly_ai_error(attempt_errors)
+                return None, "semakan-akta-tempatan"
 
-        if attempts_left > 0 and genai_types is not None:
+        if genai_types is not None:
             raw_std = [
                 *model_candidates,
                 settings.multimodal_model,
                 settings.standard_fallback_model,
             ]
-            for model_name in dict.fromkeys(m for m in raw_std if m):
-                if attempts_left <= 0:
-                    break
-                attempts_left -= 1
+            for model_name in list(dict.fromkeys(m for m in raw_std if m))[:2]:
                 res = self._try_generate_content_json(
                     model_name=model_name,
-                    gc_contents=gc_contents,
+                    gc_contents=_get_gc_contents(),
                     schema=schema,
                     temperature=temperature,
                     prefer_flash=False,
@@ -657,9 +690,11 @@ class UIPModelRouter:
                 )
                 if res:
                     return res
+                if self._is_permanent_auth_error(attempt_errors):
+                    break
 
         self._last_ai_error = self._classify_friendly_ai_error(attempt_errors)
-        return None, "enjin-statutori-tempatan"
+        return None, "semakan-akta-tempatan"
 
     def _polish_formal_malay_offline(self, text: str) -> tuple[str, str]:
         ollama_ok, _ = self.redactor.check_ollama_status()
@@ -700,7 +735,7 @@ class UIPModelRouter:
         """Menjalankan gemini-decision-1 melalui Decisions API v1beta apabila API key aktif."""
         decision_client = self._resolve_decision_client()
         if not decision_client:
-            return None, "Enjin Semakan Statutori KKM"
+            return None, "Semakan Akta KKM"
 
         cache_sig = hashlib.sha256(
             f"{settings.decision_model}|{redacted_text}|{len(criteria_list)}".encode("utf-8")
@@ -708,7 +743,7 @@ class UIPModelRouter:
         with self._client_lock:
             if cache_sig in self._decision_cache:
                 cached_items, cached_model = self._decision_cache[cache_sig]
-                return [dict(item) for item in cached_items], f"{cached_model} [Cache]"
+                return [dict(item) for item in cached_items], f"{cached_model} (Pantas)"
 
         if len(redacted_text) > 24000:
             doc_slice = f"{redacted_text[:13000]}\n\n[... bahagian tengah dipendekkan ...]\n\n{redacted_text[-11000:]}"
@@ -1095,7 +1130,7 @@ class UIPModelRouter:
             except ValueError:
                 raise
             except Exception:
-                warnings.append("Fail PDF sukar dihuraikan secara tempatan; cubaan bacaan alternatif sedang dijalankan.")
+                warnings.append("Fail PDF sukar dibaca terus; sistem sedang mencuba cara bacaan lain.")
 
         # Elak menghantar fail .docx/.txt sebagai `type: "image"` ke Gemini; bagi PDF yang sudah kaya teks tempatan, guna teks tempatan terus (lebih cepat & patuh PDPA!)
         should_call_vision = bool(
@@ -1184,7 +1219,7 @@ class UIPModelRouter:
         summary = (
             f"Fail '{filename}' ({hint_label}) berjaya dibaca oleh sistem. "
             + (
-                f"Berjaya membaca {len(extracted_local_text)} aksara teks daripada dokumen {doc_kind_label}."
+                f"Berjaya membaca {len(extracted_local_text)} huruf teks daripada dokumen {doc_kind_label}."
                 if extracted_local_text
                 else "Gambar telah dilampirkan. Jika teks pada gambar tidak terbaca automatik, sila taip butiran ringkas di ruangan catatan kes."
             )
@@ -1354,7 +1389,7 @@ class UIPModelRouter:
             for c in citations
         ]
 
-        reasoning_model_used = "Penghurai Fakta & Templat Rasmi UIP KKM (Mod Pantas)"
+        reasoning_model_used = "Templat Rasmi UIP KKM (Mod Pantas)"
         generated_json: Optional[Dict[str, Any]] = None
         prof = officer_profile or {}
 
@@ -1376,12 +1411,12 @@ class UIPModelRouter:
             )
             prompt = (
                 "Anda ialah Pegawai Pendakwa Kanan UIP KKM.\n"
-                "Gubal Kertas Siasatan lengkap dalam Bahasa Melayu rasmi undang-undang Malaysia yang ringkas dan tepat.\n"
+                "Sediakan draf Kertas Siasatan lengkap dalam Bahasa Melayu harian pejabat KKM yang ringkas, terus terang, dan mudah difahami (elakkan bahasa sastera atau ayat berbunga).\n"
                 "PENTING:\n"
-                "1) Kekalkan semua token penyamaran [SUSPEK_1], [NO_KP_1], [PREMIS_1], [NO_SSM_1] tanpa mengubahnya.\n"
+                "1) Kekalkan semua kod penutupan data sulit [SUSPEK_1], [NO_KP_1], [PREMIS_1], [NO_SSM_1] tanpa mengubahnya.\n"
                 "2) Petik HANYA nombor Seksyen & Peraturan yang wujud dalam RUJUKAN AKTA SEBENAR di bawah.\n"
                 "3) Borang 114 wajib memisahkan Seksyen Kesalahan daripada Seksyen Hukuman.\n"
-                "4) Sijil Seksyen 90A(2) & (3)(a) wajib mengandungi butiran perkakasan dan klausa 'sepanjang pengetahuan dan kepercayaan saya'.\n"
+                "4) Sijil Seksyen 90A(2) & (3)(a) wajib mengandungi butiran peralatan (kamera/komputer/pencetak) dan klausa 'sepanjang pengetahuan dan kepercayaan saya'.\n"
                 + (f"\nKONTEKS PEJABAT PEGAWAI (BUKAN PII):\n{office_hint_lines}\n" if office_hint_lines else "")
                 + f"\nRUJUKAN AKTA SEBENAR:\n{rag_verbatim}\n\n"
                 + f"MAKLUMAT KES (DATA SULIT DITUTUP):\n{redaction.redacted_text[:9000]}"

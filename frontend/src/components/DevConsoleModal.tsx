@@ -281,7 +281,10 @@ export default function DevConsoleModal({
                   className="min-h-[44px] rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-base font-semibold text-slate-700 sm:min-h-[36px] sm:text-xs"
                 >
                   <option value="SEMUA">Semua Aktiviti</option>
-                  {data.summary.action_breakdown.map((b) => (
+                  {(Array.isArray(data.summary?.action_breakdown)
+                    ? data.summary.action_breakdown
+                    : []
+                  ).map((b) => (
                     <option key={b.action_type} value={b.action_type}>
                       {b.action_type} ({b.count})
                     </option>
@@ -408,7 +411,7 @@ export default function DevConsoleModal({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {filteredUsers.map((u) => (
+                  {(Array.isArray(filteredUsers) ? filteredUsers : []).map((u) => (
                     <tr key={u.id} className="hover:bg-slate-50/80">
                       <td className="px-3.5 py-2.5">
                         <div className="font-bold text-slate-900">{u.full_name}</div>
@@ -487,7 +490,7 @@ export default function DevConsoleModal({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {filteredActivities.map((act) => (
+                  {(Array.isArray(filteredActivities) ? filteredActivities : []).map((act) => (
                     <tr key={act.id} className="hover:bg-slate-50/80">
                       <td className="px-3 py-2 text-[11px] text-slate-500 whitespace-nowrap">
                         {act.created_at}
@@ -557,7 +560,10 @@ export default function DevConsoleModal({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {data.summary.action_breakdown.map((b) => (
+                    {(Array.isArray(data.summary?.action_breakdown)
+                      ? data.summary.action_breakdown
+                      : []
+                    ).map((b) => (
                       <tr key={b.action_type}>
                         <td className="px-4 py-2 font-bold text-slate-800">{b.action_type}</td>
                         <td className="px-4 py-2 text-center">{b.count}</td>
@@ -587,7 +593,7 @@ export default function DevConsoleModal({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {data.pricing_reference.map((item) => (
+                    {(Array.isArray(data.pricing_reference) ? data.pricing_reference : []).map((item) => (
                       <tr key={item.module}>
                         <td className="px-4 py-2 font-bold text-slate-900">{item.module}</td>
                         <td className="px-4 py-2 font-mono text-[11px] text-slate-700">{item.engine}</td>

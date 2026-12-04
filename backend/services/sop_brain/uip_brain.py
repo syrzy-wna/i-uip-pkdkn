@@ -6,7 +6,7 @@ Menyokong 2 mod pengeluaran menggunakan Google GenAI SDK (`google-genai`):
 
 Disambungkan dengan Seni Bina Dual Knowledge Store:
   - Lapisan 1: Pustaka Statut Verbatim AGC/KKM sedia ada (`backend.rag.legal_engine`)
-  - Lapisan 2: 22 SOP Aktif KKM Pindaan 15 Februari 2024 (`data/sop_kkm_2024/sops_aktif/`)
+  - Lapisan 2: 33 SOP Aktif KKM Pindaan 15 Februari 2024 (`data/sop_kkm_2024/sops_aktif/`)
   - Larangan Keras: 5 SOP PPKHT 2004 mansuh (`sops_arkib_deprecated/`) TIDAK sesekali dimuatkan atau diindeks.
 
 Keperluan env var:
@@ -95,7 +95,7 @@ class RouteDecision(BaseModel):
         description="True jika kes melibatkan produk merokok, vape, shisha, OBD, atau kawasan larangan merokok"
     )
     sebab_pilihan: str = Field(
-        description="Justifikasi ringkas mengapa SOP tersebut dipilih"
+        description="Sebab ringkas mengapa SOP ini dipilih"
     )
     amaran_statut_mansuh: Optional[str] = Field(
         default=None,
@@ -332,7 +332,14 @@ class IUIPNerusBrain:
             return None
         with self._client_lock:
             if self._client is None or self._client_key_used != key:
-                self._client = genai.Client(api_key=key)
+                self._client = genai.Client(
+                    api_key=key,
+                    http_options={
+                        "api_version": "v1beta",
+                        "timeout": 30_000,
+                        "retry_options": {"attempts": 2, "initial_delay": 0.5, "max_delay": 4.0},
+                    },
+                )
                 self._client_key_used = key
                 self._active_cache_name = None
             return self._client
@@ -772,7 +779,12 @@ class IUIPNerusBrain:
                         response_schema=RouteDecision,
                     ),
                 )
-                decision = RouteDecision.model_validate_json(resp.text)
+                raw_txt = (getattr(resp, "text", None) or "").strip()
+                if raw_txt.startswith("```"):
+                    raw_txt = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw_txt, flags=re.IGNORECASE | re.DOTALL).strip()
+                if not raw_txt:
+                    raise ValueError("Output JSON router kosong")
+                decision = RouteDecision.model_validate_json(raw_txt)
                 return self._sanitize_route_decision(decision)
             except Exception as exc:
                 last_exc = exc
@@ -879,7 +891,7 @@ class IUIPNerusBrain:
                 or ("; ".join(str(s) for s in seksyen_list[:4]) if seksyen_list else str(rec.get("tajuk") or ""))
             )
             amaran_konflik = (
-                f"Nota Konflik Kod Cetakan: Jadual Kandungan mencetak '{toc_alias}', namun kod rasmi dalam teks SOP ialah '{sid}'."
+                f"Nota Pembetulan Kod SOP: Isi Kandungan buku SOP mencetak '{toc_alias}', namun kod rasmi dalam teks SOP ialah '{sid}'."
                 if toc_alias
                 else None
             )
@@ -1057,20 +1069,21 @@ class IUIPNerusBrain:
         if guna_cache:
             try:
                 cache_name = self.ensure_context_cache()
-                user_payload = (
-                    f"KEPUTUSAN ROUTER: Akta={route.akta_terlibat} | SOP Disyorkan={route.selected_sop_ids}"
-                    f"{nota_akta_852}{statut_block}\n\nSOALAN PENGGUNA:\n{soalan}"
-                )
-                resp = client.models.generate_content(
-                    model=self.answer_model,
-                    contents=user_payload,
-                    config=types.GenerateContentConfig(
-                        cached_content=cache_name,
-                        temperature=0.0,
-                    ),
-                )
-                resp_text = resp.text or ""
-                used_cache_mode = bool(resp_text)
+                if cache_name:
+                    user_payload = (
+                        f"KEPUTUSAN ROUTER: Akta={route.akta_terlibat} | SOP Disyorkan={route.selected_sop_ids}"
+                        f"{nota_akta_852}{statut_block}\n\nSOALAN PENGGUNA:\n{soalan}"
+                    )
+                    resp = client.models.generate_content(
+                        model=self.answer_model,
+                        contents=user_payload,
+                        config=types.GenerateContentConfig(
+                            cached_content=cache_name,
+                            temperature=0.0,
+                        ),
+                    )
+                    resp_text = (resp.text or "").strip()
+                    used_cache_mode = bool(resp_text)
             except Exception as cache_exc:
                 logger.warning("Context Cache tamat tempoh/gagal, beralih ke Full-SOP Injection: %s", str(cache_exc)[:160])
                 self._active_cache_name = None
@@ -1095,7 +1108,11 @@ class IUIPNerusBrain:
                             temperature=0.0,
                         ),
                     )
-                    resp_text = resp.text or ""
+                    cand_text = (getattr(resp, "text", None) or "").strip()
+                    if not cand_text:
+                        last_exc = RuntimeError(f"Model {model_name} memulangkan jawapan kosong.")
+                        continue
+                    resp_text = cand_text
                     used_model = model_name
                     break
                 except Exception as exc:
@@ -1162,14 +1179,15 @@ class IUIPNerusBrain:
         teks_draf_ks: str,
         akta_kes: str,
         konteks_statut_tambahan: str = "",
+        route: Optional[RouteDecision] = None,
     ) -> str:
         """Audit draf K/S berdasarkan `AUDIT_PRA_TPR_SYSTEM_PROMPT`, `UIP-UMUM-02-07`, `UIP-UMUM-04-07` & SOP akta (`temperature=0.0`)."""
         client = self.client
         if client is None or types is None:
             raise RuntimeError("GEMINI_API_KEY tidak dikonfigurasi untuk Audit Pra-TPR Gemini.")
 
-        route = self.route_question(f"Audit Kertas Siasatan bagi {akta_kes}: {teks_draf_ks[:500]}")
-        wajib_sops = ["UIP-UMUM-02-07", "UIP-UMUM-04-07"] + route.selected_sop_ids
+        active_route = route or self.route_question(f"Audit Kertas Siasatan bagi {akta_kes}: {teks_draf_ks[:500]}")
+        wajib_sops = ["UIP-UMUM-02-07", "UIP-UMUM-04-07"] + active_route.selected_sop_ids
         full_sops_xml = self.load_full_sops(wajib_sops, max_sops=4)
 
         statut_block = ""
@@ -1352,6 +1370,7 @@ class IUIPNerusBrain:
                     teks_draf_ks=teks_draf_ks_redacted,
                     akta_kes=akta_norm,
                     konteks_statut_tambahan=konteks_statut_tambahan,
+                    route=route,
                 )
                 mod = "audit_pra_tpr_gemini_temp_0"
             except Exception as exc:
@@ -1366,9 +1385,12 @@ class IUIPNerusBrain:
             "ulasan_pra_tpr": ulasan_ai,
         }
 
-    def ensure_context_cache(self, ttl_seconds: int = 3600) -> str:
-        """Cipta Gemini Context Cache untuk kesemua SOP aktif dengan pengesanan tamat tempoh TTL (thread-safe)."""
+    def ensure_context_cache(self, ttl_seconds: int = 3600) -> Optional[str]:
+        """Cipta Gemini Context Cache untuk kesemua SOP aktif jika disokong oleh model (Gemini 4 guna implicit caching)."""
         import time as _time
+
+        if self.answer_model.strip().lower().startswith("gemini-4-"):
+            return None
 
         with self._client_lock:
             expires_at = float(getattr(self, "_active_cache_expires_at", 0.0) or 0.0)

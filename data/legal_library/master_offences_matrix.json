@@ -2418,7 +2418,7 @@
     "penalty_section": "Seksyen 12",
     "penalty_first_offence": {
       "max_fine_rm": 300000,
-      "max_jail_months": 24,
+      "max_jail_months": 36,
       "other_orders": null,
       "verbatim_penalty": "Larangan produk tembakau, dsb., sebagai pemberian atau\nhadiah\n12.\t (1)\t Tiada seorang pun boleh menjual—\n\n(a)\t apa-apa produk tembakau, bahan merokok atau produk\npengganti tembakau bersama dengan apa-apa kupon,\nganjaran, barang, tawaran atau perkhidmatan sebagai\nsuatu pemberian a"
     },
@@ -2467,7 +2467,7 @@
     "penalty_section": "Seksyen 14",
     "penalty_first_offence": {
       "max_fine_rm": 300000,
-      "max_jail_months": 24,
+      "max_jail_months": 36,
       "other_orders": null,
       "verbatim_penalty": "Harga runcit atau harga jualan minimum\n14.\t (1)\t Harga runcit atau harga jualan minimum bagi apa-apa\nproduk tembakau, bahan merokok atau produk pengganti tembakau\nhendaklah mengikut harga dan syarat sebagaimana yang ditetapkan.\n(2)\t Apa-apa permohonan oleh mana-mana pengilang ata"
     },
@@ -2516,7 +2516,7 @@
     "penalty_section": "Seksyen 15",
     "penalty_first_offence": {
       "max_fine_rm": 300000,
-      "max_jail_months": 24,
+      "max_jail_months": 36,
       "other_orders": null,
       "verbatim_penalty": "Pembungkusan dan pelabelan\n15.\t (1)\t Tiada seorang pun boleh mengilang, mengimport atau\nmengedar apa-apa produk tembakau, bahan merokok atau produk\npengganti tembakau melainkan jika produk tembakau, bahan\nmerokok atau produk pengganti tembakau itu dibungkus dan\ndilabel mengikut k"
     },
@@ -2615,7 +2615,7 @@
     "penalty_section": "Seksyen 21",
     "penalty_first_offence": {
       "max_fine_rm": 300000,
-      "max_jail_months": 24,
+      "max_jail_months": 36,
       "other_orders": null,
       "verbatim_penalty": "PENTADBIRAN\nSituasi akut atau kritikal\n21.\t (1)\t Menteri boleh, atas nasihat Ketua Pengarah bahawa\nterdapat situasi akut atau kritikal yang berhubungan dengan\nkegunaan atau penggunaan apa-apa produk tembakau, bahan\nmerokok atau produk pengganti tembakau yang boleh secara serius\nm"
     },
@@ -2639,6 +2639,53 @@
     "charge_sheet_template_bm": "Bahawa kamu, pada [TARIKH], jam lebih kurang [MASA], bertempat di [TEMPAT_KEJADIAN], di dalam Daerah [DAERAH], di dalam Negeri [NEGERI], telah didapati melakukan kesalahan di bawah Seksyen 21 [AKTA_852]; dan oleh yang demikian kamu boleh dihukum di bawah peruntukan penalti akta yang sama.",
     "source_section_doc_ids": [
       "AKTA_852__S21"
+    ],
+    "verified_status": "DRAFT_PENDING_REVIEW"
+  },
+  {
+    "offence_id": "AKTA_852_PERATURAN_JUALAN_2024_PERATURAN_3",
+    "statute_id": "AKTA_852_PERATURAN_JUALAN_2024",
+    "offence_section": "Peraturan 3",
+    "read_together_with": [],
+    "offence_title": "Apa-apa produk tembakau, bahan merokok atau produk pengganti tembakau tidak",
+    "target_offender": "INDIVIDU",
+    "mandatory_elements": [
+      {
+        "element_no": 1,
+        "description": "Pematuhan intipati perbuatan di bawah Peraturan 3 (Apa-apa produk tembakau, bahan merokok atau produk pengganti tembakau tidak).",
+        "must_prove": "Keterangan saksi PPKP, gambar foto bertarikh + Sijil S.90A(2) & barang kes berkaitan."
+      }
+    ],
+    "explicit_exclusions_and_traps": [
+      "Sahkan semua unsur dalam Peraturan 3 dipenuhi sebelum mengeluarkan notis atau membuka IP."
+    ],
+    "penalty_section": "Peraturan 3",
+    "penalty_first_offence": {
+      "max_fine_rm": null,
+      "max_jail_months": null,
+      "other_orders": null,
+      "verbatim_penalty": "3.       Apa-apa produk tembakau, bahan merokok atau produk pengganti tembakau tidak\nboleh dijual secara dalam talian atau melalui mesin layan diri.\n\nLarangan penjualan produk merokok di institusi pendidikan, dsb."
+    },
+    "penalty_subsequent_offence": null,
+    "compound_info": {
+      "is_compoundable": false,
+      "compound_authority_section": null,
+      "compound_regulation_ref": null,
+      "compound_amount_or_limit": "TIDAK BOLEH KOMPAUN — Sita (jika berkenaan) & Buka IP Terus",
+      "max_compound_rm": null,
+      "payment_days": null,
+      "notice_section": null
+    },
+    "special_legal_requirements": [
+      "Sijil Seksyen 90A(2) Akta Keterangan 1950"
+    ],
+    "mandatory_exhibits": [
+      "Gambar foto lokasi/kejadian berwarna bertarikh + Sijil Seksyen 90A(2)",
+      "Diari Siasatan (S.119 KTJ) & Rakaman Percakapan S.112 KTJ"
+    ],
+    "charge_sheet_template_bm": "Bahawa kamu, pada [TARIKH], jam lebih kurang [MASA], bertempat di [TEMPAT_KEJADIAN], di dalam Daerah [DAERAH], di dalam Negeri [NEGERI], telah didapati melakukan kesalahan di bawah Peraturan 3 [AKTA_852_PERATURAN_JUALAN_2024]; dan oleh yang demikian kamu boleh dihukum di bawah peruntukan penalti akta yang sama.",
+    "source_section_doc_ids": [
+      "AKTA_852_PERATURAN_JUALAN_2024__P3"
     ],
     "verified_status": "DRAFT_PENDING_REVIEW"
   },
@@ -3528,7 +3575,7 @@
     ],
     "penalty_section": "Seksyen 13C",
     "penalty_first_offence": {
-      "max_fine_rm": null,
+      "max_fine_rm": 100000,
       "max_jail_months": 120,
       "other_orders": null,
       "verbatim_penalty": "Mengalihkan makanan dari premis makanan\n13C.  (1)  Jika apa-apa makanan didapati melanggar atau disyaki dengan\nmunasabah telah melanggar apa-apa peruntukan Akta ini atau mana-mana\nperaturan yang dibuat di bawah Akta ini, Pengarah atau mana-mana pegawai\ndiberi kuasa oleh Pengarah "
@@ -3670,7 +3717,7 @@
     "penalty_section": "Seksyen 16",
     "penalty_first_offence": {
       "max_fine_rm": null,
-      "max_jail_months": null,
+      "max_jail_months": 36,
       "other_orders": null,
       "verbatim_penalty": "16.  Mana-mana orang yang menyedia, membungkus, melabel atau menjual\napa-apa makanan dengan suatu cara yang palsu, mengelirukan atau\nmemperdayakan berkenaan dengan sifat, jenis, nilai, bahan, kualiti,\nkomposisi, merit atau keselamatan, kekuatan, ketulenan, berat, asal-usul,\n\nlama"
     },
@@ -3993,7 +4040,7 @@
     "offence_section": "Peraturan 8",
     "read_together_with": [],
     "offence_title": "(1)  Tuan punya, pemunya atau penghuni premis makanan",
-    "target_offender": "TUAN_PUNYA_PREMIS",
+    "target_offender": "PENGENDALI_MAKANAN",
     "mandatory_elements": [
       {
         "element_no": 1,
@@ -4657,7 +4704,7 @@
     "offence_section": "Peraturan 43",
     "read_together_with": [],
     "offence_title": "Pengendalian ikan segar",
-    "target_offender": "INDIVIDU",
+    "target_offender": "PENGENDALI_MAKANAN",
     "mandatory_elements": [
       {
         "element_no": 1,
@@ -5142,7 +5189,7 @@
     ],
     "penalty_section": "Peraturan 53",
     "penalty_first_offence": {
-      "max_fine_rm": null,
+      "max_fine_rm": 10000,
       "max_jail_months": 24,
       "other_orders": null,
       "verbatim_penalty": "Pemasangan mesin jual makanan atau mesin jual air\n53.  (1)  Pemunya atau pengendali sesuatu mesin jual makanan atau mesin\njual air hendaklah, sebelum memasang mesin itu di mana-mana tempat,\nmematuhi kehendak yang berikut:\n\n(a)  nama dan alamat berdaftarnya dilabelkan pada mesin j"
@@ -5153,7 +5200,7 @@
       "compound_authority_section": "Peraturan 58 PPKM 2009 / Seksyen 33 Akta 281",
       "compound_regulation_ref": "Jadual Keempat PPKM 2009",
       "compound_amount_or_limit": "Boleh dikompaun mengikut jadual kompaun (dengan keizinan bertulis Pendakwa Raya)",
-      "max_compound_rm": null,
+      "max_compound_rm": 5000,
       "payment_days": 14,
       "notice_section": null
     },
@@ -5330,7 +5377,7 @@
     "explicit_exclusions_and_traps": [
       "Sahkan semua unsur dalam Seksyen 7 dipenuhi sebelum mengeluarkan notis atau membuka IP."
     ],
-    "penalty_section": "Seksyen 7",
+    "penalty_section": "Seksyen 23 Akta 154",
     "penalty_first_offence": {
       "max_fine_rm": null,
       "max_jail_months": null,
@@ -5426,7 +5473,7 @@
     "explicit_exclusions_and_traps": [
       "Sahkan semua unsur dalam Seksyen 14 dipenuhi sebelum mengeluarkan notis atau membuka IP."
     ],
-    "penalty_section": "Seksyen 14",
+    "penalty_section": "Seksyen 23 Akta 154",
     "penalty_first_offence": {
       "max_fine_rm": null,
       "max_jail_months": null,
@@ -5457,6 +5504,156 @@
     "verified_status": "DRAFT_PENDING_REVIEW"
   },
   {
+    "offence_id": "AKTA_154_19",
+    "statute_id": "AKTA_154",
+    "offence_section": "Seksyen 19",
+    "read_together_with": [
+      "subseksyen (4)",
+      "subseksyen (1)",
+      "subseksyen (2)"
+    ],
+    "offence_title": "Kewajipan pemunya dan penduduk untuk menjaga kerja mencegah pembiakan serangga pembawa penyakit",
+    "target_offender": "INDIVIDU",
+    "mandatory_elements": [
+      {
+        "element_no": 1,
+        "description": "Pematuhan intipati perbuatan di bawah Seksyen 19 (Kewajipan pemunya dan penduduk untuk menjaga kerja mencegah pembiakan serangga pembawa penyakit).",
+        "must_prove": "Keterangan saksi PPKP, gambar foto bertarikh + Sijil S.90A(2) & barang kes berkaitan."
+      }
+    ],
+    "explicit_exclusions_and_traps": [
+      "Sahkan semua unsur dalam Seksyen 19 dipenuhi sebelum mengeluarkan notis atau membuka IP."
+    ],
+    "penalty_section": "Seksyen 23 Akta 154",
+    "penalty_first_offence": {
+      "max_fine_rm": null,
+      "max_jail_months": null,
+      "other_orders": null,
+      "verbatim_penalty": "Kewajipan pemunya dan penduduk untuk menjaga kerja\nmencegah pembiakan serangga pembawa penyakit\n19. (1) Jika Ketua Pengarah atau seseorang Pegawai Kesihatan\natau mana-mana pihak berkuasa tempatan atau sesuatu jabatan\nKerajaan Persekutuan atau Kerajaan sesuatu Negeri telah membuat"
+    },
+    "penalty_subsequent_offence": null,
+    "compound_info": {
+      "is_compoundable": false,
+      "compound_authority_section": null,
+      "compound_regulation_ref": null,
+      "compound_amount_or_limit": "TIDAK BOLEH KOMPAUN — Sita (jika berkenaan) & Buka IP Terus",
+      "max_compound_rm": null,
+      "payment_days": null,
+      "notice_section": null
+    },
+    "special_legal_requirements": [
+      "Sijil Seksyen 90A(2) Akta Keterangan 1950"
+    ],
+    "mandatory_exhibits": [
+      "Gambar foto lokasi/kejadian berwarna bertarikh + Sijil Seksyen 90A(2)",
+      "Diari Siasatan (S.119 KTJ) & Rakaman Percakapan S.112 KTJ"
+    ],
+    "charge_sheet_template_bm": "Bahawa kamu, pada [TARIKH], jam lebih kurang [MASA], bertempat di [TEMPAT_KEJADIAN], di dalam Daerah [DAERAH], di dalam Negeri [NEGERI], telah didapati melakukan kesalahan di bawah Seksyen 19 [AKTA_154]; dan oleh yang demikian kamu boleh dihukum di bawah peruntukan penalti akta yang sama.",
+    "source_section_doc_ids": [
+      "AKTA_154__S19"
+    ],
+    "verified_status": "DRAFT_PENDING_REVIEW"
+  },
+  {
+    "offence_id": "AKTA_154_20",
+    "statute_id": "AKTA_154",
+    "offence_section": "Seksyen 20",
+    "read_together_with": [
+      "Akta A1086"
+    ],
+    "offence_title": "Penalti bagi merosakkan kerja yang dijalankan oleh Ketua Pengarah atau seseorang Pegawai Perubatan Kesihatan",
+    "target_offender": "INDIVIDU",
+    "mandatory_elements": [
+      {
+        "element_no": 1,
+        "description": "Pematuhan intipati perbuatan di bawah Seksyen 20 (Penalti bagi merosakkan kerja yang dijalankan oleh Ketua Pengarah atau seseorang Pegawai Perubatan Kesihatan).",
+        "must_prove": "Keterangan saksi PPKP, gambar foto bertarikh + Sijil S.90A(2) & barang kes berkaitan."
+      }
+    ],
+    "explicit_exclusions_and_traps": [
+      "Sahkan semua unsur dalam Seksyen 20 dipenuhi sebelum mengeluarkan notis atau membuka IP."
+    ],
+    "penalty_section": "Seksyen 20",
+    "penalty_first_offence": {
+      "max_fine_rm": 10000,
+      "max_jail_months": null,
+      "other_orders": null,
+      "verbatim_penalty": "Penalti bagi merosakkan kerja yang dijalankan oleh Ketua\nPengarah atau seseorang Pegawai Perubatan Kesihatan\n20.\nSeseorang yang, tanpa persetujuan Ketua Pengarah atau\nseseorang Pegawai Kesihatan, campur tangan dalam, merosakkan,\nmencacatkan, membinasakan atau menjadikan tidak ber"
+    },
+    "penalty_subsequent_offence": null,
+    "compound_info": {
+      "is_compoundable": false,
+      "compound_authority_section": null,
+      "compound_regulation_ref": null,
+      "compound_amount_or_limit": "TIDAK BOLEH KOMPAUN — Sita (jika berkenaan) & Buka IP Terus",
+      "max_compound_rm": null,
+      "payment_days": null,
+      "notice_section": null
+    },
+    "special_legal_requirements": [
+      "Sijil Seksyen 90A(2) Akta Keterangan 1950"
+    ],
+    "mandatory_exhibits": [
+      "Gambar foto lokasi/kejadian berwarna bertarikh + Sijil Seksyen 90A(2)",
+      "Diari Siasatan (S.119 KTJ) & Rakaman Percakapan S.112 KTJ"
+    ],
+    "charge_sheet_template_bm": "Bahawa kamu, pada [TARIKH], jam lebih kurang [MASA], bertempat di [TEMPAT_KEJADIAN], di dalam Daerah [DAERAH], di dalam Negeri [NEGERI], telah didapati melakukan kesalahan di bawah Seksyen 20 [AKTA_154]; dan oleh yang demikian kamu boleh dihukum di bawah peruntukan penalti akta yang sama.",
+    "source_section_doc_ids": [
+      "AKTA_154__S20"
+    ],
+    "verified_status": "DRAFT_PENDING_REVIEW"
+  },
+  {
+    "offence_id": "AKTA_342_8",
+    "statute_id": "AKTA_342",
+    "offence_section": "Seksyen 8",
+    "read_together_with": [
+      "seksyen 7",
+      "subseksyen (1)"
+    ],
+    "offence_title": "Masa pemeriksaan",
+    "target_offender": "INDIVIDU",
+    "mandatory_elements": [
+      {
+        "element_no": 1,
+        "description": "Pematuhan intipati perbuatan di bawah Seksyen 8 (Masa pemeriksaan).",
+        "must_prove": "Keterangan saksi PPKP, gambar foto bertarikh + Sijil S.90A(2) & barang kes berkaitan."
+      }
+    ],
+    "explicit_exclusions_and_traps": [
+      "Sahkan semua unsur dalam Seksyen 8 dipenuhi sebelum mengeluarkan notis atau membuka IP."
+    ],
+    "penalty_section": "Seksyen 24(a)/(b) Akta 342 (Pindaan Akta A1742)",
+    "penalty_first_offence": {
+      "max_fine_rm": null,
+      "max_jail_months": null,
+      "other_orders": null,
+      "verbatim_penalty": "Masa pemeriksaan\n8. (1)\nPemeriksaan di bawah seksyen 7 hendaklah dijalankan pada\nbila-bila masa yang munasabah yang ditetapkan oleh seseorang\n\npegawai diberi kuasa; dan pemunya mana-mana kenderaan, atau\nejennya atau pekhidmatnya, hendaklah membuat apa-apa persiapan\nyang dikehenda"
+    },
+    "penalty_subsequent_offence": null,
+    "compound_info": {
+      "is_compoundable": false,
+      "compound_authority_section": null,
+      "compound_regulation_ref": null,
+      "compound_amount_or_limit": "TIDAK BOLEH KOMPAUN — Sita (jika berkenaan) & Buka IP Terus",
+      "max_compound_rm": null,
+      "payment_days": null,
+      "notice_section": null
+    },
+    "special_legal_requirements": [
+      "Sijil Seksyen 90A(2) Akta Keterangan 1950"
+    ],
+    "mandatory_exhibits": [
+      "Gambar foto lokasi/kejadian berwarna bertarikh + Sijil Seksyen 90A(2)",
+      "Diari Siasatan (S.119 KTJ) & Rakaman Percakapan S.112 KTJ"
+    ],
+    "charge_sheet_template_bm": "Bahawa kamu, pada [TARIKH], jam lebih kurang [MASA], bertempat di [TEMPAT_KEJADIAN], di dalam Daerah [DAERAH], di dalam Negeri [NEGERI], telah didapati melakukan kesalahan di bawah Seksyen 8 [AKTA_342]; dan oleh yang demikian kamu boleh dihukum di bawah peruntukan penalti akta yang sama.",
+    "source_section_doc_ids": [
+      "AKTA_342__S8"
+    ],
+    "verified_status": "DRAFT_PENDING_REVIEW"
+  },
+  {
     "offence_id": "AKTA_342_9",
     "statute_id": "AKTA_342",
     "offence_section": "Seksyen 9",
@@ -5475,7 +5672,7 @@
     "explicit_exclusions_and_traps": [
       "Sahkan semua unsur dalam Seksyen 9 dipenuhi sebelum mengeluarkan notis atau membuka IP."
     ],
-    "penalty_section": "Seksyen 9",
+    "penalty_section": "Seksyen 24(a)/(b) Akta 342 (Pindaan Akta A1742)",
     "penalty_first_offence": {
       "max_fine_rm": null,
       "max_jail_months": null,
@@ -5506,6 +5703,105 @@
     "verified_status": "DRAFT_PENDING_REVIEW"
   },
   {
+    "offence_id": "AKTA_342_11",
+    "statute_id": "AKTA_342",
+    "offence_section": "Seksyen 11",
+    "read_together_with": [
+      "subseksyen (1)",
+      "subseksyen (3)"
+    ],
+    "offence_title": "Pengisytiharan kawasan tempatan jangkitan",
+    "target_offender": "INDIVIDU",
+    "mandatory_elements": [
+      {
+        "element_no": 1,
+        "description": "Pematuhan intipati perbuatan di bawah Seksyen 11 (Pengisytiharan kawasan tempatan jangkitan).",
+        "must_prove": "Keterangan saksi PPKP, gambar foto bertarikh + Sijil S.90A(2) & barang kes berkaitan."
+      }
+    ],
+    "explicit_exclusions_and_traps": [
+      "Sahkan semua unsur dalam Seksyen 11 dipenuhi sebelum mengeluarkan notis atau membuka IP."
+    ],
+    "penalty_section": "Seksyen 24(a)/(b) Akta 342 (Pindaan Akta A1742)",
+    "penalty_first_offence": {
+      "max_fine_rm": null,
+      "max_jail_months": null,
+      "other_orders": null,
+      "verbatim_penalty": "Pengisytiharan kawasan tempatan jangkitan\n11. (1) Jika Menteri berpuas hati bahawa suatu penyakit berjangkit\ntelah bermula di mana-mana kawasan di Malaysia, atau bahawa\nmana-mana kawasan diancam oleh wabak apa-apa penyakit\nberjangkit, dia boleh, melalui perintah dalam Warta, meng"
+    },
+    "penalty_subsequent_offence": null,
+    "compound_info": {
+      "is_compoundable": true,
+      "compound_authority_section": "Seksyen 25 Akta 342 (Pindaan Akta A1742)",
+      "compound_regulation_ref": "Jadual Pertama P.U. (A) 139/2025",
+      "compound_amount_or_limit": "Boleh dikompaun mengikut jadual kompaun (dengan keizinan bertulis Pendakwa Raya)",
+      "max_compound_rm": null,
+      "payment_days": 14,
+      "notice_section": null
+    },
+    "special_legal_requirements": [
+      "Sijil Seksyen 90A(2) Akta Keterangan 1950"
+    ],
+    "mandatory_exhibits": [
+      "Gambar foto lokasi/kejadian berwarna bertarikh + Sijil Seksyen 90A(2)",
+      "Diari Siasatan (S.119 KTJ) & Rakaman Percakapan S.112 KTJ"
+    ],
+    "charge_sheet_template_bm": "Bahawa kamu, pada [TARIKH], jam lebih kurang [MASA], bertempat di [TEMPAT_KEJADIAN], di dalam Daerah [DAERAH], di dalam Negeri [NEGERI], telah didapati melakukan kesalahan di bawah Seksyen 11 [AKTA_342]; dan oleh yang demikian kamu boleh dihukum di bawah peruntukan penalti akta yang sama.",
+    "source_section_doc_ids": [
+      "AKTA_342__S11"
+    ],
+    "verified_status": "DRAFT_PENDING_REVIEW"
+  },
+  {
+    "offence_id": "AKTA_342_13",
+    "statute_id": "AKTA_342",
+    "offence_section": "Seksyen 13",
+    "read_together_with": [
+      "subseksyen (1)"
+    ],
+    "offence_title": "Pengawalan barang tercemar dan binatang yang dijangkiti",
+    "target_offender": "INDIVIDU",
+    "mandatory_elements": [
+      {
+        "element_no": 1,
+        "description": "Pematuhan intipati perbuatan di bawah Seksyen 13 (Pengawalan barang tercemar dan binatang yang dijangkiti).",
+        "must_prove": "Keterangan saksi PPKP, gambar foto bertarikh + Sijil S.90A(2) & barang kes berkaitan."
+      }
+    ],
+    "explicit_exclusions_and_traps": [
+      "Sahkan semua unsur dalam Seksyen 13 dipenuhi sebelum mengeluarkan notis atau membuka IP."
+    ],
+    "penalty_section": "Seksyen 24(a)/(b) Akta 342 (Pindaan Akta A1742)",
+    "penalty_first_offence": {
+      "max_fine_rm": null,
+      "max_jail_months": null,
+      "other_orders": null,
+      "verbatim_penalty": "Pengawalan barang tercemar dan binatang yang dijangkiti\n13. (1) Tiada seorang pun yang tahu atau mempunyai sebab untuk\npercaya bahawa mana-mana barang telah tercemar atau bahawa\nmana-mana\nbinatang\ntelah\ndijangkiti\natau\ntercemar\nboleh\nmemberikan, meminjamkan, menjual, menghantar, "
+    },
+    "penalty_subsequent_offence": null,
+    "compound_info": {
+      "is_compoundable": false,
+      "compound_authority_section": null,
+      "compound_regulation_ref": null,
+      "compound_amount_or_limit": "TIDAK BOLEH KOMPAUN — Sita (jika berkenaan) & Buka IP Terus",
+      "max_compound_rm": null,
+      "payment_days": null,
+      "notice_section": null
+    },
+    "special_legal_requirements": [
+      "Sijil Seksyen 90A(2) Akta Keterangan 1950"
+    ],
+    "mandatory_exhibits": [
+      "Gambar foto lokasi/kejadian berwarna bertarikh + Sijil Seksyen 90A(2)",
+      "Diari Siasatan (S.119 KTJ) & Rakaman Percakapan S.112 KTJ"
+    ],
+    "charge_sheet_template_bm": "Bahawa kamu, pada [TARIKH], jam lebih kurang [MASA], bertempat di [TEMPAT_KEJADIAN], di dalam Daerah [DAERAH], di dalam Negeri [NEGERI], telah didapati melakukan kesalahan di bawah Seksyen 13 [AKTA_342]; dan oleh yang demikian kamu boleh dihukum di bawah peruntukan penalti akta yang sama.",
+    "source_section_doc_ids": [
+      "AKTA_342__S13"
+    ],
+    "verified_status": "DRAFT_PENDING_REVIEW"
+  },
+  {
     "offence_id": "AKTA_342_17",
     "statute_id": "AKTA_342",
     "offence_section": "Seksyen 17",
@@ -5524,7 +5820,7 @@
     "explicit_exclusions_and_traps": [
       "Sahkan semua unsur dalam Seksyen 17 dipenuhi sebelum mengeluarkan notis atau membuka IP."
     ],
-    "penalty_section": "Seksyen 17",
+    "penalty_section": "Seksyen 24(a)/(b) Akta 342 (Pindaan Akta A1742)",
     "penalty_first_offence": {
       "max_fine_rm": null,
       "max_jail_months": null,
@@ -5573,7 +5869,7 @@
     "explicit_exclusions_and_traps": [
       "Sahkan semua unsur dalam Seksyen 20 dipenuhi sebelum mengeluarkan notis atau membuka IP."
     ],
-    "penalty_section": "Seksyen 20",
+    "penalty_section": "Seksyen 24(a)/(b) Akta 342 (Pindaan Akta A1742)",
     "penalty_first_offence": {
       "max_fine_rm": null,
       "max_jail_months": null,
@@ -5604,9 +5900,58 @@
     "verified_status": "DRAFT_PENDING_REVIEW"
   },
   {
+    "offence_id": "AKTA_342_PINDAAN_2025_15A",
+    "statute_id": "AKTA_342_PINDAAN_2025",
+    "offence_section": "Seksyen 15A",
+    "read_together_with": [
+      "subseksyen (1)"
+    ],
+    "offence_title": "“Perintah bagi maksud pengesanan dan pemantauan",
+    "target_offender": "INDIVIDU",
+    "mandatory_elements": [
+      {
+        "element_no": 1,
+        "description": "Pematuhan intipati perbuatan di bawah Seksyen 15A (“Perintah bagi maksud pengesanan dan pemantauan).",
+        "must_prove": "Keterangan saksi PPKP, gambar foto bertarikh + Sijil S.90A(2) & barang kes berkaitan."
+      }
+    ],
+    "explicit_exclusions_and_traps": [
+      "Sahkan semua unsur dalam Seksyen 15A dipenuhi sebelum mengeluarkan notis atau membuka IP."
+    ],
+    "penalty_section": "Seksyen 24(a)/(b) Akta 342 (Pindaan Akta A1742)",
+    "penalty_first_offence": {
+      "max_fine_rm": null,
+      "max_jail_months": null,
+      "other_orders": null,
+      "verbatim_penalty": "“Perintah bagi maksud pengesanan dan pemantauan\n15a.  (1)  Seseorang pegawai diberi kuasa boleh, bagi maksud\npengesanan dan pemantauan, mengeluarkan apa-apa perintah\nuntuk dipatuhi oleh orang yang dijangkiti atau yang pegawai\ndiberi kuasa itu mempunyai sebab untuk percaya telah d"
+    },
+    "penalty_subsequent_offence": null,
+    "compound_info": {
+      "is_compoundable": false,
+      "compound_authority_section": null,
+      "compound_regulation_ref": null,
+      "compound_amount_or_limit": "TIDAK BOLEH KOMPAUN — Sita (jika berkenaan) & Buka IP Terus",
+      "max_compound_rm": null,
+      "payment_days": null,
+      "notice_section": null
+    },
+    "special_legal_requirements": [
+      "Sijil Seksyen 90A(2) Akta Keterangan 1950"
+    ],
+    "mandatory_exhibits": [
+      "Gambar foto lokasi/kejadian berwarna bertarikh + Sijil Seksyen 90A(2)",
+      "Diari Siasatan (S.119 KTJ) & Rakaman Percakapan S.112 KTJ"
+    ],
+    "charge_sheet_template_bm": "Bahawa kamu, pada [TARIKH], jam lebih kurang [MASA], bertempat di [TEMPAT_KEJADIAN], di dalam Daerah [DAERAH], di dalam Negeri [NEGERI], telah didapati melakukan kesalahan di bawah Seksyen 15A [AKTA_342_PINDAAN_2025]; dan oleh yang demikian kamu boleh dihukum di bawah peruntukan penalti akta yang sama.",
+    "source_section_doc_ids": [
+      "AKTA_342_PINDAAN_2025__S15A"
+    ],
+    "verified_status": "DRAFT_PENDING_REVIEW"
+  },
+  {
     "offence_id": "AKTA_342_PINDAAN_2025_21A",
     "statute_id": "AKTA_342_PINDAAN_2025",
-    "offence_section": "Seksyen 21A",
+    "offence_section": "Seksyen 21A(3)",
     "read_together_with": [],
     "offence_title": "“Arahan Ketua Pengarah",
     "target_offender": "INDIVIDU",
@@ -5620,7 +5965,7 @@
     "explicit_exclusions_and_traps": [
       "Sahkan semua unsur dalam Seksyen 21A dipenuhi sebelum mengeluarkan notis atau membuka IP."
     ],
-    "penalty_section": "Seksyen 21A",
+    "penalty_section": "Seksyen 24(a)/(b) Akta 342 (Pindaan Akta A1742)",
     "penalty_first_offence": {
       "max_fine_rm": null,
       "max_jail_months": null,

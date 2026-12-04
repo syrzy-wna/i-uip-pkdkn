@@ -157,6 +157,8 @@ export default function SplashScreenModal({
       }
     }, 4500);
 
+    let boundScript: HTMLElement | null = null;
+
     if (window.google?.accounts?.id) {
       initGisButton();
     } else {
@@ -173,6 +175,7 @@ export default function SplashScreenModal({
         };
         document.head.appendChild(script);
       } else {
+        boundScript = existingScript;
         existingScript.addEventListener("load", initGisButton);
       }
     }
@@ -180,6 +183,9 @@ export default function SplashScreenModal({
     return () => {
       cancelled = true;
       window.clearTimeout(failTimer);
+      if (boundScript) {
+        boundScript.removeEventListener("load", initGisButton);
+      }
     };
   }, [open, officer, googleClientId, onAuthenticated, onClose]);
 
@@ -237,8 +243,8 @@ export default function SplashScreenModal({
         className="relative my-auto w-full max-w-4xl overflow-hidden rounded-3xl border border-slate-700/50 bg-white shadow-2xl"
       >
         <div className="grid grid-cols-1 md:grid-cols-12">
-          {/* BAHAGIAN KIRI / ATAS: NILAI APLIKASI JELAS DALAM 5 SAAT (DESKTOP & TELEFON) */}
-          <div className="flex flex-col justify-between bg-[#0f2744] p-5 text-white md:col-span-6 md:p-7">
+          {/* BAHAGIAN KIRI / BAWAH TELEFON: NILAI APLIKASI JELAS DALAM 5 SAAT */}
+          <div className="order-2 flex flex-col justify-between bg-[#0f2744] p-5 text-white md:order-1 md:col-span-6 md:p-7">
             <div className="space-y-4">
               <div className="flex items-center justify-between gap-2.5">
                 <div className="flex min-w-0 flex-1 items-center gap-2.5">
@@ -336,8 +342,8 @@ export default function SplashScreenModal({
             </div>
           </div>
 
-          {/* BAHAGIAN KANAN / BAWAH: LOG MASUK TENANG & RINGKAS */}
-          <div className="flex flex-col justify-center bg-slate-50 p-5 sm:p-7 md:col-span-6">
+          {/* BAHAGIAN KANAN / ATAS TELEFON: LOG MASUK TENANG & RINGKAS */}
+          <div className="order-1 flex flex-col justify-center bg-slate-50 p-5 sm:p-7 md:order-2 md:col-span-6">
             {officer ? (
               <div className="space-y-4">
                 <div>

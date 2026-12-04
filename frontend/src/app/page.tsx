@@ -18,31 +18,33 @@ import {
   Zap,
 } from "lucide-react";
 import dynamic from "next/dynamic";
-import AuditPanel, {
-  type AuditFixContext,
-  mapCriterionToEditorSection,
-} from "@/components/AuditPanel";
 import AuthAccountModal from "@/components/AuthAccountModal";
-import CaseRegistryModal from "@/components/CaseRegistryModal";
-import CompoundNoticePanel from "@/components/CompoundNoticePanel";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import {
   type EditorGroupTab,
   mapSectionToGroup,
 } from "@/components/DraftDocxEditor";
-import LeftEvidencePane from "@/components/LeftEvidencePane";
 import type { CompoundPrefillMeta } from "@/components/LegalDirectoryPanel";
 import MobileBottomNav from "@/components/MobileBottomNav";
-import OnboardingCardsModal from "@/components/OnboardingCardsModal";
 import SplashScreenModal from "@/components/SplashScreenModal";
 import TopNavbar, { type ActiveAppMode } from "@/components/TopNavbar";
 import UIPAdvisorPanel, { type PakarWorkspaceTab } from "@/components/UIPAdvisorPanel";
-import WhatsNewModal, { WHATS_NEW_STORAGE_KEY } from "@/components/WhatsNewModal";
+import { WHATS_NEW_STORAGE_KEY } from "@/components/WhatsNewModal";
 
 const AppGuidePanel = dynamic(() => import("@/components/AppGuidePanel"), { ssr: false });
+const AuditPanel = dynamic(() => import("@/components/AuditPanel"), { ssr: false });
+const CaseRegistryModal = dynamic(() => import("@/components/CaseRegistryModal"), { ssr: false });
+const CompoundNoticePanel = dynamic(() => import("@/components/CompoundNoticePanel"), { ssr: false });
 const DevConsoleModal = dynamic(() => import("@/components/DevConsoleModal"), { ssr: false });
 const DraftDocxEditor = dynamic(() => import("@/components/DraftDocxEditor"), { ssr: false });
+const LeftEvidencePane = dynamic(() => import("@/components/LeftEvidencePane"), { ssr: false });
+const OnboardingCardsModal = dynamic(() => import("@/components/OnboardingCardsModal"), { ssr: false });
 const SystemSettingsModal = dynamic(() => import("@/components/SystemSettingsModal"), { ssr: false });
+const WhatsNewModal = dynamic(() => import("@/components/WhatsNewModal"), { ssr: false });
+import {
+  type AuditFixContext,
+  mapCriterionToEditorSection,
+} from "@/components/AuditPanel";
 import {
   ApiError,
   extractEvidence,
@@ -317,26 +319,28 @@ function composeCaseTextFromDraft(
 ): string {
   const sections: string[] = [];
 
-  if (fallbackText.trim()) {
+  if ((fallbackText || "").trim()) {
     sections.push(`=== REKOD ASAL KES ===\n${fallbackText.trim()}`);
   }
 
   const b114 = draft.borang_114;
-  sections.push(
-    [
-      "=== BORANG 114 (PERTUDUHAN) ===",
-      `Mahkamah: ${b114.mahkamah}`,
-      `No. Kes: ${b114.no_kes}`,
-      `Nama Tertuduh (OKT): ${b114.nama_tertuduh}`,
-      `No. K/P Tertuduh: ${b114.no_kp_tertuduh}`,
-      `Alamat: ${b114.alamat_tertuduh}`,
-      `Tarikh & Masa Kejadian: ${b114.tarikh_kejadian} ${b114.masa_kejadian}`,
-      `Tempat Kejadian: ${b114.tempat_kejadian}`,
-      `Seksyen Kesalahan: ${b114.akta_dan_seksyen}`,
-      `Seksyen Hukuman: ${b114.seksyen_hukuman} (${b114.hukuman_maksimum})`,
-      `Teks Pertuduhan: ${b114.teks_pertuduhan}`,
-    ].join("\n")
-  );
+  if (b114) {
+    sections.push(
+      [
+        "=== BORANG 114 (PERTUDUHAN) ===",
+        `Mahkamah: ${b114.mahkamah || ""}`,
+        `No. Kes: ${b114.no_kes || ""}`,
+        `Nama Tertuduh (OKT): ${b114.nama_tertuduh || ""}`,
+        `No. K/P Tertuduh: ${b114.no_kp_tertuduh || ""}`,
+        `Alamat: ${b114.alamat_tertuduh || ""}`,
+        `Tarikh & Masa Kejadian: ${b114.tarikh_kejadian || ""} ${b114.masa_kejadian || ""}`,
+        `Tempat Kejadian: ${b114.tempat_kejadian || ""}`,
+        `Seksyen Kesalahan: ${b114.akta_dan_seksyen || ""}`,
+        `Seksyen Hukuman: ${b114.seksyen_hukuman || ""} (${b114.hukuman_maksimum || ""})`,
+        `Teks Pertuduhan: ${b114.teks_pertuduhan || ""}`,
+      ].join("\n")
+    );
+  }
 
   if (draft.saman_111) {
     sections.push(
@@ -363,7 +367,7 @@ function composeCaseTextFromDraft(
     sections.push(`=== CADANGAN IO & IZIN MENDAKWA TPR ===\n${draft.kertas_cadangan_io.trim()}`);
   }
 
-  if (draft.senarai_saksi?.length) {
+  if (Array.isArray(draft.senarai_saksi) && draft.senarai_saksi.length > 0) {
     sections.push(
       "=== SENARAI SAKSI ===\n" +
         draft.senarai_saksi
@@ -372,7 +376,7 @@ function composeCaseTextFromDraft(
     );
   }
 
-  if (draft.senarai_eksibit?.length) {
+  if (Array.isArray(draft.senarai_eksibit) && draft.senarai_eksibit.length > 0) {
     sections.push(
       "=== SENARAI EKSIBIT ===\n" +
         draft.senarai_eksibit
@@ -399,7 +403,7 @@ function composeCaseTextFromDraft(
     sections.push(`=== RAKAMAN PERCAKAPAN SEKSYEN 112 KTJ ===\n${draft.rakaman_112.trim()}`);
   }
 
-  if (draft.diari_siasatan?.length) {
+  if (Array.isArray(draft.diari_siasatan) && draft.diari_siasatan.length > 0) {
     sections.push(
       "=== DIARI SIASATAN (SEKSYEN 119 KTJ) ===\n" +
         draft.diari_siasatan
@@ -1456,10 +1460,11 @@ export default function UIPCommandPage() {
   const isDevAdmin = Boolean(officer?.is_dev_admin);
   const missingKadKuasa = !officer.kkm_authority_card_no?.trim();
   const hasCaseInput = Boolean(caseText.trim() || uploadedFile);
-  const activeCaseObj = cases.find((c) => c.id === activeCaseId);
+  const safeCases = Array.isArray(cases) ? cases : [];
+  const activeCaseObj = safeCases.find((c) => c.id === activeCaseId);
   const isSampleCase = Boolean(activeCaseObj?.id?.startsWith("kes-akta-"));
   const activeCaseTitle = activeCaseObj
-    ? activeCaseObj.tajuk_kes.replace(/^Kes \d+:\s*/, "")
+    ? (activeCaseObj.tajuk_kes || "").replace(/^Kes \d+:\s*/, "")
     : uploadedFile?.name;
 
   const isIpWorkspace = activeTab === "audit" || activeTab === "draft" || activeTab === "redaction";
@@ -1468,8 +1473,10 @@ export default function UIPCommandPage() {
   if (auditReport) mobileBadges.audit = `${auditReport.overall_score}%`;
   if (draft) mobileBadges.draft = "✓";
 
-  const recentCases = cases.filter((c) => !c.id.startsWith("kes-akta-")).slice(0, 3);
-  const quickResumeList = recentCases.length > 0 ? recentCases : cases.slice(0, 3);
+  const recentCases = safeCases
+    .filter((c) => !c.is_sample && !String(c.id || "").startsWith("kes-akta-"))
+    .slice(0, 3);
+  const quickResumeList = recentCases.length > 0 ? recentCases : safeCases.slice(0, 3);
 
   return (
     <div className="flex min-h-[100dvh] flex-col bg-[#f4f7fb] pb-24 lg:pb-0">
@@ -1477,7 +1484,7 @@ export default function UIPCommandPage() {
         status={status}
         activeMode={activeTab}
         onSelectMode={handleSelectMode}
-        caseCount={cases.length}
+        caseCount={safeCases.length}
         onOpenCases={() => {
           setRegistrySource("default");
           setRegistryInitialMode("list");
@@ -1526,7 +1533,7 @@ export default function UIPCommandPage() {
 
       {/* Notifikasi Ringkas Terapung (Tidak Menghalang Bar Atas atau Modal) */}
       {toastMsg && (
-        <div className="pointer-events-none fixed inset-x-0 bottom-20 z-[70] mx-auto max-w-xl px-3 sm:bottom-6 sm:px-4">
+        <div className="pointer-events-none fixed inset-x-0 bottom-20 z-[70] mx-auto max-w-xl px-3 lg:bottom-6 lg:px-4">
           <div
             role="status"
             aria-live="polite"
@@ -1614,8 +1621,9 @@ export default function UIPCommandPage() {
             </div>
           </section>
 
-          {/* 2. Cuba Dalam 10 Saat (Guna Contoh Kes Sebenar) */}
-          <section className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4 sm:p-5">
+          {/* 2. Cuba Dalam 10 Saat (Dipaparkan apabila pegawai belum ada kes sendiri supaya Home kemas) */}
+          {recentCases.length === 0 && (
+            <section className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4 sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[#0f2744] text-amber-300">
@@ -1676,7 +1684,8 @@ export default function UIPCommandPage() {
                 <ArrowRight className="h-3.5 w-3.5 shrink-0 text-slate-400" />
               </button>
             </div>
-          </section>
+            </section>
+          )}
 
           {/* 3. 3 Kad Ruang Kerja Utama (Tenang & Jelas Input → Hasil) */}
           <section className="grid grid-cols-1 gap-3.5 md:grid-cols-3">
@@ -1855,57 +1864,71 @@ export default function UIPCommandPage() {
       {/* PAPARAN 2: NOTIS KOMPAUN */}
       {activeTab === "compound" && (
         <main className="mx-auto w-full max-w-5xl flex-1 p-3 sm:p-5">
-          <CompoundNoticePanel
-            notice={compoundNotice}
-            onChangeNotice={(next) => {
-              setCompoundNotice(next);
-              setHasUnsavedChanges(true);
-            }}
-            onClearNotice={() => {
-              setCompoundNotice({
-                ...EMPTY_COMPOUND_NOTICE,
-                pegawai_pengeluar: officer?.full_name || "",
-                no_kad_kuasa: officer?.kkm_authority_card_no || "",
-              });
-              setHasUnsavedChanges(true);
-            }}
-            onAutoFillFromCase={handleAutoFillCompound}
-            onExtractFileForCompound={handleExtractFileForCompound}
-            onOpenCases={() => {
-              setRegistrySource("compound");
-              setRegistryInitialMode("list");
-              setRegistryOpen(true);
-            }}
-            onOpenProfile={() => {
-              setAuthInitialTab("profile");
-              setAuthOpen(true);
-            }}
-            missingKadKuasa={missingKadKuasa}
-            autoFillLoading={draftLoading}
-            activeCaseTitle={activeCaseTitle}
-            hasCaseSource={Boolean(caseText.trim() || uploadedFile || activeCaseId)}
-            savingCase={savingCase}
-            onSaveNotice={handleSaveCurrentCase}
-            onDownloaded={(fname) =>
-              showToast(`Fail ${fname} berjaya dimuat turun ke peranti anda.`)
-            }
-            autoCheckNonce={compoundAutoCheckNonce}
-            onAutoCheckConsumed={() => setCompoundAutoCheckNonce(0)}
-          />
+          <ErrorBoundary
+            resetKey={`compound-${activeCaseId}`}
+            title="Paparan Notis Kompaun Bermasalah"
+            message="Terdapat ralat paparan pada modul Notis Kompaun. Sila muat semula paparan ini atau kembali ke Halaman Utama."
+            onClose={() => handleSelectMode("home")}
+          >
+            <CompoundNoticePanel
+              notice={compoundNotice}
+              onChangeNotice={(next) => {
+                setCompoundNotice(next);
+                setHasUnsavedChanges(true);
+              }}
+              onClearNotice={() => {
+                setCompoundNotice({
+                  ...EMPTY_COMPOUND_NOTICE,
+                  pegawai_pengeluar: officer?.full_name || "",
+                  no_kad_kuasa: officer?.kkm_authority_card_no || "",
+                });
+                setHasUnsavedChanges(true);
+              }}
+              onAutoFillFromCase={handleAutoFillCompound}
+              onExtractFileForCompound={handleExtractFileForCompound}
+              onOpenCases={() => {
+                setRegistrySource("compound");
+                setRegistryInitialMode("list");
+                setRegistryOpen(true);
+              }}
+              onOpenProfile={() => {
+                setAuthInitialTab("profile");
+                setAuthOpen(true);
+              }}
+              missingKadKuasa={missingKadKuasa}
+              autoFillLoading={draftLoading}
+              activeCaseTitle={activeCaseTitle}
+              hasCaseSource={Boolean(caseText.trim() || uploadedFile || activeCaseId)}
+              savingCase={savingCase}
+              onSaveNotice={handleSaveCurrentCase}
+              onDownloaded={(fname) =>
+                showToast(`Fail ${fname} berjaya dimuat turun ke peranti anda.`)
+              }
+              autoCheckNonce={compoundAutoCheckNonce}
+              onAutoCheckConsumed={() => setCompoundAutoCheckNonce(0)}
+            />
+          </ErrorBoundary>
         </main>
       )}
 
       {/* PAPARAN 3: PANDUAN */}
       {activeTab === "guide" && (
         <main className="mx-auto w-full max-w-5xl flex-1 p-3 sm:p-5">
-          <AppGuidePanel
-            onNavigateMode={handleSelectMode}
-            onOpenOnboarding={handleOpenOnboardingManual}
-            onOpenProfile={() => {
-              setAuthInitialTab("profile");
-              setAuthOpen(true);
-            }}
-          />
+          <ErrorBoundary
+            resetKey="guide"
+            title="Paparan Panduan Bermasalah"
+            message="Panduan SOP tidak dapat dipaparkan buat sementara. Sila cuba buka semula."
+            onClose={() => handleSelectMode("home")}
+          >
+            <AppGuidePanel
+              onNavigateMode={handleSelectMode}
+              onOpenOnboarding={handleOpenOnboardingManual}
+              onOpenProfile={() => {
+                setAuthInitialTab("profile");
+                setAuthOpen(true);
+              }}
+            />
+          </ErrorBoundary>
         </main>
       )}
 
@@ -2024,136 +2047,157 @@ export default function UIPCommandPage() {
 
           {/* LANGKAH 1: BAHAN KES */}
           {ipStep === 1 && (
-            <LeftEvidencePane
-              activeMode={activeTab}
-              cases={cases}
-              activeCaseId={activeCaseId}
-              isSampleCase={isSampleCase}
-              onSelectCase={(rec) => applyCaseRecord(rec, officer)}
-              onOpenNewCase={() => {
-                setRegistrySource("default");
-                setRegistryInitialMode("new");
-                setRegistryOpen(true);
-              }}
-              onStartBlankCase={handleStartBlankCase}
-              onLoadSampleCase={() => {
-                void handleLoadSampleCase();
-              }}
-              aktaUtama={aktaUtama}
-              onChangeAkta={(next) => {
-                setAktaUtama(next);
-                setHasUnsavedChanges(true);
-              }}
-              caseText={caseText}
-              onChangeCaseText={(next) => {
-                setCaseText(next);
-                setHasUnsavedChanges(true);
-              }}
-              uploadedFile={uploadedFile}
-              previewUrl={previewUrl}
-              onFileSelected={handleFileSelected}
-              onRunAudit={() => {
-                void handleRunAudit();
-              }}
-              onRunDraft={() => {
-                void handleRunDraft();
-              }}
-              onStartBlankDraft={handleStartBlankDraft}
-              hasExistingResult={Boolean(auditReport || draft)}
-              onBackToResult={() => setIpStep(auditReport ? 2 : 3)}
-              onExtractEvidence={handleExtractEvidence}
-              auditLoading={auditLoading}
-              draftLoading={draftLoading}
-              extractLoading={extractLoading}
-              extractedEvidence={extractedEvidence}
-              fileTriggerNonce={fileTriggerNonce}
-              onFileTriggerConsumed={() => setFileTriggerNonce(0)}
-              onFileRejected={(msg) => setErrorBanner(msg)}
-            />
+            <ErrorBoundary
+              resetKey={`ip1-${activeCaseId}`}
+              title="Paparan Bahan Kes Bermasalah"
+              message="Ruang Bahan Kes mengalami ralat paparan. Sila cuba buka semula atau tukar langkah."
+              onClose={() => setIpStep(2)}
+            >
+              <LeftEvidencePane
+                activeMode={activeTab}
+                cases={safeCases}
+                activeCaseId={activeCaseId}
+                isSampleCase={isSampleCase}
+                onSelectCase={(rec) => applyCaseRecord(rec, officer)}
+                onOpenNewCase={() => {
+                  setRegistrySource("default");
+                  setRegistryInitialMode("new");
+                  setRegistryOpen(true);
+                }}
+                onStartBlankCase={handleStartBlankCase}
+                onLoadSampleCase={() => {
+                  void handleLoadSampleCase();
+                }}
+                aktaUtama={aktaUtama}
+                onChangeAkta={(next) => {
+                  setAktaUtama(next);
+                  setHasUnsavedChanges(true);
+                }}
+                caseText={caseText}
+                onChangeCaseText={(next) => {
+                  setCaseText(next);
+                  setHasUnsavedChanges(true);
+                }}
+                uploadedFile={uploadedFile}
+                previewUrl={previewUrl}
+                onFileSelected={handleFileSelected}
+                onRunAudit={() => {
+                  void handleRunAudit();
+                }}
+                onRunDraft={() => {
+                  void handleRunDraft();
+                }}
+                onStartBlankDraft={handleStartBlankDraft}
+                hasExistingResult={Boolean(auditReport || draft)}
+                onBackToResult={() => setIpStep(auditReport ? 2 : 3)}
+                onExtractEvidence={handleExtractEvidence}
+                auditLoading={auditLoading}
+                draftLoading={draftLoading}
+                extractLoading={extractLoading}
+                extractedEvidence={extractedEvidence}
+                fileTriggerNonce={fileTriggerNonce}
+                onFileTriggerConsumed={() => setFileTriggerNonce(0)}
+                onFileRejected={(msg) => setErrorBanner(msg)}
+              />
+            </ErrorBoundary>
           )}
 
           {/* LANGKAH 2: SEMAK PRA-TPR (20 SEMAKAN + FAIL A–G + PERLINDUNGAN DATA) */}
           {ipStep === 2 && (
-            <AuditPanel
-              report={auditReport}
-              redaction={redaction}
-              redactLoading={redactLoading}
-              onRunRedaction={handleRunRedaction}
-              hasCaseInput={hasCaseInput}
-              activeCaseTitle={activeCaseTitle}
-              auditLoading={auditLoading}
-              draftLoading={draftLoading}
-              onRunAudit={() => {
-                void handleRunAudit();
-              }}
-              onSwitchToInput={() => {
-                setIpStep(1);
-                setFileTriggerNonce((n) => n + 1);
-              }}
-              onLoadSampleCase={() => {
-                void handleLoadSampleCase();
-              }}
-              onJumpToEditor={(sectionId, fixContext) => {
-                if (fixContext) setActiveFixContext(fixContext);
-                if (!draft) {
-                  void handleRunDraft(sectionId, fixContext);
-                } else {
-                  if (sectionId) setEditorTargetSection(sectionId);
-                  setActiveTab("draft");
-                  setIpStep(3);
-                  window.scrollTo({ top: 0, behavior: "smooth" });
-                }
-              }}
-              initialSubView={auditSubView}
-              authToken={authToken}
-            />
+            <ErrorBoundary
+              resetKey={`ip2-${activeCaseId}`}
+              title="Paparan Semakan Pra-TPR Bermasalah"
+              message="Laporan Semakan Pra-TPR mengalami ralat paparan. Sila cuba semak semula atau kembali ke Bahan Kes."
+              onClose={() => setIpStep(1)}
+            >
+              <AuditPanel
+                report={auditReport}
+                redaction={redaction}
+                redactLoading={redactLoading}
+                onRunRedaction={handleRunRedaction}
+                hasCaseInput={hasCaseInput}
+                activeCaseTitle={activeCaseTitle}
+                auditLoading={auditLoading}
+                draftLoading={draftLoading}
+                onRunAudit={() => {
+                  void handleRunAudit();
+                }}
+                onSwitchToInput={() => {
+                  setIpStep(1);
+                  setFileTriggerNonce((n) => n + 1);
+                }}
+                onLoadSampleCase={() => {
+                  void handleLoadSampleCase();
+                }}
+                onJumpToEditor={(sectionId, fixContext) => {
+                  if (fixContext) setActiveFixContext(fixContext);
+                  if (!draft) {
+                    void handleRunDraft(sectionId, fixContext);
+                  } else {
+                    if (sectionId) setEditorTargetSection(sectionId);
+                    setActiveTab("draft");
+                    setIpStep(3);
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                  }
+                }}
+                initialSubView={auditSubView}
+                authToken={authToken}
+              />
+            </ErrorBoundary>
           )}
 
           {/* LANGKAH 3: SUNTING & MUAT TURUN FAIL IP WORD */}
           {ipStep === 3 && (
-            <DraftDocxEditor
-              draft={draft}
-              onChangeDraft={(next) => {
-                setDraft(next);
-                setHasUnsavedChanges(true);
-              }}
-              hasCaseInput={hasCaseInput}
-              activeCaseTitle={activeCaseTitle}
-              draftLoading={draftLoading}
-              auditLoading={auditLoading}
-              hasUnsavedChanges={hasUnsavedChanges}
-              savingCase={savingCase}
-              initialSection={editorTargetSection}
-              onTargetSectionConsumed={() => setEditorTargetSection(null)}
-              activeFixContext={activeFixContext}
-              onDismissFixContext={() => setActiveFixContext(null)}
-              auditIssueCounts={auditIssueCounts}
-              missingKadKuasa={missingKadKuasa}
-              onOpenProfile={() => {
-                setAuthInitialTab("profile");
-                setAuthOpen(true);
-              }}
-              onGenerateDraft={() => {
-                void handleRunDraft();
-              }}
-              onReRunAudit={
-                draft
-                  ? () => {
-                      const composed = composeCaseTextFromDraft(draft, caseText);
-                      void handleRunAudit(composed, draft.akta_utama || aktaUtama, false);
-                    }
-                  : undefined
-              }
-              onStartBlankDraft={handleStartBlankDraft}
-              onSaveDraft={handleSaveCurrentCase}
-              onSwitchToInput={() => setIpStep(1)}
-              onLoadSampleCase={() => {
-                void handleLoadSampleCase();
-              }}
-              onDownloaded={(fname) =>
-                showToast(`Fail ${fname} berjaya dimuat turun ke peranti anda.`)
-              }
-            />
+            <ErrorBoundary
+              resetKey={`ip3-${activeCaseId}`}
+              title="Paparan Editor Fail IP Bermasalah"
+              message="Editor Fail IP mengalami ralat paparan. Sila kembali ke Semakan Pra-TPR atau Bahan Kes."
+              onClose={() => setIpStep(2)}
+            >
+              <DraftDocxEditor
+                draft={draft}
+                onChangeDraft={(next) => {
+                  setDraft(next);
+                  setHasUnsavedChanges(true);
+                }}
+                hasCaseInput={hasCaseInput}
+                activeCaseTitle={activeCaseTitle}
+                draftLoading={draftLoading}
+                auditLoading={auditLoading}
+                hasUnsavedChanges={hasUnsavedChanges}
+                savingCase={savingCase}
+                initialSection={editorTargetSection}
+                onTargetSectionConsumed={() => setEditorTargetSection(null)}
+                activeFixContext={activeFixContext}
+                onDismissFixContext={() => setActiveFixContext(null)}
+                auditIssueCounts={auditIssueCounts}
+                missingKadKuasa={missingKadKuasa}
+                onOpenProfile={() => {
+                  setAuthInitialTab("profile");
+                  setAuthOpen(true);
+                }}
+                onGenerateDraft={() => {
+                  void handleRunDraft();
+                }}
+                onReRunAudit={
+                  draft
+                    ? () => {
+                        const composed = composeCaseTextFromDraft(draft, caseText);
+                        void handleRunAudit(composed, draft.akta_utama || aktaUtama, false);
+                      }
+                    : undefined
+                }
+                onStartBlankDraft={handleStartBlankDraft}
+                onSaveDraft={handleSaveCurrentCase}
+                onSwitchToInput={() => setIpStep(1)}
+                onLoadSampleCase={() => {
+                  void handleLoadSampleCase();
+                }}
+                onDownloaded={(fname) =>
+                  showToast(`Fail ${fname} berjaya dimuat turun ke peranti anda.`)
+                }
+              />
+            </ErrorBoundary>
           )}
         </main>
       )}

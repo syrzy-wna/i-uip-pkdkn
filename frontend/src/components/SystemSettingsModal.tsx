@@ -225,7 +225,10 @@ export default function SystemSettingsModal({
                 className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2.5 text-base sm:text-sm"
               />
               <datalist id="ollama-models-list">
-                {(status?.ollama.available_models || []).map((m) => (
+                {(Array.isArray(status?.ollama?.available_models)
+                  ? status.ollama.available_models
+                  : []
+                ).map((m) => (
                   <option key={m} value={m} />
                 ))}
                 <option value="gemma3:12b" />

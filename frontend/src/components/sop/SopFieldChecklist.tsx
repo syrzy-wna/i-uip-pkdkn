@@ -175,7 +175,7 @@ export default function SopFieldChecklist({
                     {itemText}
                   </span>
                   {Boolean(it?.wajib) && (
-                    <span className="rounded bg-rose-50 px-1.5 py-0.5 text-[10px] font-bold uppercase text-rose-700 ring-1 ring-rose-200">
+                    <span className="rounded bg-rose-50 px-2 py-0.5 text-xs font-bold uppercase text-rose-700 ring-1 ring-rose-200">
                       Wajib
                     </span>
                   )}

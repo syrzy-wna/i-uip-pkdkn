@@ -34,7 +34,7 @@
     "match_patterns": [
       "\\bsitaan\\s+seksyen\\s+38\\b",
       "\\bborang\\s+sitaan\\s+seksyen\\s+38\\b",
-      "\\bdisita\\s+di\\s+bawah\\s+seksyen\\s+38\\s+akta\\s+852\\b"
+      "\\b(?:sita|menyita|disita|penyitaan|borang\\s+sitaan)\\b.{0,35}\\b(?:seksyen|sek\\.?|s\\.?)\\s*38\\b(?=.*\\b852\\b|)"
     ],
     "status": "SALAH_PETIK_SEKSYEN",
     "replacement_statute_id": "AKTA_852",
@@ -79,5 +79,17 @@
     "replacement_section": "Seksyen 112 Kanun Tatacara Jenayah [Akta 593] (dengan pematuhan subseksyen (2) hingga (5))",
     "warning_message_bm": "DISEKAT (PERUNTUKAN LAMA DIGANTI): Pernyataan beramaran lama di bawah Seksyen 113 KTJ telah diganti melalui Akta A1274 (2007). Semua rakaman percakapan saksi dan OYDS wajib diambil di bawah Seksyen 112 KTJ.",
     "key_differences_note": "Seksyen 113 KTJ terkini menyekat kebolehterimaan pernyataan kepada pegawai penyiasat sebagai keterangan pendakwaan kecuali bagi tujuan tertentu; rakaman percakapan wajib mematuhi Seksyen 112(2)–(5) KTJ."
+  },
+  {
+    "provision_id": "REPEALED_AKTA_281_S36",
+    "repealed_statute_or_section": "Seksyen 36 Akta Makanan 1983 [Akta 281] — Dimansuhkan oleh Akta A1702",
+    "match_patterns": [
+      "\\b(?:seksyen|sek\\.?|s\\.?)\\s*36(?:\\(\\d+\\))?\\s+(?:akta\\s+(?:makanan|281)|am\\s*1983)\\b"
+    ],
+    "status": "DIMANSUHKAN",
+    "replacement_statute_id": "AKTA_852",
+    "replacement_section": "Akta Kawalan Produk Merokok Demi Kesihatan Awam 2024 [Akta 852]",
+    "warning_message_bm": "DISEKAT (DIMANSUHKAN AKTA A1702): Seksyen 36 Akta Makanan 1983 telah DIMANSUHKAN mulai 1 Oktober 2024. Semua kesalahan produk merokok/vape kini di bawah Akta 852.",
+    "key_differences_note": "Akta A1702 memansuhkan Seksyen 36 Akta 281 mulai 1 Oktober 2024."
   }
 ]

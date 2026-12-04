@@ -13,6 +13,7 @@ import base64
 import difflib
 import hashlib
 import json
+import logging
 import re
 import secrets
 import sqlite3
@@ -27,6 +28,8 @@ import httpx
 
 from backend.core.config import BASE_DIR, settings
 from backend.services.sample_cases import SAMPLE_CASES
+
+logger = logging.getLogger("uip.database")
 
 
 LEGACY_TO_SSPA_GRADE: Dict[str, str] = {
@@ -496,8 +499,68 @@ def _has_legal_fact_conflict(q_norm: str, cand_norm: str, cand_item: Dict[str, A
     return False
 
 
+MIN_QA_COLLECTION_GROUNDING_SCORE = 0.70
+
+
+def _contains_active_ppkht_2004_citation(analysis: Dict[str, Any]) -> bool:
+    """Mengesan sitasi aktif PPKHT 2004 yang telah dimansuhkan tanpa salah sekat amaran nota pindaan Akta 852."""
+    ppkht_markers = ("ppkht", "kawalan hasil tembakau", "324/2004")
+
+    legal_val = analysis.get("legal_validation")
+    if isinstance(legal_val, dict):
+        for rh in legal_val.get("repealed_hits") or []:
+            rh_text = json.dumps(rh, ensure_ascii=False).lower() if isinstance(rh, dict) else str(rh or "").lower()
+            if any(m in rh_text for m in ppkht_markers):
+                return True
+
+    for charge in analysis.get("cadangan_pertuduhan") or []:
+        charge_text = (
+            json.dumps(charge, ensure_ascii=False).lower()
+            if isinstance(charge, dict)
+            else str(charge or "").lower()
+        )
+        if any(m in charge_text for m in ppkht_markers):
+            return True
+
+    for cit in analysis.get("statutory_citations") or []:
+        if not isinstance(cit, dict):
+            continue
+        cit_meta = " ".join(
+            str(cit.get(k) or "")
+            for k in ("statute_id", "akta_code", "akta_title", "section")
+        ).lower()
+        if any(m in cit_meta for m in ppkht_markers):
+            return True
+
+    head_meta = " ".join(
+        str(analysis.get(k) or "")
+        for k in ("akta_disyorkan", "seksyen_utama")
+    ).lower()
+    if any(m in head_meta for m in ppkht_markers):
+        return True
+
+    decision_text = " ".join(
+        str(analysis.get(k) or "")
+        for k in ("keputusan_tindakan", "ringkasan_keputusan")
+    ).lower()
+    if any(m in decision_text for m in ppkht_markers):
+        repeal_context_words = (
+            "mansuh",
+            "dimansuhkan",
+            "digantikan",
+            "tidak lagi terpakai",
+            "jangan guna",
+            "bukan ppkht",
+            "bukan di bawah ppkht",
+        )
+        if not any(w in decision_text for w in repeal_context_words):
+            return True
+
+    return False
+
+
 def _is_corrupted_or_fallback_qa(analysis: Dict[str, Any], raw_resp: str = "") -> bool:
-    """Mengesan jawapan fallback/ralat/Seksyen 2 Tafsiran yang dilarang berada dalam Koleksi Q&A."""
+    """Mengesan jawapan fallback/ralat/Seksyen 2 Tafsiran/PPKHT 2004/grounding rendah yang dilarang berada dalam Koleksi Q&A."""
     sc_id = str(analysis.get("scenario_id") or "").strip().lower()
     if sc_id in ("rag_custom_query", "unindexed_statute_guard"):
         return True
@@ -506,6 +569,18 @@ def _is_corrupted_or_fallback_qa(analysis: Dict[str, Any], raw_resp: str = "") -
     legal_val = analysis.get("legal_validation")
     if isinstance(legal_val, dict) and legal_val.get("passed") is False:
         return True
+    if _contains_active_ppkht_2004_citation(analysis):
+        return True
+    grounding_meta = analysis.get("agent_search_grounding")
+    if isinstance(grounding_meta, dict):
+        if grounding_meta.get("enabled") and not grounding_meta.get("fallback_used"):
+            score_val = grounding_meta.get("support_score")
+            if score_val is not None:
+                try:
+                    if float(score_val) < MIN_QA_COLLECTION_GROUNDING_SCORE:
+                        return True
+                except (TypeError, ValueError):
+                    pass
     blob = f"{json.dumps(analysis.get('cadangan_pertuduhan') or [], ensure_ascii=False)} {analysis.get('keputusan_tindakan') or ''} {analysis.get('sebab_tidak_menyalahi') or ''} {analysis.get('ringkasan_keputusan') or ''} {raw_resp}".lower()
     is_akta_388 = "akta 388" in blob or "akta tafsiran" in blob or "interpretation act" in blob
     if not is_akta_388 and "tafsiran" in blob and ("seksyen 2" in blob or "sek. 2" in blob):
@@ -525,6 +600,15 @@ def _is_corrupted_or_fallback_qa(analysis: Dict[str, Any], raw_resp: str = "") -
     if "rujukan statutori uip mengikut situasi soalan" in str(analysis.get("tajuk_nasihat") or "").lower():
         return True
     return False
+
+
+def is_qa_collection_eligible(analysis: Dict[str, Any], raw_resp: str = "") -> bool:
+    """Gerbang kualiti pra-simpan qa_collection: bukan fallback, bebas PPKHT 2004, bukan susulan, dan support_score >= 0.70 jika CheckGrounding aktif."""
+    if not isinstance(analysis, dict):
+        return False
+    if bool(analysis.get("is_followup")):
+        return False
+    return not _is_corrupted_or_fallback_qa(analysis, raw_resp)
 
 
 def _is_reusable_qa_answer(entry: Dict[str, Any]) -> bool:
@@ -558,7 +642,7 @@ def normalize_sspa_grade(raw_grade: Optional[str], default: str = "U5") -> str:
 
 
 def _utc_now_iso() -> str:
-    return datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    return datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S.%f")
 
 
 def _utc_plus_days_iso(days: int = 30) -> str:
@@ -594,7 +678,6 @@ class _SqliteConnContext:
         self._conn = sqlite3.connect(db_path, timeout=15.0)
         self._conn.row_factory = sqlite3.Row
         self._conn.execute("PRAGMA busy_timeout=15000;")
-        self._conn.execute("PRAGMA journal_mode=WAL;")
         self._conn.execute("PRAGMA foreign_keys=ON;")
 
     def __enter__(self) -> sqlite3.Connection:
@@ -690,6 +773,7 @@ class UIPDatabase:
         self._qa_cache_ts: float = 0.0
         self._qa_cache_ttl_sec: float = 300.0
         self._pg_pool: Optional[Any] = None
+        self._pg_pool_last_retry: float = 0.0
         if self.use_postgres:
             self._init_pg_pool()
         else:
@@ -705,6 +789,7 @@ class UIPDatabase:
             self._qa_cache_ts = 0.0
 
     def _init_pg_pool(self) -> None:
+        self._pg_pool_last_retry = time.monotonic()
         try:
             from psycopg.rows import dict_row
             from psycopg_pool import ConnectionPool
@@ -719,16 +804,24 @@ class UIPDatabase:
                 kwargs={"row_factory": dict_row, "connect_timeout": 15},
                 open=True,
             )
-        except Exception:
+        except Exception as exc:
+            logger.warning("Inisialisasi pool PostgreSQL gagal (akan cuba semula): %s", exc)
             self._pg_pool = None
 
     def _connect(self) -> Any:
         if self.use_postgres:
+            if self._pg_pool is None and (time.monotonic() - self._pg_pool_last_retry) >= 60.0:
+                self._init_pg_pool()
             return _PgConnAdapter(settings.database_url, pool=self._pg_pool)
         return _SqliteConnContext(str(self.db_path))
 
     def _init_schema(self) -> None:
         with self._connect() as conn:
+            if not self.use_postgres:
+                try:
+                    conn.execute("PRAGMA journal_mode=WAL;")
+                except Exception:
+                    pass
             conn.execute(
                 """
                 CREATE TABLE IF NOT EXISTS runtime_settings (
@@ -1333,58 +1426,66 @@ class UIPDatabase:
         if not email or "@" not in email:
             raise ValueError("Sila masukkan alamat e-mel rasmi yang sah.")
         if len(password) < 8 or len(password) > 128:
-            raise ValueError("Kata laluan mestilah antara 8 hingga 128 aksara.")
+            raise ValueError("Kata laluan mesti antara 8 hingga 128 huruf atau nombor.")
         if len(full_name) < 3:
             raise ValueError("Sila masukkan nama penuh pegawai mengikut MyKad.")
 
-        with self._connect() as conn:
-            exists = conn.execute("SELECT id FROM users WHERE email = ?", (email,)).fetchone()
-            if exists:
-                raise ValueError("E-mel pegawai ini telah didaftarkan. Sila log masuk.")
+        try:
+            with self._connect() as conn:
+                exists = conn.execute("SELECT id FROM users WHERE email = ?", (email,)).fetchone()
+                if exists:
+                    raise ValueError("E-mel pegawai ini telah didaftarkan. Sila log masuk.")
 
-            user_id = str(payload.get("id") or f"usr-{uuid.uuid4().hex[:10]}")
-            pw_hash, pw_salt = _hash_password(password)
-            now = _utc_now_iso()
-            conn.execute(
-                """
-                INSERT INTO users (
-                    id, email, password_hash, password_salt, full_name, ic_number,
-                    designation, grade, kkm_authority_card_no, prosecution_authorization_no,
-                    state_jkn, district_pkd, office_address, unit_assignment,
-                    default_magistrate_court, system_role, default_computer_desc,
-                    default_printer_desc, default_camera_desc, auth_provider,
-                    last_seen_at, is_demo, created_at, updated_at
+                user_id = str(payload.get("id") or f"usr-{uuid.uuid4().hex[:10]}")
+                pw_hash, pw_salt = _hash_password(password)
+                now = _utc_now_iso()
+                conn.execute(
+                    """
+                    INSERT INTO users (
+                        id, email, password_hash, password_salt, full_name, ic_number,
+                        designation, grade, kkm_authority_card_no, prosecution_authorization_no,
+                        state_jkn, district_pkd, office_address, unit_assignment,
+                        default_magistrate_court, system_role, default_computer_desc,
+                        default_printer_desc, default_camera_desc, auth_provider,
+                        last_seen_at, is_demo, created_at, updated_at
+                    )
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        user_id,
+                        email,
+                        pw_hash,
+                        pw_salt,
+                        full_name,
+                        str(payload.get("ic_number") or "").strip(),
+                        str(payload.get("designation") or "Penolong Pegawai Kesihatan Persekitaran (PPKP)").strip(),
+                        normalize_sspa_grade(payload.get("grade"), "U5"),
+                        str(payload.get("kkm_authority_card_no") or "").strip(),
+                        str(payload.get("prosecution_authorization_no") or "").strip(),
+                        str(payload.get("state_jkn") or "").strip(),
+                        str(payload.get("district_pkd") or "").strip(),
+                        str(payload.get("office_address") or "").strip(),
+                        str(payload.get("unit_assignment") or "Unit Inspektorat dan Perundangan (UIP)").strip(),
+                        str(payload.get("default_magistrate_court") or "").strip(),
+                        str(payload.get("system_role") or "PEGAWAI_PENYIASAT").strip(),
+                        str(payload.get("default_computer_desc") or "Komputer Meja Rasmi KKM Pejabat Kesihatan").strip(),
+                        str(payload.get("default_printer_desc") or "Pencetak Laser Warna Pejabat Kesihatan").strip(),
+                        str(payload.get("default_camera_desc") or "Kamera Digital Rasmi Pejabat Kesihatan").strip(),
+                        str(payload.get("auth_provider") or "email").strip(),
+                        now,
+                        int(payload.get("is_demo") or 0),
+                        now,
+                        now,
+                    ),
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    user_id,
-                    email,
-                    pw_hash,
-                    pw_salt,
-                    full_name,
-                    str(payload.get("ic_number") or "").strip(),
-                    str(payload.get("designation") or "Penolong Pegawai Kesihatan Persekitaran (PPKP)").strip(),
-                    normalize_sspa_grade(payload.get("grade"), "U5"),
-                    str(payload.get("kkm_authority_card_no") or "").strip(),
-                    str(payload.get("prosecution_authorization_no") or "").strip(),
-                    str(payload.get("state_jkn") or "").strip(),
-                    str(payload.get("district_pkd") or "").strip(),
-                    str(payload.get("office_address") or "").strip(),
-                    str(payload.get("unit_assignment") or "Unit Inspektorat dan Perundangan (UIP)").strip(),
-                    str(payload.get("default_magistrate_court") or "").strip(),
-                    str(payload.get("system_role") or "PEGAWAI_PENYIASAT").strip(),
-                    str(payload.get("default_computer_desc") or "Komputer Meja Rasmi KKM Pejabat Kesihatan").strip(),
-                    str(payload.get("default_printer_desc") or "Pencetak Laser Warna Pejabat Kesihatan").strip(),
-                    str(payload.get("default_camera_desc") or "Kamera Digital Rasmi Pejabat Kesihatan").strip(),
-                    str(payload.get("auth_provider") or "email").strip(),
-                    now,
-                    int(payload.get("is_demo") or 0),
-                    now,
-                    now,
-                ),
-            )
-            conn.commit()
+                conn.commit()
+        except sqlite3.IntegrityError as exc:
+            raise ValueError("E-mel pegawai ini telah didaftarkan. Sila log masuk.") from exc
+        except Exception as exc:
+            err_low = str(exc).lower()
+            if "unique" in err_low or "duplicate" in err_low:
+                raise ValueError("E-mel pegawai ini telah didaftarkan. Sila log masuk.") from exc
+            raise
 
         user = self.get_user_by_id(user_id)
         token = self.create_session(user_id) if create_session_token else ""
@@ -1425,7 +1526,10 @@ class UIPDatabase:
             if resp.status_code != 200:
                 raise ValueError("Sesi log masuk Google tidak sah atau telah tamat tempoh. Sila tekan butang Google sekali lagi.")
 
-            claims = resp.json()
+            try:
+                claims = resp.json()
+            except ValueError as exc:
+                raise ValueError("Maklum balas pengesahan Google tidak sah. Sila cuba semula.") from exc
             if str(claims.get("email_verified", "")).lower() != "true":
                 raise ValueError("Alamat e-mel Akaun Google anda belum disahkan oleh Google.")
             if settings.google_client_id:
@@ -1455,7 +1559,10 @@ class UIPDatabase:
                 ) from exc
             if ti_resp.status_code != 200:
                 raise ValueError("Sesi log masuk Google tidak sah atau telah tamat tempoh. Sila tekan butang Google sekali lagi.")
-            ti_claims = ti_resp.json()
+            try:
+                ti_claims = ti_resp.json()
+            except ValueError as exc:
+                raise ValueError("Maklum balas pengesahan Google tidak sah. Sila cuba semula.") from exc
             aud_val = str(ti_claims.get("aud") or ti_claims.get("azp") or "").strip()
             if not aud_val or aud_val != settings.google_client_id:
                 raise ValueError(
@@ -1477,7 +1584,10 @@ class UIPDatabase:
         if resp.status_code != 200:
             raise ValueError("Sesi log masuk Google tidak sah atau telah tamat tempoh. Sila tekan butang Google sekali lagi.")
 
-        claims = resp.json()
+        try:
+            claims = resp.json()
+        except ValueError as exc:
+            raise ValueError("Maklum balas pengesahan profil Google tidak sah. Sila cuba semula.") from exc
         if not claims.get("email_verified"):
             raise ValueError("Alamat e-mel Akaun Google anda belum disahkan oleh Google.")
         email = str(claims.get("email") or "").strip().lower()
@@ -1651,6 +1761,8 @@ class UIPDatabase:
         for field in updatable:
             if field in payload and payload[field] is not None:
                 val = str(payload[field]).strip()
+                if field == "full_name" and not val:
+                    continue
                 if field == "grade":
                     val = normalize_sspa_grade(val, "U5")
                 elif field == "system_role":
@@ -2023,7 +2135,28 @@ class UIPDatabase:
             str(record.get("category") or "") == "ADVISOR_QA"
             and str(record.get("action_type") or "") in ("TANYA_PAKAR_UIP", "TANYA_PAKAR_UIP_STALE")
         ):
-            self._invalidate_qa_cache()
+            should_invalidate = True
+            if str(record.get("action_type") or "") == "TANYA_PAKAR_UIP":
+                try:
+                    req_meta = json.loads(str(record.get("request_json") or "{}"))
+                except Exception:
+                    req_meta = {}
+                reused_id = str(req_meta.get("reused_from_qa_id") or "").strip() if isinstance(req_meta, dict) else ""
+                is_forced = bool(req_meta.get("force_ai")) if isinstance(req_meta, dict) else False
+                if reused_id and not is_forced:
+                    with self._qa_cache_lock:
+                        if self._qa_cache_payload and isinstance(self._qa_cache_payload.get("items_by_id"), dict):
+                            item_ref = self._qa_cache_payload["items_by_id"].get(reused_id)
+                            if item_ref is not None:
+                                item_ref["ask_count"] = int(item_ref.get("ask_count") or 1) + 1
+                                if now > str(item_ref.get("last_asked_at") or ""):
+                                    item_ref["last_asked_at"] = now
+                                self._qa_cache_payload["total_asks_all"] = (
+                                    int(self._qa_cache_payload.get("total_asks_all") or 0) + 1
+                                )
+                                should_invalidate = False
+            if should_invalidate:
+                self._invalidate_qa_cache()
         return rec_id
 
     def get_dev_vault_health(self) -> Dict[str, Any]:
@@ -2496,15 +2629,16 @@ class UIPDatabase:
             ):
                 return self._qa_cache_payload
 
+            order_tie_col = "id" if self.use_postgres else "rowid"
             with self._connect() as conn:
                 rows = conn.execute(
-                    """
+                    f"""
                     SELECT
                         id, akta_utama, title, redacted_input_text, redacted_response_text,
                         request_json, redacted_analysis_json, model_used, is_cloud_api, status_summary, created_at
                     FROM dev_archive_records
                     WHERE category = ? AND action_type = ?
-                    ORDER BY created_at DESC
+                    ORDER BY created_at DESC, {order_tie_col} DESC
                     LIMIT ?
                     """,
                     ("ADVISOR_QA", "TANYA_PAKAR_UIP", 5000),
@@ -2512,6 +2646,8 @@ class UIPDatabase:
 
             deduped: Dict[tuple[str, str], Dict[str, Any]] = {}
             id_to_dedup_key: Dict[str, tuple[str, str]] = {}
+            forced_norm_key_to_dedup_key: Dict[str, tuple[str, str]] = {}
+            ai_norm_key_to_dedup_key: Dict[str, tuple[str, str]] = {}
             deferred_reused: List[tuple[str, str, tuple[str, str], Dict[str, Any]]] = []
 
             for r in rows:
@@ -2625,9 +2761,23 @@ class UIPDatabase:
                     deferred_reused.append((matched_coll_id, entry["last_asked_at"], dedup_key, entry))
                     continue
 
+                existing_ai_key = forced_norm_key_to_dedup_key.get(norm_key) or ai_norm_key_to_dedup_key.get(norm_key)
+                if existing_ai_key is not None:
+                    ai_entry = deduped.get(existing_ai_key)
+                    if ai_entry is not None:
+                        ai_entry["ask_count"] += 1
+                        if entry["last_asked_at"] > ai_entry["last_asked_at"]:
+                            ai_entry["last_asked_at"] = entry["last_asked_at"]
+                        id_to_dedup_key[entry["id"]] = existing_ai_key
+                        continue
+
                 existing = deduped.get(dedup_key)
                 if not existing:
                     deduped[dedup_key] = entry
+                    if is_ai:
+                        ai_norm_key_to_dedup_key.setdefault(norm_key, dedup_key)
+                        if bool(req_obj.get("force_ai")):
+                            forced_norm_key_to_dedup_key.setdefault(norm_key, dedup_key)
                 else:
                     existing["ask_count"] += 1
                     if entry["last_asked_at"] > existing["last_asked_at"]:
@@ -2710,6 +2860,7 @@ class UIPDatabase:
             snapshot = {
                 "statute_library_version": active_lib_ver,
                 "all_items": all_items,
+                "items_by_id": {it["id"]: it for it in all_items},
                 "act_counts": act_counts,
                 "total_asks_all": total_asks_all,
                 "search_haystacks": search_haystacks,
@@ -3003,7 +3154,7 @@ class UIPDatabase:
                         0,
                         "",
                         "",
-                        "sqlite_local_vault",
+                        "postgres_neon" if self.use_postgres else "sqlite_local_vault",
                         "",
                         "",
                         "",

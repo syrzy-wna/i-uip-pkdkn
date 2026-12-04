@@ -1270,7 +1270,7 @@ def test_qa_memory_cache_latency_invalidation_and_status_count(tmp_path: Path) -
     assert seed_stats["inserted"] >= 450
 
     initial_count = cache_db.get_advisor_qa_count()
-    assert initial_count >= 450
+    assert initial_count >= 435
 
     # Uji padanan terhadap item di hujung senarai (sebelum ini terpotong oleh had limit=200!)
     all_list = cache_db.list_advisor_answered_questions(limit=1000)

@@ -4466,6 +4466,598 @@ def test_all_33_active_sops_api_payload_clean_and_modal_safe() -> None:
                     assert set(kep.keys()).issubset({"soalan", "cabang_ya", "cabang_tidak"})
 
 
+def test_parallel_retrieval_runs_agent_search_statutes_and_sop_router_concurrently(monkeypatch) -> None:
+    """
+    Laluan AI-First mesti menjalankan Agent Search (`search_bkkm_and_puu`),
+    Pustaka Statut AGC (`search_statutes`), dan SOP Brain (`route_question`)
+    secara selari melalui `ThreadPoolExecutor(max_workers=3)` dan menyertakan arahan Direct-Answer First.
+    """
+    import threading
+    import uuid
+    from types import SimpleNamespace
+    from unittest.mock import MagicMock
+
+    import backend.rag.agent_search_client as as_mod
+    from backend.main import advisor_service
+    from backend.rag.agent_search_client import GroundingCheckResult, SearchCitationResult
+    from backend.services.sop_brain import get_sop_brain
+
+    headers = _get_auth_headers()
+    advisor_service.clear_cache()
+    advisor_service.router._advisor_route_cache.clear()
+
+    class _FakeParallelDecisions:
+        def create(self, **kwargs):
+            return SimpleNamespace(
+                answers={
+                    "akta_utama": SimpleNamespace(choice="Akta 281", confidence=0.95, probabilities={}),
+                    "is_followup": SimpleNamespace(noul=0.05),
+                    "need_deep_ai": SimpleNamespace(noul=0.90),
+                }
+            )
+
+    monkeypatch.setattr(
+        advisor_service.router,
+        "_resolve_decision_client",
+        lambda: SimpleNamespace(decisions=_FakeParallelDecisions()),
+    )
+    monkeypatch.setattr(advisor_service.router, "_genai_client", object())
+
+    barrier = threading.Barrier(3, timeout=3.0)
+    thread_ids: dict[str, int] = {}
+
+    orig_search_statutes = advisor_service.router.rag_store.search_statutes
+
+    def _concurrent_search_statutes(*args, **kwargs):
+        thread_ids["statutes"] = threading.get_ident()
+        barrier.wait()
+        return orig_search_statutes(*args, **kwargs)
+
+    monkeypatch.setattr(advisor_service.router.rag_store, "search_statutes", _concurrent_search_statutes)
+
+    sop_brain = get_sop_brain()
+    orig_route_det = sop_brain.route_question_deterministic
+
+    def _concurrent_route_question(question: str, allow_local_fallback: bool = True):
+        thread_ids["sop"] = threading.get_ident()
+        barrier.wait()
+        return orig_route_det(question)
+
+    monkeypatch.setattr(sop_brain, "route_question", _concurrent_route_question)
+
+    fake_as = MagicMock()
+    fake_as.is_active = True
+    fake_as._last_search_summary = "Ringkasan BKKM: Mesin jual air perlu lesen dan pemunya sebenar bertanggungjawab."
+
+    def _concurrent_search_bkkm(*args, **kwargs):
+        thread_ids["agent_search"] = threading.get_ident()
+        barrier.wait()
+        return [
+            SearchCitationResult(
+                document_id="bkkm_parallel_01",
+                title="Panduan MJA BKKM",
+                uri="",
+                snippet="Peraturan 55 PPKM 2009 dan Peraturan 360C PPM 1985.",
+                authority_tier="2",
+                data_store_id="uip-rujukan-bkkm-v1",
+                relevance_score=0.93,
+            )
+        ]
+
+    fake_as.search_bkkm_and_puu.side_effect = _concurrent_search_bkkm
+    fake_as.check_grounding.return_value = GroundingCheckResult(
+        enabled=True,
+        fallback_used=False,
+        support_score=0.92,
+        threshold=0.80,
+        passed=True,
+        status="LULUS",
+        context_label="Tanya Pakar UIP",
+    )
+    fake_as.rerank_candidates.side_effect = lambda query, candidates, top_n=5, **kwargs: list(candidates)[:top_n]
+    monkeypatch.setattr(as_mod, "get_agent_search_client", lambda reset=False: fake_as)
+
+    captured_prompts: list[str] = []
+
+    def _fake_llm(**kwargs):
+        captured_prompts.append(str(kwargs.get("input_payload") or ""))
+        return (
+            {
+                "status_kesalahan": "ADA_KESALAHAN",
+                "akta_disyorkan": "Akta 281",
+                "tajuk_nasihat": "Ujian Selarian Penguatkuasaan Mesin Jual Air",
+                "ringkasan_keputusan": "BOLEH sita/lak mesin S.4(1)(f) Akta Makanan 1983 jika memudaratkan kesihatan, dan kompaun pemilik MJA di bawah Peraturan 55 PPKM 2009.",
+                "keputusan_tindakan": "BOLEH sita S.4(1)(f) dan dakwa pemilik di bawah Peraturan 55 PPKM 2009.",
+                "sesuai_buka_ip": True,
+                "alasan_keputusan": "WAJIB siasat pemilik sebenar MJA mengikut Peraturan 55 PPKM 2009 sebelum notis kesalahan dikeluarkan.",
+                "sebab_tidak_menyalahi": "",
+                "langkah_susulan_ppkp": ["Rakam keterangan S.112 KTJ tuan kedai dobi."],
+                "cadangan_pertuduhan": [
+                    {
+                        "perihal": "Mengendali mesin jual air tidak mematuhi kebersihan",
+                        "seksyen_kesalahan": "Peraturan 55 Peraturan-Peraturan Kebersihan Makanan 2009",
+                        "seksyen_hukuman": "Peraturan 55 Peraturan-Peraturan Kebersihan Makanan 2009",
+                        "hukuman_maksimum": "Denda maks RM10,000 atau penjara 2 tahun",
+                        "boleh_kompaun": "Boleh dikompaun / buka IP jika serius",
+                    }
+                ],
+                "sop_lapangan": ["Sita/lak muncung tercemar dan ambil gambar S.90A."],
+                "eksibit_wajib": ["Gambar mesin + Perakuan S.90A(2)"],
+                "perangkap_kesilapan": ["Jangan pertuduh penyewa tapak tanpa bukti pemilikan mesin."],
+                "templat_ringkas": "Siasatan selarian MJA Akta 281.",
+                "nota_pindaan": None,
+                "jawapan_4_lapisan_sop": None,
+            },
+            "gemini-4-hydrogen (Gemini API)",
+        )
+
+    monkeypatch.setattr(advisor_service.router, "_call_gemini_structured_json", _fake_llm)
+
+    tag = uuid.uuid4().hex[:6]
+    resp = client.post(
+        "/api/advisor/consult",
+        headers=headers,
+        json={
+            "question": f"Kilang air tumpang tapak kedai dobi {tag} tidak berlesen, boleh sita terus?",
+            "akta_hint": "Semua",
+            "use_ai": True,
+            "is_scenario_click": False,
+        },
+    )
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["ai_succeeded"] is True
+    assert len(body.get("bkkm_puu_citations") or []) == 1
+    assert set(thread_ids.keys()) == {"statutes", "agent_search", "sop"}
+    assert len(set(thread_ids.values())) == 3
+    prompt_text = captured_prompts[0]
+    assert "DIRECT-ANSWER FIRST" in prompt_text.upper()
+    assert "BOLEH ..." in prompt_text and "TIDAK BOLEH ..." in prompt_text and "WAJIB ..." in prompt_text
+
+
+def test_qa_collection_quality_gate_blocks_low_grounding_and_ppkht_and_force_ai_updates(monkeypatch) -> None:
+    """
+    Gerbang kualiti `qa_collection` mesti:
+    (a) Menolak jawapan dengan `support_score < 0.70` daripada disimpan ke `qa_collection`;
+    (b) Menolak jawapan yang memetik PPKHT 2004 mansuh tanpa menyekat amaran nota pindaan Akta 852;
+    (c) Menyimpan jawapan AI sah (`support_score >= 0.70`) dan membenarkan `force_ai: true` mengemas kini rekod tersebut.
+    """
+    import uuid
+    from types import SimpleNamespace
+    from unittest.mock import MagicMock
+
+    import backend.rag.agent_search_client as as_mod
+    from backend.core.database import is_qa_collection_eligible
+    from backend.main import advisor_service
+    from backend.rag.agent_search_client import GroundingCheckResult
+
+    # (b) Semakan unit PPKHT 2004 vs Akta 852 [NOTA PINDAAN]
+    assert (
+        is_qa_collection_eligible(
+            {
+                "scenario_id": "ai_custom_query",
+                "akta_disyorkan": "Akta 852",
+                "tajuk_nasihat": "Kesalahan Merokok PPKHT",
+                "keputusan_tindakan": "KELUARKAN KOMPAUN PPKHT 2004",
+                "cadangan_pertuduhan": [
+                    {
+                        "perihal": "Merokok di kawasan larangan",
+                        "seksyen_kesalahan": "Peraturan 11(1)(d) PPKHT 2004",
+                        "seksyen_hukuman": "Peraturan 11(2) PPKHT 2004",
+                    }
+                ],
+                "is_fallback_response": False,
+                "is_followup": False,
+            }
+        )
+        is False
+    )
+    assert (
+        is_qa_collection_eligible(
+            {
+                "scenario_id": "ai_custom_query",
+                "akta_disyorkan": "Akta 852",
+                "tajuk_nasihat": "Merokok di Premis Makan (Akta 852)",
+                "ringkasan_keputusan": "BOLEH kompaun di bawah Seksyen 16(2) Akta 852.",
+                "keputusan_tindakan": "KELUARKAN NOTIS S.47 AKTA 852",
+                "cadangan_pertuduhan": [
+                    {
+                        "perihal": "Merokok di tempat makan larangan",
+                        "seksyen_kesalahan": "Seksyen 16(2) Akta 852",
+                        "seksyen_hukuman": "Seksyen 16(2) Akta 852",
+                    }
+                ],
+                "nota_pindaan": "[NOTA PINDAAN] PPKHT 2004 telah dimansuhkan mulai 1 Oktober 2024 dan digantikan oleh Akta 852.",
+                "is_fallback_response": False,
+                "is_followup": False,
+            }
+        )
+        is True
+    )
+
+    headers = _get_auth_headers()
+    advisor_service.clear_cache()
+    advisor_service.router._advisor_route_cache.clear()
+
+    class _Fake281Decisions:
+        def create(self, **kwargs):
+            return SimpleNamespace(
+                answers={
+                    "akta_utama": SimpleNamespace(choice="Akta 281", confidence=0.95, probabilities={}),
+                    "is_followup": SimpleNamespace(noul=0.05),
+                    "need_deep_ai": SimpleNamespace(noul=0.88),
+                }
+            )
+
+    monkeypatch.setattr(
+        advisor_service.router,
+        "_resolve_decision_client",
+        lambda: SimpleNamespace(decisions=_Fake281Decisions()),
+    )
+    monkeypatch.setattr(advisor_service.router, "_genai_client", object())
+
+    fake_as = MagicMock()
+    fake_as.is_active = True
+    fake_as._last_search_summary = ""
+    fake_as.search_bkkm_and_puu.return_value = []
+    fake_as.rerank_candidates.side_effect = lambda query, candidates, top_n=5, **kwargs: list(candidates)[:top_n]
+    monkeypatch.setattr(as_mod, "get_agent_search_client", lambda reset=False: fake_as)
+
+    current_payload: dict[str, object] = {"title": "", "score": 0.62, "passed": False}
+
+    def _dynamic_ai(**kwargs):
+        title_str = str(current_payload["title"])
+        return (
+            {
+                "status_kesalahan": "ADA_KESALAHAN",
+                "akta_disyorkan": "Akta 281",
+                "tajuk_nasihat": title_str,
+                "ringkasan_keputusan": f"BOLEH tindakan segera di bawah Peraturan 55 PPKM 2009 ({title_str}).",
+                "keputusan_tindakan": "BUKA IP & SITA S.4(1)(f) AKTA 281",
+                "sesuai_buka_ip": True,
+                "alasan_keputusan": "Kesalahan pengendalian makanan di bawah Peraturan 55 PPKM 2009.",
+                "sebab_tidak_menyalahi": "",
+                "langkah_susulan_ppkp": ["Sita mesin dan ambil sampel."],
+                "cadangan_pertuduhan": [
+                    {
+                        "perihal": "Kesalahan premis/mesin jual air makanan",
+                        "seksyen_kesalahan": "Peraturan 55 Peraturan-Peraturan Kebersihan Makanan 2009",
+                        "seksyen_hukuman": "Peraturan 55 Peraturan-Peraturan Kebersihan Makanan 2009",
+                        "hukuman_maksimum": "Denda maks RM10,000 atau penjara 2 tahun",
+                        "boleh_kompaun": "Boleh dikompaun / buka IP",
+                    }
+                ],
+                "sop_lapangan": ["Sediakan gambar & borang sitaan."],
+                "eksibit_wajib": ["Gambar eksibit & S.90A(2)"],
+                "perangkap_kesilapan": ["Sahkan pemilik premis."],
+                "templat_ringkas": f"Siasatan {title_str}.",
+                "nota_pindaan": None,
+                "jawapan_4_lapisan_sop": None,
+            },
+            "gemini-4-hydrogen (Gemini API)",
+        )
+
+    def _dynamic_grounding(**kwargs):
+        return GroundingCheckResult(
+            enabled=True,
+            fallback_used=False,
+            support_score=float(current_payload["score"]),  # type: ignore[arg-type]
+            threshold=0.80,
+            passed=bool(current_payload["passed"]),
+            status="LULUS" if current_payload["passed"] else "PERLU SEMAKAN",
+            context_label="Tanya Pakar UIP",
+        )
+
+    fake_as.check_grounding.side_effect = _dynamic_grounding
+    monkeypatch.setattr(advisor_service.router, "_call_gemini_structured_json", _dynamic_ai)
+
+    # (a) support_score = 0.62 < 0.70 -> TIDAK BOLEH masuk ke qa_collection
+    tag_low = uuid.uuid4().hex[:6]
+    current_payload.update({"title": f"Low Grounding {tag_low}", "score": 0.62, "passed": False})
+    r_low = client.post(
+        "/api/advisor/consult",
+        headers=headers,
+        json={
+            "question": f"Ujian gerbang kualiti skor rendah {tag_low} mesin jual air kotor",
+            "akta_hint": "Semua",
+            "use_ai": True,
+            "is_scenario_click": False,
+        },
+    )
+    assert r_low.status_code == 200
+    assert r_low.json()["agent_search_grounding"]["support_score"] == 0.62
+    assert advisor_service.passes_qa_collection_quality_gate(r_low.json()) is False
+
+    qa_low = client.get("/api/advisor/answered", headers=headers, params={"q": tag_low})
+    assert qa_low.status_code == 200
+    assert qa_low.json()["items"] == []
+
+    # (c) support_score = 0.88 >= 0.70 -> DISIMPAN ke qa_collection sebagai v1, kemudian force_ai mengemas kini kepada v2
+    tag_ok = uuid.uuid4().hex[:6]
+    q_ok = f"Kilang memproses makanan {tag_ok} beroperasi tanpa penutup saluran pembetungan bersih"
+    current_payload.update({"title": f"Rekod Sah V1 {tag_ok}", "score": 0.88, "passed": True})
+    r_v1 = client.post(
+        "/api/advisor/consult",
+        headers=headers,
+        json={"question": q_ok, "akta_hint": "Semua", "use_ai": True, "is_scenario_click": False},
+    )
+    assert r_v1.status_code == 200
+    assert advisor_service.passes_qa_collection_quality_gate(r_v1.json()) is True
+
+    qa_v1 = client.get("/api/advisor/answered", headers=headers, params={"q": tag_ok})
+    assert qa_v1.status_code == 200
+    assert len(qa_v1.json()["items"]) == 1
+    assert qa_v1.json()["items"][0]["tajuk_nasihat"] == f"Rekod Sah V1 {tag_ok}"
+
+    # Klik 'Semak Semula dengan AI' (force_ai=True) -> jana v2 & kemas kini rekod QA
+    current_payload.update({"title": f"Rekod Sah V2 {tag_ok}", "score": 0.94, "passed": True})
+    r_v2 = client.post(
+        "/api/advisor/consult",
+        headers=headers,
+        json={
+            "question": q_ok,
+            "akta_hint": "Semua",
+            "use_ai": True,
+            "is_scenario_click": False,
+            "force_ai": True,
+        },
+    )
+    assert r_v2.status_code == 200
+    assert r_v2.json()["from_qa_collection"] is False
+    assert r_v2.json()["tajuk_nasihat"] == f"Rekod Sah V2 {tag_ok}"
+
+    qa_v2 = client.get("/api/advisor/answered", headers=headers, params={"q": tag_ok})
+    assert qa_v2.status_code == 200
+    items_v2 = qa_v2.json()["items"]
+    assert len(items_v2) == 1
+    assert items_v2[0]["tajuk_nasihat"] == f"Rekod Sah V2 {tag_ok}"
+    assert items_v2[0]["ask_count"] >= 2
+
+    # Semakan susulan tanpa force_ai mesti memetik rekod V2 terkini daripada qa_collection
+    r_cached = client.post(
+        "/api/advisor/consult",
+        headers=headers,
+        json={"question": q_ok, "akta_hint": "Semua", "use_ai": True, "is_scenario_click": False, "force_ai": False},
+    )
+    assert r_cached.status_code == 200
+    assert r_cached.json()["from_qa_collection"] is True
+    assert r_cached.json()["tajuk_nasihat"] == f"Rekod Sah V2 {tag_ok}"
+
+
+def test_fasa6_legal_validator_blocks_s2_s36_s16_old_akta342_and_handles_lookbehind() -> None:
+    """
+    Sahkan pengesahan akta Fasa 2 menolak Seksyen 1/2 (kecuali Akta 388/P.2 Akta 852),
+    Seksyen 36 Akta 281 (mansuh A1702), Seksyen 16(1) Akta 852 sebagai pertuduhan,
+    tuntutan denda lama RM1,000 Akta 342, mengesan corak look-behind, dan mengabaikan MMEF Part 4 Section 8A.
+    """
+    from backend.rag.legal_engine import (
+        extract_legal_citations_from_text,
+        get_legal_library,
+        validate_legal_output,
+    )
+
+    lib_snap = get_legal_library().to_snapshot_dict()
+
+    # 1. Seksyen 2 Akta 852 (Tafsiran) ditolak sebagai seksyen kesalahan aktif
+    res_s2 = validate_legal_output(
+        {
+            "akta_disyorkan": "Akta 852",
+            "keputusan_tindakan": "Tindakan di bawah Seksyen 2 Akta 852.",
+            "cadangan_pertuduhan": [
+                {
+                    "perihal": "Kesalahan tafsiran",
+                    "seksyen_kesalahan": "Seksyen 2 Akta 852",
+                    "seksyen_hukuman": "Seksyen 2 Akta 852",
+                    "hukuman_maksimum": "-",
+                    "boleh_kompaun": "Tidak",
+                }
+            ],
+        },
+        legal_library=lib_snap,
+    )
+    assert res_s2["passed"] is False
+    assert any("Seksyen/Peraturan 2" in msg or "Seksyen 2" in msg for msg in res_s2["invalid_citations"])
+
+    # Seksyen 2 Akta 388 dan Peraturan 2 P.U.(A) 258/2024 dibenarkan
+    res_s2_ok = validate_legal_output(
+        {
+            "akta_disyorkan": "Akta 388",
+            "keputusan_tindakan": "Kiraan tempoh di bawah Seksyen 2 Akta 388 serta Peraturan 2 P.U.(A) 258/2024.",
+            "cadangan_pertuduhan": [],
+        },
+        legal_library=lib_snap,
+    )
+    assert not any("bukan seksyen kesalahan aktif" in msg for msg in res_s2_ok["invalid_citations"])
+
+    # 2. Seksyen 36 Akta 281 (mansuh Akta A1702 pada 1 Okt 2024) disekat
+    res_s36 = validate_legal_output(
+        {
+            "akta_disyorkan": "Akta 281",
+            "keputusan_tindakan": "Buka IP di bawah Seksyen 36 Akta 281.",
+            "cadangan_pertuduhan": [
+                {
+                    "perihal": "Merokok",
+                    "seksyen_kesalahan": "Seksyen 36 Akta 281",
+                    "seksyen_hukuman": "Seksyen 36 Akta 281",
+                    "hukuman_maksimum": "RM10,000",
+                    "boleh_kompaun": "Tidak",
+                }
+            ],
+        },
+        legal_library=lib_snap,
+    )
+    assert res_s36["passed"] is False
+
+    # 3. Seksyen 16(1) Akta 852 ditolak sebagai seksyen pertuduhan aktif
+    res_s16 = validate_legal_output(
+        {
+            "akta_disyorkan": "Akta 852",
+            "keputusan_tindakan": "Tuduh pemilik di bawah Seksyen 16(1) Akta 852.",
+            "cadangan_pertuduhan": [
+                {
+                    "perihal": "Merokok di tempat awam",
+                    "seksyen_kesalahan": "Seksyen 16(1) Akta 852",
+                    "seksyen_hukuman": "Seksyen 16(2) Akta 852",
+                    "hukuman_maksimum": "RM5,000",
+                    "boleh_kompaun": "Boleh Kompaun",
+                }
+            ],
+        },
+        legal_library=lib_snap,
+    )
+    assert res_s16["passed"] is False
+
+    # 4. Had kompaun lama Akta 342 RM1,000 disekat
+    res_342_old = validate_legal_output(
+        {
+            "akta_disyorkan": "Akta 342",
+            "keputusan_tindakan": "Had kompaun maksimum Seksyen 25 Akta 342 ialah RM1,000 bagi kesalahan Seksyen 22.",
+            "cadangan_pertuduhan": [],
+        },
+        legal_library=lib_snap,
+    )
+    assert res_342_old["passed"] is False
+    assert len(res_342_old["penalty_mismatches"]) >= 1
+
+    # 5. Look-behind & senarai seksyen berkongsi serta abaikan kaedah makmal MMEF Part 4 Section 8A
+    sample_text = (
+        "Gunakan kuasa Akta 852 (S.43), Akta 154 (S.23A) & Akta 342 (S.24A). "
+        "Kaedah makmal MMEF Part 4 Section 8A tidak boleh dianggap seksyen."
+    )
+    cits = extract_legal_citations_from_text(sample_text)
+    pairs = {(c["base_number"], c["act_ref"]) for c in cits}
+    assert any(num == "43" and "852" in act for num, act in pairs)
+    assert any(num == "23A" and "154" in act for num, act in pairs)
+    assert any(num == "24A" and "342" in act for num, act in pairs)
+    assert not any(num == "8A" for num, _ in pairs)
+
+
+def test_fasa6_database_postgres_snapshot_sql_and_utc_microseconds() -> None:
+    """Sahkan `_utc_now_iso` ada mikrosaat, `logger` wujud, dan snapshot Postgres tidak guna `rowid`."""
+    import contextlib
+    import re
+    import threading
+    import backend.core.database as db_mod
+
+    ts = db_mod._utc_now_iso()
+    assert re.match(r"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{6}$", ts), f"Format UTC tidak sah: {ts}"
+    assert hasattr(db_mod, "logger")
+
+    executed_sql: list[str] = []
+
+    class _FakeCursor:
+        def fetchall(self):
+            return []
+
+    class _FakeConn:
+        def execute(self, sql, params=None):
+            executed_sql.append(str(sql))
+            return _FakeCursor()
+
+    inst = object.__new__(db_mod.UIPDatabase)
+    inst.use_postgres = True
+    inst._qa_cache_lock = threading.RLock()
+    inst._qa_cache_payload = None
+    inst._qa_cache_ts = 0.0
+    inst._qa_cache_ttl_sec = 30.0
+    inst._connect = lambda: contextlib.nullcontext(_FakeConn())  # type: ignore[method-assign]
+
+    snap = inst._get_cached_advisor_qa_snapshot()
+    assert isinstance(snap, dict)
+    assert len(executed_sql) == 1
+    assert "ORDER BY created_at DESC, id DESC" in executed_sql[0]
+    assert "rowid" not in executed_sql[0].lower()
+
+
+def test_fasa6_uip_brain_skips_cache_on_gemini4_and_routes_once_in_audit(monkeypatch) -> None:
+    """Sahkan `ensure_context_cache` langkau cache Gemini 4 & `audit_kertas_siasatan_structured` panggil router 1x."""
+    from types import SimpleNamespace
+    from backend.services.sop_brain.uip_brain import IUIPNerusBrain, RouteDecision
+
+    brain = IUIPNerusBrain(api_key="test-key-fasa6", answer_model="gemini-4-hydrogen")
+    assert brain.answer_model == "gemini-4-hydrogen"
+
+    fake_client = SimpleNamespace(
+        caches=SimpleNamespace(
+            create=lambda **kwargs: (_ for _ in ()).throw(
+                AssertionError("caches.create tidak boleh dipanggil pada model gemini-4-*")
+            )
+        ),
+        models=SimpleNamespace(
+            generate_content=lambda **kwargs: SimpleNamespace(text="ULASAN AUDIT PRA-TPR LENGKAP")
+        ),
+    )
+    brain._client = fake_client
+    brain._client_key_used = "test-key-fasa6"
+    assert brain.ensure_context_cache() is None
+
+    route_calls = 0
+
+    def _fake_route(question: str) -> RouteDecision:
+        nonlocal route_calls
+        route_calls += 1
+        return RouteDecision(
+            akta_terlibat=["Akta 852"],
+            selected_sop_ids=["UIP-AKPMDKA-05-24"],
+            melibatkan_akta_852=True,
+            sebab_pilihan="Ujian router sekali",
+            amaran_statut_mansuh=None,
+        )
+
+    monkeypatch.setattr(brain, "route_question", _fake_route)
+    res = brain.audit_kertas_siasatan_structured(
+        teks_draf_ks_redacted="Draf K/S Akta 852 dengan Sijil Seksyen 90A(2) lengkap.",
+        akta_kes="Akta 852",
+        use_ai=True,
+    )
+    assert route_calls == 1
+    assert res["mod"] == "audit_pra_tpr_gemini_temp_0"
+    assert res["ulasan_pra_tpr"] == "ULASAN AUDIT PRA-TPR LENGKAP"
+
+
+def test_fasa6_post_settings_returns_full_system_status() -> None:
+    """Sahkan `POST /api/settings` oleh admin memulangkan `system_status` lengkap termasuk `qa_collection_count` & `sop_brain`."""
+    dev_headers = _get_dev_admin_headers()
+    cur = client.get("/api/settings", headers=dev_headers)
+    assert cur.status_code == 200
+    cur_model = cur.json().get("ollama_model") or "gemma3:12b"
+
+    resp = client.post("/api/settings", headers=dev_headers, json={"ollama_model": cur_model})
+    assert resp.status_code == 200
+    body = resp.json()
+    st = body.get("system_status")
+    assert isinstance(st, dict)
+    assert isinstance(st.get("qa_collection_count"), int)
+    assert isinstance(st.get("sop_brain"), dict)
+
+
+def test_fasa6_all_prewarmed_qa_bank_records_pass_legal_validator() -> None:
+    """Sahkan semua rekod dalam `data/rujukan/prewarmed_qa_bank.json` lulus `validate_legal_output()` (0 gagal)."""
+    from pathlib import Path
+    from backend.rag.legal_engine import get_legal_library, validate_legal_output
+
+    bank_path = Path("data/rujukan/prewarmed_qa_bank.json")
+    assert bank_path.exists()
+    payload = json.loads(bank_path.read_text(encoding="utf-8"))
+    records = payload.get("qa_collection") or []
+    assert len(records) >= 400
+
+    lib_snap = get_legal_library().to_snapshot_dict()
+    failed = []
+    for rec in records:
+        ans = rec.get("answer") or {}
+        res = validate_legal_output(
+            ans,
+            legal_library=lib_snap,
+            question_context=str(rec.get("question") or ""),
+        )
+        if not res["passed"]:
+            failed.append((rec.get("id"), res["invalid_citations"], res["repealed_hits"], res["penalty_mismatches"]))
+    assert not failed, f"Rekod prewarmed_qa_bank gagal pengesahan: {failed[:5]}"
+
+
+
+
 
 
 

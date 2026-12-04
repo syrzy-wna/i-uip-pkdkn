@@ -289,6 +289,7 @@ export default function AuthAccountModal({
       }
     }, 4500);
 
+    let boundScript: HTMLElement | null = null;
     if (window.google?.accounts?.id) {
       initGisButton();
     } else {
@@ -305,12 +306,16 @@ export default function AuthAccountModal({
         };
         document.head.appendChild(script);
       } else {
+        boundScript = existingScript;
         existingScript.addEventListener("load", initGisButton);
       }
     }
     return () => {
       cancelled = true;
       window.clearTimeout(failTimer);
+      if (boundScript) {
+        boundScript.removeEventListener("load", initGisButton);
+      }
     };
   }, [open, officer, tab, googleClientId, onAuthenticated]);
 
@@ -372,7 +377,7 @@ export default function AuthAccountModal({
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     if (regForm.password.length < 8) {
-      setError("Kata laluan mestilah sekurang-kurangnya 8 aksara.");
+      setError("Kata laluan mestilah sekurang-kurangnya 8 huruf.");
       return;
     }
     if (regForm.password !== regForm.confirm_password) {
@@ -729,7 +734,7 @@ export default function AuthAccountModal({
                   </div>
                   <div>
                     <label className="text-xs font-semibold text-slate-700">
-                      Kata Laluan (min. 8 aksara) <span className="text-rose-600">*</span>
+                      Kata Laluan (min. 8 huruf) <span className="text-rose-600">*</span>
                     </label>
                     <div className="relative mt-1">
                       <input

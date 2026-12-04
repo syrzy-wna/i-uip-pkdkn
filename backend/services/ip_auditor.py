@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import io
 import re
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass
 from typing import Any, Dict, List, Optional
 
@@ -150,7 +151,7 @@ IP_AUDIT_CRITERIA: List[Dict[str, Any]] = [
         "positive_keywords": ["sijil seksyen 90a", "90a(2)", "sepanjang pengetahuan dan kepercayaan", "beroperasi dalam keadaan baik", "pengendalian biasa"],
         "negative_keywords": ["belum ditandatangani dan belum dilampirkan", "tiada sijil seksyen 90a", "tanpa sijil 90a", "tidak disediakan", "belum dibuat", "belum dilampirkan", "akan disediakan kemudian", "masih dalam tindakan"],
         "statute_ref": "Seksyen 90A(1), (2), (3)(a) & (4) Akta Keterangan 1950 [Akta 56]",
-        "remedy": "Sediakan dan tandatangani Sijil Seksyen 90A(2) & (3)(a) lengkap dengan model kamera, komputer, pencetak, KEW.PA, tarikh cetakan, dan klausa 'sepanjang pengetahuan dan kepercayaan saya'.",
+        "remedy": "Sediakan dan tandatangani Sijil Seksyen 90A(2) & (3)(a) lengkap dengan model kamera, komputer, pencetak (peralatan), KEW.PA, tarikh cetakan, dan klausa 'sepanjang pengetahuan dan kepercayaan saya'.",
     },
     {
         "code": "C13",
@@ -165,7 +166,7 @@ IP_AUDIT_CRITERIA: List[Dict[str, Any]] = [
     },
     {
         "code": "C14",
-        "title": "Ketepatan Seksyen Kesalahan & Hukuman Borang 114 (Tiada Pertindihan Pertuduhan)",
+        "title": "Ketepatan Seksyen Kesalahan & Hukuman Borang 114 (Tiada 2 Kesalahan Dalam 1 Pertuduhan)",
         "category": "Kertas Pertuduhan",
         "threshold": 0.95,
         "description": "Borang 114 memisahkan Seksyen Kesalahan dengan Seksyen Hukuman secara tepat, tidak mencampurkan dua kesalahan berlainan (S.163 KTJ), serta disertakan draf Borang 143 & Izin Mendakwa TPR (S.41 Akta 852 / S.32A Akta 281 / S.22A Akta 154 / S.23 Akta 342).",
@@ -381,14 +382,50 @@ class IPTechnicalAuditor:
             for c in citations
         ]
 
+        sop_audit_pra_tpr: Optional[Dict[str, Any]] = None
+
+        def _run_sop_audit() -> Optional[Dict[str, Any]]:
+            try:
+                from backend.services.sop_brain import (
+                    build_statutory_context_for_question,
+                    get_sop_brain,
+                )
+
+                sop_brain = get_sop_brain()
+                statute_ctx_for_audit = build_statutory_context_for_question(
+                    f"{akta_utama} {redaction.redacted_text[:450]}",
+                    akta_hint=akta_utama,
+                    top_k=3,
+                )
+                sop_res = sop_brain.audit_kertas_siasatan_structured(
+                    teks_draf_ks_redacted=redaction.redacted_text,
+                    akta_kes=akta_utama,
+                    konteks_statut_tambahan=statute_ctx_for_audit,
+                    use_ai=not fast_mode,
+                )
+                if sop_res.get("ulasan_pra_tpr"):
+                    sop_res["ulasan_pra_tpr"] = self.router.redactor.rehydrate(
+                        str(sop_res["ulasan_pra_tpr"]),
+                        redaction.token_map,
+                    )
+                return sop_res
+            except Exception:
+                return None
+
         if fast_mode:
-            cloud_results, decision_model_used = None, "Enjin Semakan Statutori KKM (Mod Pantas)"
+            cloud_results, decision_model_used = None, "Semakan Akta KKM (Mod Pantas)"
+            sop_audit_pra_tpr = _run_sop_audit()
         else:
-            cloud_results, decision_model_used = self.router.run_compliance_decision(
-                redacted_text=redaction.redacted_text,
-                criteria_list=IP_AUDIT_CRITERIA,
-                statutory_context=citations,
-            )
+            with ThreadPoolExecutor(max_workers=2) as audit_pool:
+                fut_comp = audit_pool.submit(
+                    self.router.run_compliance_decision,
+                    redacted_text=redaction.redacted_text,
+                    criteria_list=IP_AUDIT_CRITERIA,
+                    statutory_context=citations,
+                )
+                fut_sop_audit = audit_pool.submit(_run_sop_audit)
+                cloud_results, decision_model_used = fut_comp.result()
+                sop_audit_pra_tpr = fut_sop_audit.result()
 
         cloud_by_code: Dict[str, Dict[str, Any]] = {}
         if cloud_results:
@@ -456,33 +493,7 @@ class IPTechnicalAuditor:
         )
 
         # Semakan SOP KKM Pra-TPR (UIP-UMUM-02-07 + UIP-UMUM-04-07 + SOP Akta, AUDIT_PRA_TPR_SYSTEM_PROMPT, temp=0.0)
-        # Dijalankan SEBELUM muktamadkan readiness_status supaya penemuan [KRITIKAL] menyekat status SEDIA DIHANTAR KE TPR!
-        sop_audit_pra_tpr: Optional[Dict[str, Any]] = None
-        try:
-            from backend.services.sop_brain import (
-                build_statutory_context_for_question,
-                get_sop_brain,
-            )
-
-            sop_brain = get_sop_brain()
-            statute_ctx_for_audit = build_statutory_context_for_question(
-                f"{akta_utama} {redaction.redacted_text[:450]}",
-                akta_hint=akta_utama,
-                top_k=3,
-            )
-            sop_audit_pra_tpr = sop_brain.audit_kertas_siasatan_structured(
-                teks_draf_ks_redacted=redaction.redacted_text,
-                akta_kes=akta_utama,
-                konteks_statut_tambahan=statute_ctx_for_audit,
-                use_ai=not fast_mode,
-            )
-            if sop_audit_pra_tpr.get("ulasan_pra_tpr"):
-                sop_audit_pra_tpr["ulasan_pra_tpr"] = self.router.redactor.rehydrate(
-                    str(sop_audit_pra_tpr["ulasan_pra_tpr"]),
-                    redaction.token_map,
-                )
-        except Exception:
-            sop_audit_pra_tpr = None
+        # Dijalankan secara selari dengan decision engine (jika mod penuh) SEBELUM muktamadkan readiness_status!
 
         sop_kritikal_items: List[Dict[str, Any]] = []
         if isinstance(sop_audit_pra_tpr, dict):
@@ -515,7 +526,7 @@ class IPTechnicalAuditor:
         for idx_k, sk in enumerate(sop_kritikal_items, start=1):
             kod_sop = str(sk.get("rujukan_sop") or sk.get("kod_sop") or "SOP KKM 2024").strip()
             kategori_sop = str(sk.get("kategori") or "").strip()
-            isu_sop = str(sk.get("perincian") or sk.get("isu") or "Isu kritikal pematuhan SOP KKM 2024.").strip()
+            isu_sop = str(sk.get("perincian") or sk.get("isu") or "Kesalahan penting pematuhan SOP KKM 2024.").strip()
             tindakan_sop = str(
                 sk.get("tindakan")
                 or f"Wajib betulkan isu {kategori_sop or 'pematuhan SOP'} mengikut {kod_sop} sebelum K/S dihantar ke TPR."
@@ -638,7 +649,7 @@ class IPTechnicalAuditor:
                 if not any(ok in ln for ok in ("pembetulan", "bukan akta 514", "ralat akta 514", "tersilap")):
                     return "KESALAHAN AKTA: Akta 514 ialah Akta Keselamatan dan Kesihatan Pekerjaan (OSHA 1994). Kes ingkar rawatan Tibi / penyakit berjangkit ialah di bawah Seksyen 22(b) Akta 342 [APPPB 1988]!"
             if code == "C14" and ("ppkht 2004" in ln or "324/2004" in ln) and not any(
-                ok in ln for ok in ("dimansuhkan", "bukan ppkht", "ralat")
+                ok in ln for ok in ("dimansuhkan", "mansuh", "bukan ppkht", "ralat", "elakkan", "terlarang")
             ):
                 return "UNDANG-UNDANG DIMANSUHKAN: Peraturan-Peraturan Kawalan Hasil Tembakau 2004 (PPKHT 2004) telah dimansuhkan sepenuhnya oleh Akta 852 mulai 1 Oktober 2024!"
             if code in ("C14", "C16") and "ordinan darurat" in ln and "2021" in ln and not any(
@@ -781,7 +792,7 @@ class IPTechnicalAuditor:
                         "answer": "Yes",
                         "status": "LULUS",
                         "snippet": self._find_best_line_snippet(redacted_text, ["[suspek_1]", "[no_kp_1]", "no. k/p"]),
-                        "recommendation": "Identiti OKT/OKS dan format No. K/P 12 digit disahkan sah secara tempatan.",
+                        "recommendation": "Identiti OKT/OKS dan format No. K/P 12 digit disahkan sah oleh sistem.",
                         "contextual_override": True,
                     }
                 return {
@@ -846,7 +857,7 @@ class IPTechnicalAuditor:
                         "score": 0.92,
                         "answer": "Yes",
                         "status": "LULUS",
-                        "snippet": "Kes melibatkan pesakit individu di bawah Akta 342 (carian SSM syarikat tidak berkenaan; identiti disahkan melalui MyKad/JPN).",
+                        "snippet": "Kes melibatkan pesakit individu di bawah Akta 342 (carian SSM tidak diperlukan untuk pesakit individu; identiti disahkan melalui MyKad/JPN).",
                         "recommendation": "Lengkap bagi kes pesakit individu di bawah Akta 342.",
                         "contextual_override": True,
                     }

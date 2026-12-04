@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   Cpu,
   FileCheck2,
@@ -8,6 +8,7 @@ import {
   HelpCircle,
   Home,
   MessageSquareQuote,
+  MoreVertical,
   Scale,
   Settings,
   Sparkles,
@@ -88,6 +89,27 @@ export default function TopNavbar({
   onOpenWhatsNew,
   onOpenDevConsole,
 }: TopNavbarProps) {
+  const [showMobileMenu, setShowMobileMenu] = useState(false);
+  const mobileMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!showMobileMenu) return;
+    const onMouseDown = (e: MouseEvent) => {
+      if (mobileMenuRef.current && !mobileMenuRef.current.contains(e.target as Node)) {
+        setShowMobileMenu(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setShowMobileMenu(false);
+    };
+    document.addEventListener("mousedown", onMouseDown);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onMouseDown);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [showMobileMenu]);
+
   const firstName = officer?.full_name
     ? officer.full_name.replace(/^(PPKP|PKP|DR\.?|EN\.?|PN\.?|CIK)\s+/i, "").split(" ")[0]
     : "";
@@ -165,7 +187,7 @@ export default function TopNavbar({
               onClick={onOpenWhatsNew}
               title="Info Kemas Kini Sistem"
               aria-label="Info Kemas Kini"
-              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-lg bg-white/10 px-2.5 py-1.5 text-xs font-bold text-slate-100 ring-1 ring-white/15 transition hover:bg-white/20"
+              className="hidden min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-lg bg-white/10 px-2.5 py-1.5 text-xs font-bold text-slate-100 ring-1 ring-white/15 transition hover:bg-white/20 sm:inline-flex"
             >
               <Sparkles className="h-4 w-4 shrink-0 text-amber-300" />
               <span className="hidden xl:inline">Info Kemas Kini</span>
@@ -177,7 +199,7 @@ export default function TopNavbar({
             onClick={() => onSelectMode("guide")}
             title="SOP Lapangan & Panduan Ringkas"
             aria-label="SOP Lapangan dan Panduan Ringkas"
-            className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold transition ${
+            className={`hidden min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold transition sm:inline-flex ${
               activeMode === "guide"
                 ? "bg-white text-[#0f2744] shadow-sm"
                 : "bg-white/10 text-slate-100 ring-1 ring-white/15 hover:bg-white/20"
@@ -192,7 +214,7 @@ export default function TopNavbar({
             onClick={onOpenAccount}
             title={officer ? `Profil: ${officer.full_name}` : "Log Masuk Akaun Pegawai"}
             aria-label={officer ? `Profil ${officer.full_name}` : "Log Masuk Akaun Pegawai"}
-            className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+            className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold transition sm:px-3 ${
               officer
                 ? "bg-white/15 text-white ring-1 ring-white/25 hover:bg-white/25"
                 : "bg-white text-[#0f2744] hover:bg-slate-100"
@@ -211,7 +233,7 @@ export default function TopNavbar({
                 onClick={onOpenDevConsole}
                 title="Konsol Pembangun"
                 aria-label="Konsol Pembangun"
-                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1 rounded-lg bg-white/10 px-2.5 py-1.5 text-xs font-bold text-amber-200 ring-1 ring-white/20 hover:bg-white/20"
+                className="hidden min-h-[44px] min-w-[44px] items-center justify-center gap-1 rounded-lg bg-white/10 px-2.5 py-1.5 text-xs font-bold text-amber-200 ring-1 ring-white/20 hover:bg-white/20 sm:inline-flex"
               >
                 <Cpu className="h-4 w-4" />
                 <span className="hidden xl:inline">Pembangun</span>
@@ -222,12 +244,80 @@ export default function TopNavbar({
                 onClick={onOpenSettings}
                 title="Tetapan Sistem AI"
                 aria-label="Tetapan Sistem AI"
-                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg bg-white/10 text-white ring-1 ring-white/20 hover:bg-white/20"
+                className="hidden min-h-[44px] min-w-[44px] items-center justify-center rounded-lg bg-white/10 text-white ring-1 ring-white/20 hover:bg-white/20 sm:inline-flex"
               >
                 <Settings className="h-4 w-4" />
               </button>
             </>
           )}
+
+          {/* Menu Tambahan Telefon (< sm) supaya tajuk & logo tidak terpotong pada skrin 360px */}
+          <div ref={mobileMenuRef} className="relative sm:hidden">
+            <button
+              type="button"
+              onClick={() => setShowMobileMenu((v) => !v)}
+              aria-expanded={showMobileMenu}
+              aria-label="Menu Tambahan"
+              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg bg-white/10 text-white ring-1 ring-white/20 hover:bg-white/20"
+            >
+              <MoreVertical className="h-4 w-4" />
+            </button>
+
+            {showMobileMenu && (
+              <div className="absolute right-0 z-40 mt-2 w-56 rounded-xl border border-slate-200 bg-white p-1.5 text-slate-800 shadow-xl">
+                {onOpenWhatsNew && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowMobileMenu(false);
+                      onOpenWhatsNew();
+                    }}
+                    className="flex min-h-[44px] w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-bold text-slate-800 hover:bg-slate-100"
+                  >
+                    <Sparkles className="h-4 w-4 text-amber-600" />
+                    Info Kemas Kini
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowMobileMenu(false);
+                    onSelectMode("guide");
+                  }}
+                  className="flex min-h-[44px] w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-bold text-slate-800 hover:bg-slate-100"
+                >
+                  <HelpCircle className="h-4 w-4 text-[#0f2744]" />
+                  Panduan &amp; SOP
+                </button>
+                {isDevAdmin && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowMobileMenu(false);
+                        onOpenDevConsole();
+                      }}
+                      className="flex min-h-[44px] w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-bold text-slate-800 hover:bg-slate-100"
+                    >
+                      <Cpu className="h-4 w-4 text-indigo-700" />
+                      Konsol Pembangun
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowMobileMenu(false);
+                        onOpenSettings();
+                      }}
+                      className="flex min-h-[44px] w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-bold text-slate-800 hover:bg-slate-100"
+                    >
+                      <Settings className="h-4 w-4 text-slate-700" />
+                      Tetapan Sistem AI
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
         </div>
       </div>
     </header>

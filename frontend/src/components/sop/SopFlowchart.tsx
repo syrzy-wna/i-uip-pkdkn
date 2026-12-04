@@ -142,7 +142,7 @@ export default function SopFlowchart({
                       )}
                       <div>
                         {isDecision && (
-                          <div className="mb-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-800">
+                          <div className="mb-0.5 text-xs font-bold uppercase tracking-wider text-amber-800">
                             Titik Keputusan / Syarat
                           </div>
                         )}
@@ -185,7 +185,7 @@ export default function SopFlowchart({
                 <div className="flex flex-col items-center py-1 text-slate-400">
                   <div className="h-3 w-px bg-slate-300" />
                   {edgeLabels.length > 0 && (
-                    <span className="my-0.5 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-900">
+                    <span className="my-0.5 rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-900">
                       {edgeLabels.join(" / ")}
                     </span>
                   )}

@@ -57,13 +57,17 @@ export default function MobileBottomNav({
   }, []);
 
   const rawIpBadge = badges?.audit || badges?.draft;
+  const parsedBadgeNum = rawIpBadge ? parseFloat(rawIpBadge) : NaN;
   const formattedIpBadge = rawIpBadge
     ? rawIpBadge.endsWith("%")
-      ? `${Math.round(parseFloat(rawIpBadge))}%`
+      ? Number.isFinite(parsedBadgeNum)
+        ? `${Math.round(parsedBadgeNum)}%`
+        : undefined
       : rawIpBadge
     : undefined;
+  const safeCaseCount = Number.isFinite(caseCount) ? caseCount : 0;
   const formattedCaseBadge =
-    caseCount > 99 ? "99+" : caseCount > 0 ? String(caseCount) : undefined;
+    safeCaseCount > 99 ? "99+" : safeCaseCount > 0 ? String(safeCaseCount) : undefined;
 
   const navItems: Array<{
     key: string;

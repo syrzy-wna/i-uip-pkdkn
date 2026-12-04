@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import re
+import threading
 import time
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Set, Tuple
@@ -131,6 +132,7 @@ class RedactionResult:
 class PrivacyRedactor:
     """Menyamarkan data sulit OSA/PDPA sebelum penghantaran awan dan memulihkannya di PC."""
 
+    _ollama_cache_lock = threading.RLock()
     _ollama_cache_ts: float = 0.0
     _ollama_cache_up: bool = False
     _ollama_cache_models: List[str] = []
@@ -146,17 +148,19 @@ class PrivacyRedactor:
 
     @classmethod
     def invalidate_ollama_cache(cls) -> None:
-        cls._ollama_cache_ts = 0.0
+        with cls._ollama_cache_lock:
+            cls._ollama_cache_ts = 0.0
 
     def check_ollama_status(self, force: bool = False) -> Tuple[bool, List[str]]:
         now = time.monotonic()
-        ttl = 60.0 if self.__class__._ollama_cache_up else 30.0
-        if (
-            not force
-            and self.__class__._ollama_cache_url == self.ollama_base_url
-            and (now - self.__class__._ollama_cache_ts) < ttl
-        ):
-            return self.__class__._ollama_cache_up, list(self.__class__._ollama_cache_models)
+        with self.__class__._ollama_cache_lock:
+            ttl = 60.0 if self.__class__._ollama_cache_up else 30.0
+            if (
+                not force
+                and self.__class__._ollama_cache_url == self.ollama_base_url
+                and (now - self.__class__._ollama_cache_ts) < ttl
+            ):
+                return self.__class__._ollama_cache_up, list(self.__class__._ollama_cache_models)
 
         try:
             with httpx.Client(timeout=0.45) as client:
@@ -164,18 +168,20 @@ class PrivacyRedactor:
                 if resp.status_code == 200:
                     data = resp.json()
                     models = [m.get("name", "") for m in data.get("models", [])]
-                    self.__class__._ollama_cache_ts = now
-                    self.__class__._ollama_cache_up = True
-                    self.__class__._ollama_cache_models = models
-                    self.__class__._ollama_cache_url = self.ollama_base_url
+                    with self.__class__._ollama_cache_lock:
+                        self.__class__._ollama_cache_ts = now
+                        self.__class__._ollama_cache_up = True
+                        self.__class__._ollama_cache_models = models
+                        self.__class__._ollama_cache_url = self.ollama_base_url
                     return True, models
         except Exception:
             pass
 
-        self.__class__._ollama_cache_ts = now
-        self.__class__._ollama_cache_up = False
-        self.__class__._ollama_cache_models = []
-        self.__class__._ollama_cache_url = self.ollama_base_url
+        with self.__class__._ollama_cache_lock:
+            self.__class__._ollama_cache_ts = now
+            self.__class__._ollama_cache_up = False
+            self.__class__._ollama_cache_models = []
+            self.__class__._ollama_cache_url = self.ollama_base_url
         return False, []
 
     def _extract_entities_with_ollama(self, text: str) -> Tuple[Dict[str, List[str]], bool]:

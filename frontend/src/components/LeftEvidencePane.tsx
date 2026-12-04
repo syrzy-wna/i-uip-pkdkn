@@ -138,9 +138,10 @@ export default function LeftEvidencePane({
     uploadedFile?.type.startsWith("image/") ||
     /\.(png|jpe?g|webp)$/i.test(uploadedFile?.name || "");
   const anyBusy = auditLoading || draftLoading || extractLoading;
+  const safeCases = Array.isArray(cases) ? cases : [];
 
   return (
-    <section className="mx-auto max-w-3xl rounded-2xl border border-slate-200 bg-white shadow-sm">
+    <section className="mx-auto max-w-5xl rounded-2xl border border-slate-200 bg-white shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 p-4 sm:p-5">
         <div>
           <h2 className="text-base font-extrabold text-slate-900">
@@ -198,13 +199,13 @@ export default function LeftEvidencePane({
                     onStartBlankCase();
                     return;
                   }
-                  const found = cases.find((c) => c.id === e.target.value);
+                  const found = safeCases.find((c) => c.id === e.target.value);
                   if (found) onSelectCase(found);
                 }}
                 className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-base font-semibold text-slate-800 focus:border-[#0f2744] focus:outline-none sm:text-sm"
               >
                 <option value="">-- Kes Baharu / Kosong --</option>
-                {cases.map((c) => (
+                {safeCases.map((c) => (
                   <option key={c.id} value={c.id}>
                     [{c.akta_utama}] {c.tajuk_kes.replace(/^Kes \d+:\s*/, "")}
                   </option>
@@ -411,7 +412,7 @@ export default function LeftEvidencePane({
               Catatan Fakta Kes
             </label>
             <div className="flex items-center gap-3 text-xs text-slate-500">
-              <span>{caseText.length.toLocaleString()} aksara</span>
+              <span>{caseText.length.toLocaleString()} huruf</span>
               {caseText.trim().length > 0 && (
                 <button
                   type="button"

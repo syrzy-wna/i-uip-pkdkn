@@ -116,19 +116,21 @@ export default function CaseRegistryModal({
     setNoIp((prev) => prev.replace(/^PK[DKB](?:-KN)?\/UIP\/\d+\//, `${pfx}/UIP/${num}/`));
   };
 
+  const safeCases = useMemo(() => (Array.isArray(cases) ? cases : []), [cases]);
+
   const filteredCases = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return cases.filter((c) => {
+    return safeCases.filter((c) => {
       if (aktaFilter !== "SEMUA" && c.akta_utama !== aktaFilter) return false;
       if (!q) return true;
       return (
-        c.tajuk_kes.toLowerCase().includes(q) ||
+        (c.tajuk_kes || "").toLowerCase().includes(q) ||
         (c.no_ip || "").toLowerCase().includes(q) ||
         (c.nama_okt || "").toLowerCase().includes(q) ||
         (c.nama_premis || "").toLowerCase().includes(q)
       );
     });
-  }, [cases, searchQuery, aktaFilter]);
+  }, [safeCases, searchQuery, aktaFilter]);
 
   if (!open) return null;
 
@@ -173,7 +175,7 @@ Kesalahan: ${kesalahan || "Sila nyatakan butiran kesalahan yang ditemui semasa p
         status_kes: "DALAM SIASATAN",
         case_text: formattedText,
       });
-      onCasesUpdated([created, ...cases]);
+      onCasesUpdated([created, ...safeCases]);
       onSelectCase(created);
       const pfx = deriveOfficePrefix(officer);
       setNoIp(`${pfx}/UIP/${akta.replace(/\D/g, "") || "852"}/${currentYear}/`);
@@ -199,7 +201,7 @@ Kesalahan: ${kesalahan || "Sila nyatakan butiran kesalahan yang ditemui semasa p
     setDeletingId(id);
     try {
       await deleteCaseRecord(id);
-      onCasesUpdated(cases.filter((c) => c.id !== id));
+      onCasesUpdated(safeCases.filter((c) => c.id !== id));
       setConfirmDeleteId(null);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Gagal memadam kes.");

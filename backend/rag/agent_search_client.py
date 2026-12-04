@@ -472,12 +472,20 @@ class AgentSearchClient:
         self._rank_client = rank_client
         self._search_client = search_client
         self._grounding_client = grounding_client
-        self._last_search_summary: str = ""
+        self._thread_local = threading.local()
         self._lock = threading.RLock()
 
     @property
+    def _last_search_summary(self) -> str:
+        return str(getattr(self._thread_local, "last_search_summary", "") or "")
+
+    @_last_search_summary.setter
+    def _last_search_summary(self, value: str) -> None:
+        self._thread_local.last_search_summary = str(value or "")
+
+    @property
     def last_search_summary(self) -> str:
-        """Teks ringkasan (`response.summary.summary_text`) daripada carian Engine terakhir."""
+        """Teks ringkasan (`response.summary.summary_text`) daripada carian Engine terakhir (thread-safe)."""
         return self._last_search_summary
 
     @property
@@ -730,7 +738,18 @@ class AgentSearchClient:
             }
 
         results_out: List[SearchCitationResult] = []
-        response = search_client.search(request=request, timeout=self.config.timeout_seconds)
+        try:
+            response = search_client.search(request=request, timeout=self.config.timeout_seconds)
+        except Exception as exc:
+            # Jika salah satu data store belum menanda `authority_tier` sebagai filterable, cuba sekali tanpa filter
+            if authority_filter and "invalid" in str(exc).lower() and "filter" in str(exc).lower():
+                if isinstance(request, dict):
+                    request["filter"] = ""
+                elif hasattr(request, "filter"):
+                    request.filter = ""
+                response = search_client.search(request=request, timeout=self.config.timeout_seconds)
+            else:
+                raise
 
         raw_summary = getattr(response, "summary", None)
         if raw_summary is None and hasattr(response, "_response"):
@@ -853,9 +872,21 @@ class AgentSearchClient:
             # Skor relevans (atau susunan kedudukan menurun jika model_scores tiada)
             score_raw = getattr(item, "model_scores", None)
             score = round(max(0.1, 1.0 - (rank_idx * 0.05)), 4)
-            if isinstance(score_raw, dict) and "relevance_score" in score_raw:
+            rel_entry = None
+            if isinstance(score_raw, dict):
+                rel_entry = score_raw.get("relevance_score")
+            elif score_raw is not None and hasattr(score_raw, "get"):
                 try:
-                    score = round(float(score_raw["relevance_score"]), 4)
+                    rel_entry = score_raw.get("relevance_score")
+                except Exception:
+                    rel_entry = None
+            if rel_entry is not None:
+                try:
+                    values_attr = getattr(rel_entry, "values", None)
+                    if values_attr is not None and len(values_attr) > 0:
+                        score = round(float(values_attr[0]), 4)
+                    else:
+                        score = round(float(rel_entry), 4)
                 except Exception:
                     pass
             elif chunk is not None:

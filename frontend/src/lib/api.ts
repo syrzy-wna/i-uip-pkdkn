@@ -63,13 +63,26 @@ async function fetchWithTimeout(
   timeoutMs = 20000
 ): Promise<Response> {
   const controller = new AbortController();
+  const externalSignal = init.signal;
+  const onExternalAbort = () => controller.abort();
+  if (externalSignal) {
+    if (externalSignal.aborted) {
+      controller.abort();
+    } else {
+      externalSignal.addEventListener("abort", onExternalAbort, { once: true });
+    }
+  }
   const timer = globalThis.setTimeout(() => controller.abort(), timeoutMs);
   try {
     return await fetch(url, { ...init, signal: controller.signal });
   } catch (err) {
-    if (err instanceof DOMException && err.name === "AbortError") {
-      throw new Error(
-        "Semakan mengambil masa melebihi had masa. Jika anda menggunakan Semakan Mendalam AI, sila cuba semula atau ringkaskan soalan."
+    const isAbort =
+      (err instanceof DOMException && err.name === "AbortError") ||
+      (err instanceof Error && err.name === "AbortError");
+    if (isAbort) {
+      throw new ApiError(
+        "Permintaan mengambil masa terlalu lama. Sila cuba semula sebentar lagi.",
+        408
       );
     }
     if (typeof navigator !== "undefined" && navigator.onLine === false) {
@@ -82,6 +95,9 @@ async function fetchWithTimeout(
     );
   } finally {
     globalThis.clearTimeout(timer);
+    if (externalSignal) {
+      externalSignal.removeEventListener("abort", onExternalAbort);
+    }
   }
 }
 
@@ -119,17 +135,17 @@ async function parseJsonOrThrow<T>(res: Response): Promise<T> {
 
   if (!res.ok) {
     notifySessionExpiredIfNeeded(res.status, res.url || "");
-    let msg = `Sistem menghadapi gangguan sementara (Kod ${res.status}). Sila cuba sebentar lagi.`;
+    let msg = `Sistem ada gangguan sementara (Kod ${res.status}). Sila cuba sebentar lagi.`;
     if (res.status === 413) {
       msg = "Saiz fail melebihi had maksimum 15 MB. Sila kecilkan saiz fail dan cuba semula.";
     } else if (res.status === 504) {
-      msg = "Pemprosesan mengambil masa terlalu lama (Ralat 504). Sila cuba semula sebentar lagi.";
+      msg = "Permintaan mengambil masa terlalu lama (Ralat 504). Sila cuba semula sebentar lagi.";
     } else if (res.status === 502 || res.status === 503) {
       msg = "Perkhidmatan AI sedang sibuk buat sementara waktu. Sila cuba semula dalam beberapa saat.";
     } else if (res.status === 429) {
-      msg = "Had capaian sementara telah dicapai. Sila tunggu sebentar dan cuba semula.";
+      msg = "Terlalu banyak permintaan dalam masa singkat. Sila tunggu seminit dan cuba semula.";
     } else if (res.status >= 500) {
-      msg = `Sistem mengalami ralat dalaman (Kod ${res.status}). Sila cuba semula sebentar lagi.`;
+      msg = `Sistem ada masalah sementara (Kod ${res.status}). Sila cuba semula sebentar lagi.`;
     } else if (parsed && typeof parsed.detail === "string" && parsed.detail.trim()) {
       msg = parsed.detail;
     } else if (parsed && Array.isArray(parsed.detail)) {
@@ -152,7 +168,7 @@ async function parseJsonOrThrow<T>(res: Response): Promise<T> {
     return parsed as T;
   }
   throw new ApiError(
-    "Sistem gagal memproses maklum balas daripada perkhidmatan. Sila cuba semula sebentar lagi.",
+    "Sistem gagal membaca jawapan daripada pelayan. Sila cuba semula sebentar lagi.",
     res.status
   );
 }
@@ -543,17 +559,40 @@ function extractFilenameFromDisposition(disposition: string | null, fallback: st
 }
 
 async function throwBlobResponseError(res: Response, fallbackMsg: string): Promise<never> {
+  notifySessionExpiredIfNeeded(res.status, res.url || "");
+  if (res.status === 413) {
+    throw new ApiError("Saiz fail melebihi had maksimum 15 MB.", res.status);
+  }
+  if (res.status === 429) {
+    throw new ApiError("Terlalu banyak permintaan dalam masa singkat. Sila tunggu sebentar.", res.status);
+  }
+  if (res.status === 504) {
+    throw new ApiError("Permintaan mengambil masa terlalu lama (Ralat 504). Sila cuba semula.", res.status);
+  }
+  if (res.status === 502 || res.status === 503) {
+    throw new ApiError("Pelayan sedang sibuk buat sementara waktu. Sila cuba sebentar lagi.", res.status);
+  }
   const rawText = await res.text().catch(() => "");
+  let parsed: Record<string, unknown> | null = null;
   if (rawText) {
     try {
-      const parsed = JSON.parse(rawText) as { detail?: string; message?: string };
-      if (parsed.detail) throw new Error(parsed.detail);
-      if (parsed.message) throw new Error(parsed.message);
-    } catch (err) {
-      if (err instanceof Error && err.message !== rawText) throw err;
+      parsed = JSON.parse(rawText) as Record<string, unknown>;
+    } catch {
+      parsed = null;
     }
   }
-  throw new Error(`${fallbackMsg} (${res.status})`);
+  if (parsed) {
+    if (typeof parsed.detail === "string" && parsed.detail.trim()) {
+      throw new ApiError(parsed.detail, res.status);
+    }
+    if (Array.isArray(parsed.detail)) {
+      throw new ApiError("Maklumat permintaan tidak lengkap atau tidak sah.", res.status);
+    }
+    if (typeof parsed.message === "string" && parsed.message.trim()) {
+      throw new ApiError(parsed.message, res.status);
+    }
+  }
+  throw new ApiError(`${fallbackMsg} (${res.status})`, res.status);
 }
 
 function triggerBrowserBlobDownload(blob: Blob, filename: string): void {
@@ -669,7 +708,7 @@ export async function fetchDevVaultFilePreviewUrl(
     45000
   );
   if (!res.ok) {
-    await throwBlobResponseError(res, "Gagal memuatkan pratonton imej");
+    await throwBlobResponseError(res, "Gagal memaparkan gambar");
   }
   const blob = await res.blob();
   return {
@@ -709,7 +748,7 @@ export async function exportDevVaultBundle(params: {
     65000
   );
   if (!res.ok) {
-    await throwBlobResponseError(res, "Gagal mengeksport pakej dokumentasi Arkib Dev");
+    await throwBlobResponseError(res, "Gagal memuat turun pakej Arkib Dev");
   }
   const blob = await res.blob();
   const stamp = new Date().toISOString().slice(0, 10);

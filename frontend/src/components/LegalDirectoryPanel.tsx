@@ -1330,7 +1330,7 @@ export default function LegalDirectoryPanel({
                 </span>
               </div>
 
-              <div className="max-h-[720px] space-y-2 overflow-y-auto pr-1">
+              <div className="space-y-2 lg:max-h-[72vh] lg:overflow-y-auto lg:pr-1">
                 {filteredOffences.length === 0 ? (
                   <div className="rounded-2xl border border-slate-200 bg-white p-6 text-center text-xs text-slate-500">
                     Tiada kesalahan ditemui untuk tapisan ini. Cuba ubah carian atau penapis.
@@ -1488,13 +1488,16 @@ export default function LegalDirectoryPanel({
                       "AKTA_56",
                       "AKTA_611",
                     ]);
-                    const coreKkm = snapshot.statutes_registry.filter(
+                    const regs = Array.isArray(snapshot.statutes_registry)
+                      ? snapshot.statutes_registry
+                      : [];
+                    const coreKkm = regs.filter(
                       (st) => st.status === "BERKUAT_KUASA" && !crossStatuteIds.has(st.statute_id)
                     );
-                    const crossRef = snapshot.statutes_registry.filter(
+                    const crossRef = regs.filter(
                       (st) => st.status === "BERKUAT_KUASA" && crossStatuteIds.has(st.statute_id)
                     );
-                    const repealed = snapshot.statutes_registry.filter(
+                    const repealed = regs.filter(
                       (st) => st.status !== "BERKUAT_KUASA"
                     );
                     return (
@@ -1593,7 +1596,7 @@ export default function LegalDirectoryPanel({
           ) : (
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
               {/* Lajur Kiri: Senarai Bahagian & Seksyen */}
-              <div className="max-h-[680px] space-y-3 overflow-y-auto pr-1 lg:col-span-5">
+              <div className="space-y-3 lg:col-span-5 lg:max-h-[72vh] lg:overflow-y-auto lg:pr-1">
                 {groupedSectionsByPart.length === 0 ? (
                   <div className="space-y-2.5 rounded-2xl border border-slate-200 bg-white p-6 text-center text-xs text-slate-600">
                     <p className="font-bold text-slate-800">
@@ -1806,7 +1809,10 @@ export default function LegalDirectoryPanel({
           </div>
 
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            {snapshot.repealed_and_blocked_provisions.map((rep) => (
+            {(Array.isArray(snapshot.repealed_and_blocked_provisions)
+              ? snapshot.repealed_and_blocked_provisions
+              : []
+            ).map((rep) => (
               <div
                 key={rep.provision_id}
                 className="rounded-2xl border border-rose-200 border-l-4 border-l-rose-600 bg-rose-50/35 p-4 text-xs"
@@ -2125,7 +2131,10 @@ export default function LegalDirectoryPanel({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200">
-                    {snapshot.master_offences_matrix.map((off) => (
+                    {(Array.isArray(snapshot.master_offences_matrix)
+                      ? snapshot.master_offences_matrix
+                      : []
+                    ).map((off) => (
                       <tr key={off.offence_id} className="hover:bg-slate-50">
                         <td className="p-2 font-mono font-bold text-slate-900">
                           {off.offence_id}
