@@ -5,6 +5,10 @@ export const metadata: Metadata = {
   title: "i-UIP Nerus | Unit Inspektorat & Perundangan KKM",
   description:
     "Sistem pintar penguatkuasaan, Kertas Siasatan & pendakwaan Unit Inspektorat & Perundangan (UIP) KKM untuk Pegawai Penguat Kuasa Kesihatan Awam seluruh Malaysia (Pembangun: g.dev/syrzy).",
+  robots: {
+    index: false,
+    follow: false,
+  },
 };
 
 export const viewport: Viewport = {

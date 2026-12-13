@@ -15,6 +15,7 @@ import json
 import logging
 import re
 import threading
+import time
 from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from typing import Any, Dict, List, Optional
@@ -42,6 +43,98 @@ except Exception:
     genai = None  # type: ignore
     genai_types = None  # type: ignore
     GENAI_SDK_AVAILABLE = False
+
+
+_GEMINI_CIRCUIT_LOCK = threading.RLock()
+_GEMINI_CIRCUIT_TTL_SECONDS = 300.0
+_GEMINI_CIRCUIT_STATE: Dict[str, Any] = {
+    "open_until": 0.0,
+    "kind": "",
+    "detail": "",
+}
+
+
+def classify_gemini_exception(exc: Exception) -> str:
+    """Mengelaskan ralat API Gemini dengan membezakan HTTP 402 (kredit habis) daripada 429 & 401/403."""
+    code = getattr(exc, "code", None) or getattr(exc, "status_code", None)
+    status = str(getattr(exc, "status", "") or "").upper()
+    msg = f"{type(exc).__name__} {status} {exc}".lower()
+    if code == 402 or any(
+        tok in msg
+        for tok in (" 402", "402 ", "prepayment", "credits are depleted", "payment_required", "billing")
+    ):
+        return "billing_402"
+    if code in (401, 403) or any(
+        tok in msg
+        for tok in ("401", "403", "api_key_invalid", "api key not valid", "permission_denied", "unauthorized", "permissiondenied")
+    ):
+        return "auth_401_403"
+    if code == 429 or "429" in msg or "ratelimit" in msg or "rate_limit" in msg or "resource_exhausted" in msg or "quota" in msg:
+        return "rate_limit_429"
+    if any(tok in msg for tok in ("apitimeouterror", "timeoutexception", "timed out", "504", "deadline_exceeded")):
+        return "timeout"
+    if any(tok in msg for tok in ("apiconnectionerror", "connecterror", "network", "dns")):
+        return "network"
+    return "other"
+
+
+def trip_gemini_circuit(
+    kind: str,
+    detail: str = "",
+    ttl_seconds: float = _GEMINI_CIRCUIT_TTL_SECONDS,
+) -> None:
+    """Membuka pemutus litar Gemini proses-global bagi ralat kekal (402/401/403) supaya panggilan tidak berulang 5-6 kali."""
+    if kind not in ("billing_402", "auth_401_403"):
+        return
+    with _GEMINI_CIRCUIT_LOCK:
+        _GEMINI_CIRCUIT_STATE["open_until"] = time.monotonic() + max(10.0, float(ttl_seconds))
+        _GEMINI_CIRCUIT_STATE["kind"] = kind
+        _GEMINI_CIRCUIT_STATE["detail"] = str(detail or "")[:200]
+
+
+def reset_gemini_circuit() -> None:
+    """Menetapkan semula pemutus litar Gemini (cth. selepas admin kemas kini kunci API dalam /api/settings)."""
+    with _GEMINI_CIRCUIT_LOCK:
+        _GEMINI_CIRCUIT_STATE["open_until"] = 0.0
+        _GEMINI_CIRCUIT_STATE["kind"] = ""
+        _GEMINI_CIRCUIT_STATE["detail"] = ""
+
+
+def get_gemini_circuit_status() -> Dict[str, Any]:
+    """Mengembalikan status pemutus litar Gemini semasa."""
+    now = time.monotonic()
+    with _GEMINI_CIRCUIT_LOCK:
+        open_until = float(_GEMINI_CIRCUIT_STATE.get("open_until") or 0.0)
+        if open_until > now:
+            return {
+                "open": True,
+                "kind": str(_GEMINI_CIRCUIT_STATE.get("kind") or ""),
+                "detail": str(_GEMINI_CIRCUIT_STATE.get("detail") or ""),
+                "retry_after_s": max(1, int(round(open_until - now))),
+            }
+        return {"open": False, "kind": "", "detail": "", "retry_after_s": 0}
+
+
+def friendly_gemini_circuit_message(kind: str) -> str:
+    if kind == "billing_402":
+        return (
+            "Kredit perkhidmatan AI (Google AI Studio) telah habis buat sementara waktu. "
+            "Sila maklumkan pentadbir sistem untuk menambah kredit AI; buat masa ini sistem memaparkan rujukan asas akta."
+        )
+    if kind == "auth_401_403":
+        return (
+            "Tetapan semakan AI perlu disemak oleh pentadbir sistem. "
+            "Buat masa ini, jawapan dipaparkan mengikut Panduan Akta Rasmi."
+        )
+    if kind == "rate_limit_429":
+        return (
+            "Perkhidmatan AI sedang sibuk buat sementara waktu. "
+            "Jawapan dipaparkan mengikut Panduan Akta Rasmi — sila cuba semula dalam 1 minit."
+        )
+    return (
+        "Semakan mendalam AI tidak dapat dicapai buat sementara waktu. "
+        "Jawapan dipaparkan mengikut Panduan Akta Rasmi — anda boleh cuba semula sebentar lagi."
+    )
 
 
 class _EvidenceSchema(BaseModel):
@@ -261,6 +354,7 @@ class UIPModelRouter:
         self.redactor.ollama_base_url = settings.ollama_base_url.rstrip("/")
         self.redactor.ollama_model = settings.ollama_model
         PrivacyRedactor.invalidate_ollama_cache()
+        reset_gemini_circuit()
 
         new_genai = None
         new_decision = None
@@ -334,7 +428,14 @@ class UIPModelRouter:
                 "multimodal_model": settings.multimodal_model,
                 "reasoning_model": settings.reasoning_model,
                 "standard_fallback_model": settings.standard_fallback_model,
-                "mode": "gemini-aktif" if self._genai_client else "enjin-statutori-tempatan",
+                "mode": (
+                    "pemutus-litar-aktif"
+                    if get_gemini_circuit_status()["open"]
+                    else ("gemini-aktif" if self._genai_client else "enjin-statutori-tempatan")
+                ),
+                "circuit_open": get_gemini_circuit_status()["open"],
+                "circuit_reason": get_gemini_circuit_status()["kind"],
+                "circuit_retry_after_s": get_gemini_circuit_status()["retry_after_s"],
             },
             "rag": {
                 "engine": self.rag_store.engine_name,
@@ -370,32 +471,28 @@ class UIPModelRouter:
 
     @staticmethod
     def _classify_friendly_ai_error(attempt_errors: List[str]) -> str:
-        """Menukar ralat teknikal kepada mesej Bahasa Melayu yang jelas untuk PPKP."""
+        """Menukar ralat teknikal kepada mesej Bahasa Melayu yang jelas untuk PPKP (bezakan 402 vs 429 vs 401/403)."""
         joined = " ".join(attempt_errors).lower()
+        if any(
+            tok in joined
+            for tok in ("billing_402", " 402", "402 ", "prepayment", "credits are depleted", "payment_required")
+        ):
+            return friendly_gemini_circuit_message("billing_402")
         if any(tok in joined for tok in ("apitimeouterror", "timeoutexception", "timed out", "504", "deadline_exceeded")):
             return (
                 "Pelayan AI mengambil masa terlalu lama untuk membalas. "
                 "Jawapan dipaparkan mengikut Panduan Akta Rasmi — sila tekan 'Cuba Semula AI' sebentar lagi."
             )
-        if any(tok in joined for tok in ("429", "ratelimit", "resource_exhausted", "quota")):
-            return (
-                "Perkhidmatan AI sedang sibuk buat sementara waktu. "
-                "Jawapan dipaparkan mengikut Panduan Akta Rasmi — sila cuba semula dalam 1 minit."
-            )
-        if any(tok in joined for tok in ("401", "403", "api_key", "permissiondenied", "authentication")):
-            return (
-                "Tetapan semakan AI perlu disemak oleh pentadbir sistem. "
-                "Buat masa ini, jawapan dipaparkan mengikut Panduan Akta Rasmi."
-            )
+        if any(tok in joined for tok in ("429", "ratelimit", "rate_limit", "resource_exhausted", "quota")):
+            return friendly_gemini_circuit_message("rate_limit_429")
+        if any(tok in joined for tok in ("auth_401_403", "401", "403", "api_key", "permissiondenied", "permission_denied", "authentication", "unauthorized")):
+            return friendly_gemini_circuit_message("auth_401_403")
         if any(tok in joined for tok in ("apiconnectionerror", "connecterror", "network", "dns")):
             return (
                 "Sambungan ke perkhidmatan AI terganggu buat sementara waktu. "
                 "Jawapan dipaparkan mengikut Panduan Akta Rasmi."
             )
-        return (
-            "Semakan mendalam AI tidak dapat dicapai buat sementara waktu. "
-            "Jawapan dipaparkan mengikut Panduan Akta Rasmi — anda boleh cuba semula sebentar lagi."
-        )
+        return friendly_gemini_circuit_message("other")
 
     @staticmethod
     def _build_generate_content_config(
@@ -473,7 +570,10 @@ class UIPModelRouter:
                 return self._parse_json_payload(text), f"{model_name} (Interactions API)"
             attempt_errors.append(f"{model_name} (Interactions): output kosong")
         except Exception as exc:
-            msg = f"{model_name} (Interactions): {type(exc).__name__} - {str(exc)[:140]}"
+            err_kind = classify_gemini_exception(exc)
+            if err_kind in ("billing_402", "auth_401_403"):
+                trip_gemini_circuit(err_kind, str(exc)[:180])
+            msg = f"{model_name} (Interactions) [{err_kind}]: {type(exc).__name__} - {str(exc)[:140]}"
             attempt_errors.append(msg)
             logger.warning("Gemini %s", msg)
         return None
@@ -530,7 +630,10 @@ class UIPModelRouter:
                     raise
             attempt_errors.append(f"{model_name} (Gemini API): output kosong")
         except Exception as exc:
-            msg = f"{model_name} (Gemini API): {type(exc).__name__} - {str(exc)[:140]}"
+            err_kind = classify_gemini_exception(exc)
+            if err_kind in ("billing_402", "auth_401_403"):
+                trip_gemini_circuit(err_kind, str(exc)[:180])
+            msg = f"{model_name} (Gemini API) [{err_kind}]: {type(exc).__name__} - {str(exc)[:140]}"
             attempt_errors.append(msg)
             logger.warning("Gemini %s", msg)
         return None
@@ -543,6 +646,11 @@ class UIPModelRouter:
         return any(
             k in last
             for k in (
+                "billing_402",
+                "auth_401_403",
+                "402",
+                "prepayment",
+                "credits are depleted",
                 "401",
                 "403",
                 "api_key_invalid",
@@ -562,11 +670,16 @@ class UIPModelRouter:
         prefer_fast_gc: bool = False,
         max_output_tokens: Optional[int] = None,
     ) -> tuple[Optional[Dict[str, Any]], str]:
-        """Menjana JSON berstruktur dengan laluan pantas (~15s) atau fallback berhad yang tahan ralat."""
+        """Menjana JSON berstruktur dengan laluan pantas (~15s), pemutus litar 402/401/403, atau fallback berhad yang tahan ralat."""
         if not self._genai_client:
             self._last_ai_error = (
                 "Bantuan AI belum diaktifkan oleh pentadbir sistem. Buat masa ini, jawapan dipaparkan mengikut Panduan Akta Rasmi."
             )
+            return None, "semakan-akta-tempatan"
+
+        circ = get_gemini_circuit_status()
+        if circ["open"]:
+            self._last_ai_error = friendly_gemini_circuit_message(circ["kind"])
             return None, "semakan-akta-tempatan"
 
         self._last_ai_error = None
@@ -734,7 +847,7 @@ class UIPModelRouter:
     ) -> tuple[Optional[List[Dict[str, Any]]], str]:
         """Menjalankan gemini-decision-1 melalui Decisions API v1beta apabila API key aktif."""
         decision_client = self._resolve_decision_client()
-        if not decision_client:
+        if not decision_client or get_gemini_circuit_status()["open"]:
             return None, "Semakan Akta KKM"
 
         cache_sig = hashlib.sha256(
@@ -808,6 +921,9 @@ class UIPModelRouter:
                     self._decision_cache[cache_sig] = ([dict(item) for item in formatted], f"{settings.decision_model} (Decisions API)")
                 return formatted, f"{settings.decision_model} (Decisions API)"
         except Exception as exc:
+            err_kind = classify_gemini_exception(exc)
+            if err_kind in ("billing_402", "auth_401_403"):
+                trip_gemini_circuit(err_kind, str(exc)[:180])
             logger.warning("Decisions API fallback ke enjin tempatan (%s): %s", type(exc).__name__, str(exc)[:140])
 
         return None, "Enjin Semakan Statutori KKM"
@@ -817,6 +933,7 @@ class UIPModelRouter:
         question: str,
         conversation_history: Optional[List[Dict[str, str]]] = None,
         akta_hint: str = "Semua",
+        candidate_qa_question: Optional[str] = None,
     ) -> Dict[str, Any]:
         """Penghala luar talian deterministik untuk akta utama, pertukaran topik susulan, dan keperluan AI mendalam."""
         q_clean = re.sub(r"\s+", " ", (question or "").strip())
@@ -830,7 +947,14 @@ class UIPModelRouter:
         def _detect_act(txt_low: str) -> str:
             if not txt_low:
                 return ""
-            if any(k in txt_low for k in ("akta 852", "852", "vape", "rokok", "tembakau", "nikotin", "shisha", "cerut", "kabinet legap", "tanda larangan merokok", "merokok", "hisap", "257/2024", "258/2024", "259/2024", "260/2024")):
+            if any(
+                k in txt_low
+                for k in (
+                    "akta 852", "852", "vape", "rokok", "tembakau", "nikotin", "shisha", "cerut",
+                    "kabinet legap", "tanda larangan merokok", "merokok", "hisap", "menghisap",
+                    "257/2024", "258/2024", "259/2024", "260/2024", "pondok pengawal", "pagar masjid",
+                )
+            ):
                 return "Akta 852"
             if any(k in txt_low for k in ("akta 154", "154", "aedes", "jentik", "larva", "denggi", "fogging", "semburan kabus", "abate")):
                 return "Akta 154"
@@ -838,7 +962,15 @@ class UIPModelRouter:
                 return "Akta 342"
             if any(k in txt_low for k in ("akta 574", "574", "kanun keseksaan", "halang ppkp", "ugut", "serang ppkp", "penyamaran", "palsu", "s.186", "s.353", "s.506")):
                 return "Akta 574"
-            if any(k in txt_low for k in ("akta 281", "281", "ppkm", "ppm 1985", "makanan", "minuman", "restoran", "kafeteria", "kafe", "gerai", "dapur", "tikus", "lipas", "tifoid", "slpm", "fosim", "bkkm", "import", "borong", "thailand", "label", "pelabelan", "tin kemek", "berkarat", "luput", "racun perosak", "mrl", "codex", "makmal", "mkkm", "mka", "sampel makanan", "ais")):
+            if any(
+                k in txt_low
+                for k in (
+                    "akta 281", "281", "ppkm", "ppm 1985", "makanan", "minuman", "restoran", "kafeteria", "kafe",
+                    "gerai", "dapur", "tikus", "lipas", "lalat", "tifoid", "slpm", "fosim", "bkkm", "import",
+                    "borong", "thailand", "label", "pelabelan", "tin kemek", "berkarat", "luput", "racun perosak",
+                    "mrl", "codex", "makmal", "mkkm", "mka", "sampel makanan", "ais", "lesen premis", "kedai makan",
+                )
+            ):
                 return "Akta 281"
             if any(k in txt_low for k in ("akta 593", "ktj", "akta 388", "hari bersih", "akta 92", "mahkamah", "akta 344", "akta 56", "90a", "akta 611")):
                 return "Akta Lain"
@@ -929,6 +1061,8 @@ class UIPModelRouter:
             "is_followup_score": is_followup_score,
             "need_deep_ai": need_deep_ai,
             "need_deep_ai_score": need_deep_ai_score,
+            "is_same_legal_question": False,
+            "is_same_legal_question_score": 0.0,
             "model_used": "penghala-tempatan-uip",
             "used_cloud_decision": False,
         }
@@ -938,17 +1072,21 @@ class UIPModelRouter:
         question: str,
         conversation_history: Optional[List[Dict[str, str]]] = None,
         akta_hint: str = "Semua",
+        candidate_qa_question: Optional[str] = None,
+        candidate_qa_answer_summary: Optional[str] = None,
     ) -> Dict[str, Any]:
-        """Menghala soalan Tanya Pakar menggunakan `gemini-decision-1` (~200ms, 3 keputusan serentak)."""
+        """Menghala soalan Tanya Pakar menggunakan `gemini-decision-1` (~200ms, 3-4 keputusan serentak termasuk pengesahan semantik Q&A)."""
         q_clean = re.sub(r"\s+", " ", (question or "").strip())
         valid_hist: List[Dict[str, str]] = [
             {"role": str(h.get("role") or "user").strip().lower(), "content": str(h.get("content") or "").strip()}
             for h in (conversation_history or [])
             if isinstance(h, dict) and str(h.get("content") or "").strip()
         ]
+        cand_q_clean = re.sub(r"\s+", " ", (candidate_qa_question or "").strip())
+        cand_ans_clean = re.sub(r"\s+", " ", (candidate_qa_answer_summary or "").strip())
         decision_client = self._resolve_decision_client()
-        if not q_clean or decision_client is None:
-            return self._route_advisor_query_offline(q_clean, valid_hist, akta_hint)
+        if not q_clean or decision_client is None or get_gemini_circuit_status()["open"]:
+            return self._route_advisor_query_offline(q_clean, valid_hist, akta_hint, cand_q_clean)
 
         try:
             safe_q = self.redactor.redact(q_clean, use_ollama=False, redact_moh_emails=True).redacted_text
@@ -969,8 +1107,16 @@ class UIPModelRouter:
                 hist_lines.append(f"- {role_lbl}: {safe_c}")
             hist_snippet = "\n".join(hist_lines)
 
+        cand_block = ""
+        if cand_q_clean:
+            cand_block = (
+                f"\n\nCALON REKOD Q&A TERDAHULU:\n"
+                f"Soalan calon: {cand_q_clean[:400]}"
+                + (f"\nRingkasan jawapan calon: {cand_ans_clean[:280]}" if cand_ans_clean else "")
+            )
+
         cache_sig = hashlib.sha256(
-            f"{settings.decision_model}|{akta_hint}|{safe_q}|{hist_snippet}".encode("utf-8")
+            f"{settings.decision_model}|{akta_hint}|{safe_q}|{hist_snippet}|{cand_q_clean[:400]}".encode("utf-8")
         ).hexdigest()
         with self._client_lock:
             cached = self._advisor_route_cache.get(cache_sig)
@@ -980,10 +1126,10 @@ class UIPModelRouter:
         shared_input = (
             f"PETUNJUK AKTA PENGGUNA: {akta_hint or 'Semua'}\n\n"
             f"SEJARAH PERBUALAN TERDAHULU:\n{hist_snippet}\n\n"
-            f"SOALAN SEMASA PPKP:\n{safe_q}"
+            f"SOALAN SEMASA PPKP:\n{safe_q}{cand_block}"
         )
         akta_choices = ("Akta 852", "Akta 281", "Akta 154", "Akta 342", "Akta 574", "Akta Lain")
-        questions_payload = {
+        questions_payload: Dict[str, Any] = {
             "akta_utama": {
                 "type": "choice",
                 "instructions": (
@@ -996,7 +1142,7 @@ class UIPModelRouter:
                     "Akta 154": "Akta Pemusnahan Serangga Pembawa Penyakit 1975, pembiakan Aedes, jentik-jentik/larva nyamuk, semburan kabus (fogging), perintah S.8 atau S.13.",
                     "Akta 342": "Akta Pencegahan dan Pengawalan Penyakit Berjangkit 1988, Tibi/TB/PTB, COVID-19, HFMD/Taska, kuarantin, kes penyakit berjangkit atau perintah pengasingan.",
                     "Akta 574": "Kanun Keseksaan: menghalang tugas penjawat awam/PPKP (S.186), ugutan jenayah (S.189/S.506), serangan (S.353), penyamaran (S.170), pemalsuan dokumen/sijil.",
-                    "Akta Lain": "Akta tatacara/sokongan lain seperti KTJ [Akta 593], Akta Tafsiran [Akta 388], Akta Mahkamah Rendah [Akta 92], Akta Keterangan [Akta 56], Akta Polis [Akta 344], Akta Kanak-Kanak [Akta 611] atau kes luar bidang kuasa di atas.",
+                    "Akta Lain": "Akta tatacara/sokongan lain seperti KTJ [Akta 593], Akta Tafsiran [Akta 388], Akta Mahkamah Rendah [Akta 92], Akta Keterangan [Akta 56], Akta Polis [Akta 344], Akta Kanak-Kanak [Akta 611] atau kes luar bidang kuasa di atas (termasuk lesen perniagaan PBT Akta 171).",
                 },
             },
             "is_followup": {
@@ -1022,6 +1168,26 @@ class UIPModelRouter:
                 },
             },
         }
+        if cand_q_clean:
+            questions_payload["is_same_legal_question"] = {
+                "type": "noul",
+                "instructions": (
+                    "Adakah CALON REKOD Q&A TERDAHULU membincangkan kes undang-undang yang 100% SETARA dari segi "
+                    "fakta utama, peranan pelaku/umur, lokasi/sempadan, agensi/lesen, nombor seksyen/peraturan/ujian, "
+                    "dan persoalan hukum supaya jawapan calon itu tepat dan selamat digunakan terus untuk SOALAN SEMASA PPKP?"
+                ),
+                "criteria": {
+                    "true_description": (
+                        "Kedua-dua soalan hanyalah parafrasa berbeza perkataan untuk kes undang-undang yang sama 100% "
+                        "(pelaku sama, umur/kategori OBD vs dewasa sama, lokasi & jarak sempadan sama, tindakan & seksyen sama)."
+                    ),
+                    "false_description": (
+                        "Sebarang perbezaan fakta kritikal: umur atau peranan pelaku berbeza (pengawal dewasa vs pelajar OBD, budak menjual rokok vs menjual kepada budak), "
+                        "lokasi atau sempadan jarak berbeza (pagar masjid vs sekolah, dalam bangunan vs luar 3 meter), jenis lesen/agensi berbeza (lesen PBT vs FoSIM), "
+                        "nombor peraturan/seksyen/ujian makmal berbeza, atau soalan semasa mempunyai nuansa/syarat baharu."
+                    ),
+                },
+            }
 
         try:
             resp = decision_client.decisions.create(
@@ -1061,6 +1227,14 @@ class UIPModelRouter:
             deep_score = round(min(0.99, max(0.01, deep_score)), 4)
             need_deep_ai = deep_score >= 0.60
 
+            same_qa_score = 0.0
+            is_same_qa = False
+            if cand_q_clean:
+                same_ans = answers.get("is_same_legal_question")
+                if same_ans is not None:
+                    same_qa_score = round(min(0.99, max(0.01, float(_get_field(same_ans, "noul", 0.0) or 0.0))), 4)
+                    is_same_qa = same_qa_score >= 0.88
+
             routed = {
                 "akta_utama": resolved_act,
                 "akta_confidence": round(min(0.99, max(0.01, akta_conf)), 4),
@@ -1069,6 +1243,8 @@ class UIPModelRouter:
                 "is_followup_score": follow_score if valid_hist else 0.01,
                 "need_deep_ai": need_deep_ai,
                 "need_deep_ai_score": deep_score,
+                "is_same_legal_question": is_same_qa,
+                "is_same_legal_question_score": same_qa_score,
                 "model_used": f"{settings.decision_model} (Decisions API)",
                 "used_cloud_decision": True,
             }
@@ -1078,8 +1254,11 @@ class UIPModelRouter:
                 self._advisor_route_cache[cache_sig] = dict(routed)
             return routed
         except Exception as exc:
+            err_kind = classify_gemini_exception(exc)
+            if err_kind in ("billing_402", "auth_401_403"):
+                trip_gemini_circuit(err_kind, str(exc)[:180])
             logger.warning("Penghala Decisions API fallback ke tempatan (%s): %s", type(exc).__name__, str(exc)[:140])
-            return self._route_advisor_query_offline(q_clean, valid_hist, akta_hint)
+            return self._route_advisor_query_offline(q_clean, valid_hist, akta_hint, cand_q_clean)
 
     @staticmethod
     def _find_evidence_line(text: str, keywords: List[str]) -> str:

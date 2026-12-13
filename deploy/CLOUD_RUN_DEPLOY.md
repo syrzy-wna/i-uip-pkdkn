@@ -29,13 +29,13 @@ Jalankan arahan berikut di folder akar projek (`projek uip/`):
 ```bash
 gcloud config set project gen-lang-client-0742709224
 
-gcloud run deploy iuip-nerus \
+gcloud run deploy i-uip-pkdkn \
   --source . \
   --region asia-southeast1 \
   --platform managed \
   --allow-unauthenticated \
   --port 8080 \
-  --memory 1Gi \
+  --memory 4Gi \
   --cpu 1 \
   --timeout 180 \
   --set-env-vars "GEMINI_API_KEY=KUNCI_GEMINI_ANDA,GOOGLE_CLIENT_ID=290203327893-b7f42feigfscdd4rfo1eh1a3n5age7ev.apps.googleusercontent.com,DATABASE_URL=POSTGRESQL_URL_ANDA"

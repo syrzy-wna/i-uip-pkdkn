@@ -16,35 +16,48 @@ envsubst '${PORT}' < /app/deploy/nginx.conf.template > /tmp/nginx.conf
 python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000 --workers 1 &
 BACKEND_PID=$!
 
-# 2. Hidupkan Frontend Next.js Standalone pada 127.0.0.1:3000
-PORT=3000 HOSTNAME=127.0.0.1 node /app/frontend/server.js &
+# 2. Hidupkan Frontend Next.js Standalone pada 127.0.0.1:3000 dengan had memori V8 terkawal
+PORT=3000 HOSTNAME=127.0.0.1 NODE_OPTIONS="--max-old-space-size=256" node /app/frontend/server.js &
 FRONTEND_PID=$!
 
 # Pastikan proses ditutup bersih jika container dihentikan
 cleanup() {
     kill "$BACKEND_PID" "$FRONTEND_PID" "${NGINX_PID:-}" 2>/dev/null || true
+    wait "$BACKEND_PID" "$FRONTEND_PID" "${NGINX_PID:-}" 2>/dev/null || true
 }
 trap cleanup EXIT INT TERM
 
-# Tunggu Backend FastAPI (/healthz) & Frontend Next.js siap mendengar (elak 502 cold-start)
+# Tunggu Backend FastAPI (/healthz) & Frontend Next.js siap mendengar (elak 502 cold-start; fail-fast jika gagal)
 python - <<'PY'
-import socket, time, urllib.request
+import socket, sys, time, urllib.request
 
 deadline = time.time() + 60
+backend_ready = False
 while time.time() < deadline:
     try:
         with urllib.request.urlopen("http://127.0.0.1:8000/healthz", timeout=2) as resp:
             if resp.status == 200:
+                backend_ready = True
                 break
     except Exception:
         time.sleep(0.3)
 
+if not backend_ready:
+    print("RALAT: Backend FastAPI tidak bersedia dalam 60 saat.", file=sys.stderr)
+    sys.exit(1)
+
+frontend_ready = False
 while time.time() < deadline:
     try:
         with socket.create_connection(("127.0.0.1", 3000), timeout=1):
+            frontend_ready = True
             break
     except OSError:
         time.sleep(0.25)
+
+if not frontend_ready:
+    print("RALAT: Frontend Next.js tidak bersedia dalam 60 saat.", file=sys.stderr)
+    sys.exit(1)
 PY
 
 # 3. Jalankan Nginx dan pantau kesemua proses utama (keluar jika mana-mana mati)

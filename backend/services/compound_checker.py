@@ -322,15 +322,15 @@ class CompoundNoticeChecker:
             has_allowed_852 = any(re.search(rf"(?<![0-9a-z]){sec}(?![0-9a-z])", low_sec) for sec in allowed_852)
             has_explicit_noncomp_852 = any(
                 re.search(rf"(?<![0-9a-z]){sec}(?![0-9a-z])", low_sec)
-                for sec in (r"3\(1\)", r"7\(1\)", r"8\(", r"9\(1\)", r"10\(1\)", r"11\(", r"12\(", r"13\(1\)", r"14\(", r"15\(", r"20\(")
+                for sec in (r"3\(1\)", r"7\(1\)", r"8\(", r"9\(1\)", r"10\(1\)", r"11\(", r"12\(", r"13\(1\)", r"14\(", r"15\(", r"20\(", r"21\(3\)")
             )
             if has_explicit_noncomp_852 or (has_sec_kw and not has_allowed_852):
                 sec_errors.append(
-                    "TIDAK BOLEH DIKOMPAUN: Di bawah Jadual Pertama P.U. (A) 259/2024, hanya Seksyen 13(3), 16(2), 17(1) dan 18(1) Akta 852 boleh dikompaun. Peruntukan lain (cth: S.3(1), 7(1), 9(1), 10(1), 13(1), 14, 15) wajib disita barang kes dan dibuka Fail IP terus ke Mahkamah."
+                    "TIDAK BOLEH DIKOMPAUN: Di bawah Jadual Pertama P.U. (A) 259/2024, hanya Seksyen 13(3), 16(2), 17(1) dan 18(1) Akta 852 boleh dikompaun. Peruntukan lain (cth: S.3(1), 7(1), 9(1), 10(1), 13(1), 14, 15, 21(3)) wajib disita barang kes dan dibuka Fail IP terus ke Mahkamah."
                 )
             # Semakan konsistensi umur OBD (<18 tahun) berdasarkan MyKad (dikira pada tarikh kejadian jika diisi)
             if recipient_age is not None:
-                if recipient_age < 5 and "16(2)" in low_sec:
+                if recipient_age < 5 and any(s in low_sec for s in ("16(2)", "17(1)", "13(3)", "18(1)")):
                     sec_warnings.append(
                         f"Sila semak tahun lahir MyKad ({recipient_age} tahun — kemungkinan warga emas lahir pada tahun 1920-an). Sahkan umur sebenar penerima sebelum menyerahkan notis."
                     )
@@ -350,17 +350,21 @@ class CompoundNoticeChecker:
         # Semak Seksyen Akta Makanan 1983 [Akta 281] tidak boleh kompaun walaupun pengguna turut menulis "PPKM"/"PPM"
         if "281" in low_sec or "makanan 1983" in low_sec:
             if re.search(
-                r"(?<!\w)(?:seksyen|s\.?)\s*(?:4\(4\)|11(?:\([12]\))?|13(?:\(1\))?|13a(?:\([123]\))?|13b(?:\(\d+\))?|13c|14|15|16|17)(?!\w)",
+                r"(?<!\w)(?:seksyen|s\.?)\s*(?:4\(3\)|4\(4\)|4\(6\)|4\(12\)|10\(6\)|11(?:\([12]\))?|13(?:\(1\))?|13a(?:\([123]\))?|13b(?:\(\d+\))?|13c|14|15|16|17|27|30\(2\)|32\(1\))(?!\w)",
                 low_sec,
             ):
                 sec_errors.append(
-                    "TIDAK BOLEH DIKOMPAUN: Seksyen 4(4), 11, 13, 13A, 13B, 13C dan 14–17 Akta Makanan 1983 ialah kesalahan serius yang wajib dibuka Kertas Siasatan (IP) untuk pendakwaan terus ke Mahkamah."
+                    "TIDAK BOLEH DIKOMPAUN: Seksyen 4(3)/(4)/(6)/(12), 10(6), 11, 13, 13A, 13B, 13C, 14–17, 27, 30(2) dan 32(1) Akta Makanan 1983 ialah kesalahan serius yang wajib dibuka Kertas Siasatan (IP) untuk pendakwaan terus ke Mahkamah."
                 )
+        if "ppkm" in low_sec and re.search(r"\b(?:peraturan|p\.?)\s*(?:1[2-9]|2[0-9])(?:\(\d+\))?(?!\w)", low_sec):
+            sec_warnings.append(
+                "Semakan Jadual Keempat PPKM 2009: Sila sahkan Peraturan 12–29 yang dipilih tersenarai dalam Jadual Keempat PPKM 2009 sebelum menawarkan kompaun S.32B/S.33."
+            )
 
         if "154" in low_sec:
-            if any(re.search(rf"(?<![0-9a-z]){sec}(?![0-9a-z])", low_sec) for sec in (r"8\(8\)", r"20(?!\w)", r"21(?!\w)")):
+            if any(re.search(rf"(?<![0-9a-z]){sec}(?![0-9a-z])", low_sec) for sec in (r"7(?!\w)", r"8\(8\)", r"10\(2\)", r"14\(3\)", r"19\(2\)", r"20(?!\w)", r"21(?!\w)")):
                 sec_errors.append(
-                    "TIDAK BOLEH DIKOMPAUN: Seksyen 8(8) (ingkar perintah bertulis), Seksyen 20 dan Seksyen 21 (menghalang pegawai) Akta 154 wajib dibawa terus ke Mahkamah melalui Kertas Siasatan (IP)."
+                    "TIDAK BOLEH DIKOMPAUN: Seksyen 7, 8(8), 10(2), 14(3), 19(2), 20 dan 21 Akta 154 wajib dibawa terus ke Mahkamah melalui Kertas Siasatan (IP)."
                 )
 
         if "342" in low_sec:
@@ -368,7 +372,7 @@ class CompoundNoticeChecker:
             has_allowed_342 = any(re.search(rf"(?<![0-9a-z]){sec}(?![0-9a-z])", low_sec) for sec in allowed_342)
             has_explicit_noncomp_342 = any(
                 re.search(rf"(?<![0-9a-z]){sec}(?![0-9a-z])", low_sec)
-                for sec in (r"12\(", r"22\(a\)", r"22\(e\)", r"14(?!\w)", r"14a(?!\w)", r"15\(", r"18\(")
+                for sec in (r"12\(", r"22\(a\)", r"14(?!\w)", r"14a(?!\w)", r"15\(", r"15a(?:\(|\b)", r"18\(")
             )
             if has_explicit_noncomp_342 or (has_sec_kw and not has_allowed_342):
                 sec_errors.append(
@@ -457,15 +461,20 @@ class CompoundNoticeChecker:
         k08_status = "LULUS"
         k08_note = f"Amaun: {amaun_rm} ({tempoh_bayaran})"
         compact_kp = no_kp.replace(" ", "")
-        is_ssm_12 = bool(
+        is_ssm_12_corp = bool(
             SSM_NEW_RE.match(compact_kp)
             and 1950 <= int(compact_kp[0:4]) <= (date.today().year + 1)
-            and int(compact_kp[4:6]) in (1, 2, 3, 4, 5, 6)
+            # Kod entiti 03 = Perniagaan ROB (milikan tunggal / perkongsian) -> BUKAN pertubuhan perbadanan!
+            and int(compact_kp[4:6]) in (1, 2, 4, 5, 6)
+        )
+        is_ssm_old_corp = bool(
+            re.match(r"^(?:\d{5,9}-[A-Z]|LLP\d{6,8}-[A-Z]{2,4})$", compact_kp, re.I)
+            and not any(w in nama_penerima.lower() for w in ("enterprise", "trading", "resources"))
         )
         is_corporate = bool(
-            is_ssm_12
-            or SSM_OLD_RE.match(compact_kp)
-            or any(w in nama_penerima.lower() for w in ("sdn", "bhd", "berhad"))
+            is_ssm_12_corp
+            or is_ssm_old_corp
+            or any(w in nama_penerima.lower() for w in ("sdn", "bhd", "berhad", "plt"))
         )
         low_tempoh = tempoh_bayaran.lower()
         has_exact_14_days = bool(re.search(r"(?<!\d)14\s*hari\b", low_tempoh) or re.fullmatch(r"\s*14\s*", low_tempoh))
@@ -522,6 +531,11 @@ class CompoundNoticeChecker:
             elif not has_exact_14_days:
                 k08_status = "GAGAL"
                 k08_note = "TIDAK SAH: Tempoh bayaran kompaun Notis S.32B / S.33 Akta Makanan 1983 (PPKM 2009) ialah tepat 14 hari."
+            else:
+                k08_note = (
+                    f"Amaun RM {rm_val:.2f} (14 hari) mematuhi had Akta Makanan 1983 — tawarkan kompaun hanya "
+                    f"dengan keizinan bertulis Pendakwa Raya (Seksyen 33(1) Akta Makanan 1983)."
+                )
         elif not (has_exact_14_days or has_exact_30_days):
             k08_status = "SEMAK"
             k08_note = "Nyatakan tempoh bayaran rasmi (14 hari bagi Akta 154/281/342, 30 hari bagi Akta 852)."

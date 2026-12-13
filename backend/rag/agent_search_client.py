@@ -984,6 +984,7 @@ class AgentSearchClient:
         facts: Sequence[Union[str, Dict[str, Any]]],
         *,
         threshold: Optional[float] = None,
+        citation_threshold: Optional[float] = None,
         context_label: str = "Tanya Pakar UIP",
         raise_on_rate_limit: bool = False,
     ) -> GroundingCheckResult:
@@ -1069,6 +1070,9 @@ class AgentSearchClient:
         )
 
         try:
+            spec_citation_threshold = (
+                eff_threshold if citation_threshold is None else float(citation_threshold)
+            )
             if discoveryengine is not None:
                 fact_objs = [
                     discoveryengine.GroundingFact(
@@ -1082,7 +1086,7 @@ class AgentSearchClient:
                     answer_candidate=clean_answer,
                     facts=fact_objs,
                     grounding_spec=discoveryengine.CheckGroundingSpec(
-                        citation_threshold=eff_threshold
+                        citation_threshold=spec_citation_threshold
                     ),
                 )
             else:
@@ -1090,7 +1094,7 @@ class AgentSearchClient:
                     "grounding_config": grounding_config,
                     "answer_candidate": clean_answer,
                     "facts": normalized_facts,
-                    "grounding_spec": {"citation_threshold": eff_threshold},
+                    "grounding_spec": {"citation_threshold": spec_citation_threshold},
                 }
 
             response = grounding_client.check_grounding(

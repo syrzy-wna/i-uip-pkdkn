@@ -136,7 +136,9 @@ async function parseJsonOrThrow<T>(res: Response): Promise<T> {
   if (!res.ok) {
     notifySessionExpiredIfNeeded(res.status, res.url || "");
     let msg = `Sistem ada gangguan sementara (Kod ${res.status}). Sila cuba sebentar lagi.`;
-    if (res.status === 413) {
+    if (res.status === 402) {
+      msg = "Kredit API Gemini Google AI Studio telah habis (HTTP 402). Sila tambah baki kredit prabayar atau guna rujukan tempatan.";
+    } else if (res.status === 413) {
       msg = "Saiz fail melebihi had maksimum 15 MB. Sila kecilkan saiz fail dan cuba semula.";
     } else if (res.status === 504) {
       msg = "Permintaan mengambil masa terlalu lama (Ralat 504). Sila cuba semula sebentar lagi.";
@@ -560,6 +562,12 @@ function extractFilenameFromDisposition(disposition: string | null, fallback: st
 
 async function throwBlobResponseError(res: Response, fallbackMsg: string): Promise<never> {
   notifySessionExpiredIfNeeded(res.status, res.url || "");
+  if (res.status === 402) {
+    throw new ApiError(
+      "Kredit API Gemini Google AI Studio telah habis (HTTP 402). Sila tambah baki kredit prabayar atau guna rujukan tempatan.",
+      res.status
+    );
+  }
   if (res.status === 413) {
     throw new ApiError("Saiz fail melebihi had maksimum 15 MB.", res.status);
   }

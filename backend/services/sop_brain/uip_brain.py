@@ -45,6 +45,12 @@ except ImportError:  # pragma: no cover - sokongan import terus standalone
         ROUTER_SYSTEM_PROMPT,
     )
 
+from backend.core.model_router import (
+    classify_gemini_exception,
+    get_gemini_circuit_status,
+    trip_gemini_circuit,
+)
+
 logger = logging.getLogger("uip.sop_brain")
 
 DEFAULT_PACKAGE_ROOT = Path(__file__).resolve().parents[3]
@@ -755,10 +761,10 @@ class IUIPNerusBrain:
     def route_question(self, soalan: str, allow_local_fallback: bool = True) -> RouteDecision:
         """Peringkat 1: Kenal pasti Akta & 0-3 SOP aktif tanpa halusinasi (`temperature=0.0`)."""
         client = self.client
-        if client is None or types is None:
+        if client is None or types is None or get_gemini_circuit_status()["open"]:
             if allow_local_fallback:
                 return self.route_question_deterministic(soalan)
-            raise RuntimeError("GEMINI_API_KEY tidak dikonfigurasi untuk Stage 1 Router Gemini.")
+            raise RuntimeError("GEMINI_API_KEY tidak dikonfigurasi atau pemutus litar AI aktif.")
 
         index_str = json.dumps(self.active_index, ensure_ascii=False)
         prompt = (
@@ -788,6 +794,11 @@ class IUIPNerusBrain:
                 return self._sanitize_route_decision(decision)
             except Exception as exc:
                 last_exc = exc
+                err_kind = classify_gemini_exception(exc)
+                if err_kind in ("billing_402", "auth_401_403"):
+                    trip_gemini_circuit(err_kind, str(exc)[:180])
+                    logger.warning("Stage 1 Router trip circuit (%s) pada %s: %s", err_kind, model_name, str(exc)[:160])
+                    break
                 logger.warning("Stage 1 Router gagal pada model %s: %s", model_name, str(exc)[:160])
                 continue
 
@@ -1061,6 +1072,8 @@ class IUIPNerusBrain:
         client = self.client
         if client is None or types is None:
             raise RuntimeError("GEMINI_API_KEY tidak dikonfigurasi untuk Peringkat 2 Jawapan Pakar UIP.")
+        if get_gemini_circuit_status()["open"]:
+            raise RuntimeError("Pemutus litar AI aktif (402/401/403) — gunakan rujukan tempatan.")
 
         used_model = self.answer_model
         resp_text = ""
@@ -1085,6 +1098,10 @@ class IUIPNerusBrain:
                     resp_text = (resp.text or "").strip()
                     used_cache_mode = bool(resp_text)
             except Exception as cache_exc:
+                err_kind = classify_gemini_exception(cache_exc)
+                if err_kind in ("billing_402", "auth_401_403"):
+                    trip_gemini_circuit(err_kind, str(cache_exc)[:180])
+                    raise RuntimeError(f"Peringkat 2 Pakar UIP gagal ({err_kind}): {cache_exc}")
                 logger.warning("Context Cache tamat tempoh/gagal, beralih ke Full-SOP Injection: %s", str(cache_exc)[:160])
                 self._active_cache_name = None
                 self._active_cache_expires_at = 0.0
@@ -1117,6 +1134,10 @@ class IUIPNerusBrain:
                     break
                 except Exception as exc:
                     last_exc = exc
+                    err_kind = classify_gemini_exception(exc)
+                    if err_kind in ("billing_402", "auth_401_403"):
+                        trip_gemini_circuit(err_kind, str(exc)[:180])
+                        break
                     logger.warning("Stage 2 Pakar UIP gagal pada model %s: %s", model_name, str(exc)[:160])
                     continue
             if not resp_text and last_exc is not None:
@@ -1185,6 +1206,8 @@ class IUIPNerusBrain:
         client = self.client
         if client is None or types is None:
             raise RuntimeError("GEMINI_API_KEY tidak dikonfigurasi untuk Audit Pra-TPR Gemini.")
+        if get_gemini_circuit_status()["open"]:
+            raise RuntimeError("Pemutus litar AI aktif (402/401/403) — audit AI dilangkau.")
 
         active_route = route or self.route_question(f"Audit Kertas Siasatan bagi {akta_kes}: {teks_draf_ks[:500]}")
         wajib_sops = ["UIP-UMUM-02-07", "UIP-UMUM-04-07"] + active_route.selected_sop_ids
@@ -1216,6 +1239,10 @@ class IUIPNerusBrain:
                 return resp.text or ""
             except Exception as exc:
                 last_exc = exc
+                err_kind = classify_gemini_exception(exc)
+                if err_kind in ("billing_402", "auth_401_403"):
+                    trip_gemini_circuit(err_kind, str(exc)[:180])
+                    break
                 logger.warning("Audit Pra-TPR gagal pada model %s: %s", model_name, str(exc)[:160])
                 continue
         raise RuntimeError(f"Audit Pra-TPR Gemini gagal: {last_exc}")

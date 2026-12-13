@@ -139,10 +139,10 @@ export function extractRecommendedCompoundRm(
     return "RM 500.00";
   }
   if (sec.includes("ppkm") || sec.includes("95/2009")) {
-    if (/(?<!\w)(?:8|30|31|32|33)(?:\([123]\))?(?!\w)/.test(sec)) {
+    if (/(?:^|[^a-z0-9_])(?:8|30|31|32|33)(?:\([123]\))?(?:$|[^a-z0-9_])/.test(sec)) {
       return "RM 250.00";
     }
-    if (/(?<!\w)11(?:\(1\))?(?!\w)/.test(sec)) {
+    if (/(?:^|[^a-z0-9_])11(?:\(1\))?(?:$|[^a-z0-9_])/.test(sec)) {
       return "RM 500.00";
     }
   }

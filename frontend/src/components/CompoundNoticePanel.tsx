@@ -163,6 +163,9 @@ export default function CompoundNoticePanel({
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
 
   const updateField = (field: keyof NotisKompaunData, value: string) => {
+    if (checkResult) {
+      setCheckResult(null);
+    }
     onChangeNotice({
       ...notice,
       [field]: value,
@@ -805,7 +808,7 @@ export default function CompoundNoticePanel({
                   />
                   <div className="mt-2 flex flex-wrap gap-2">
                     {[
-                      { label: "14 hari (Akta 154 / 281)", val: "14 hari dari tarikh serahan notis" },
+                      { label: "14 hari (Akta 154 / 281 / 342)", val: "14 hari dari tarikh serahan notis" },
                       { label: "30 hari (Akta 852)", val: "30 hari dari tarikh tawaran kompaun" },
                     ].map((opt) => (
                       <button

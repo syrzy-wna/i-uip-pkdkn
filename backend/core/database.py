@@ -237,18 +237,13 @@ _GENERIC_QA_TOKENS = {
     "sop",
     "terus",
     "terima",
-    "kedai",
     "runcit",
     "serbaneka",
-    "premis",
-    "jual",
-    "beli",
     "orang",
     "lelaki",
     "perempuan",
     "wanita",
     "individu",
-    "peniaga",
     "barang",
     "produk",
     "ada",
@@ -260,6 +255,43 @@ _GENERIC_QA_TOKENS = {
     "bukan",
     "hanya",
     "kecuali",
+}
+
+_QA_STEM_PROTECTED = {
+    "pengawal",
+    "pemilik",
+    "restoran",
+    "merokok",
+    "perokok",
+    "suntikan",
+    "pengusaha",
+    "penjaga",
+    "pelawat",
+    "pekerja",
+    "kontraktor",
+    "penjaja",
+    "gerai",
+    "masjid",
+    "surau",
+    "pagar",
+    "pondok",
+    "lesen",
+    "daftar",
+    "berdaftar",
+    "fosim",
+    "slpm",
+    "lalat",
+    "terdedah",
+    "penutup",
+    "keluarga",
+    "bapa",
+    "ibu",
+    "guru",
+    "pelajar",
+    "murid",
+    "budak",
+    "menjual",
+    "membeli",
 }
 
 _DISTINCT_QA_SUBJECTS: tuple[tuple[str, ...], ...] = (
@@ -289,6 +321,10 @@ _NEGATION_BIGRAM_WORDS: set[str] = {"tidak", "tiada", "belum", "bukan"}
 
 
 def _qa_is_ref_code(tok: str) -> bool:
+    if tok.startswith(("seksyen_", "peraturan_", "akta_", "moh_")):
+        return True
+    if re.fullmatch(r"\d+_(?:meter|m|hari|tahun)", tok):
+        return True
     if len(tok) < 5:
         return False
     has_d = any(c.isdigit() for c in tok)
@@ -308,8 +344,36 @@ def _qa_tok_weights(tokens: set[str]) -> float:
     return total
 
 
+def _extract_compound_legal_refs(clean_norm: str) -> set[str]:
+    """Mengekstrak rujukan peraturan/seksyen/kod makmal/jarak termasuk nombor 1 digit."""
+    refs: set[str] = set()
+    for kind, num, sub in re.findall(
+        r"\b(seksyen|sek|peraturan|per)\s+(\d+[a-z]?)(?:\s+(\d+[a-z]?))?\b",
+        clean_norm,
+    ):
+        prefix = "seksyen" if kind.startswith("s") else "peraturan"
+        refs.add(f"{prefix}_{num}")
+        if sub:
+            refs.add(f"{prefix}_{num}_{sub}")
+    for act_num in re.findall(r"\bakta\s+(\d+)\b", clean_norm):
+        refs.add(f"akta_{act_num}")
+    for grp, num, var in re.findall(
+        r"\bmoh\s+([a-z]\d{2})\s+(\d{3})(?:\s+(\d+))?\b",
+        clean_norm,
+    ):
+        base = f"moh_{grp}_{num}"
+        refs.add(base)
+        if var:
+            refs.add(f"{base}_{var}")
+    for val, unit in re.findall(r"\b(\d+)\s+(meter|hari|tahun)\b", clean_norm):
+        refs.add(f"{val}_{unit}")
+    for val in re.findall(r"\b(\d+)m\b", clean_norm):
+        refs.add(f"{val}_meter")
+    return refs
+
+
 def _qa_extract_tokens(text: str) -> tuple[str, set[str], set[str]]:
-    """Menormalkan soalan perbualan PPKP sambil mengekalkan kata penafian/polariti & bigram penafian."""
+    """Menormalkan soalan perbualan PPKP sambil mengekalkan kata penafian, arah tindakan, dan nombor peraturan 1-digit."""
     from backend.rag.statutory_store import MALAY_STOPWORDS, _normalize_query_text, _stem_malay_legal
 
     stripped = re.sub(r"\[[A-Z0-9_]+\]", " ", text or "")
@@ -318,31 +382,57 @@ def _qa_extract_tokens(text: str) -> tuple[str, set[str], set[str]]:
     clean_norm = _normalize_advisor_question_key(norm)
 
     raw_words = re.findall(r"[a-zA-Z0-9]+", clean_norm)
-    all_tokens: set[str] = set()
+    all_tokens: set[str] = set(_extract_compound_legal_refs(clean_norm))
     prev_polarity = ""
+    prev_raw = ""
     for w in raw_words:
         if w in _POLARITY_KEEP_WORDS:
             # "tanpa" setara "tiada" (kedua-duanya menafikan kewujudan) — satukan supaya parafrasa sah masih sepadan
             w = "tiada" if w == "tanpa" else w
             all_tokens.add(w)
             prev_polarity = w if w in _NEGATION_BIGRAM_WORDS else ""
+            prev_raw = w
+            continue
+        if w == "kepada":
+            if prev_raw in ("jual", "menjual", "beri", "memberi", "bekal", "membekal"):
+                all_tokens.add(f"{prev_raw}_kepada")
+            prev_raw = "kepada"
+            prev_polarity = ""
             continue
         if len(w) < 2 or w in MALAY_STOPWORDS:
             prev_polarity = ""
+            prev_raw = w
             continue
-        stemmed = _stem_malay_legal(w)
-        tok = stemmed if len(stemmed) >= 2 else w
+        if w in _QA_STEM_PROTECTED:
+            tok = w
+        else:
+            stemmed = _stem_malay_legal(w)
+            tok = stemmed if len(stemmed) >= 2 else w
         all_tokens.add(tok)
+        if prev_raw == "kepada":
+            all_tokens.add(f"kepada_{tok}")
         if prev_polarity:
             all_tokens.add(f"{prev_polarity}_{tok}")
             prev_polarity = ""
+        prev_raw = w
+
+    if re.search(
+        r"\b(?:budak|remaja|pelajar|murid|obd|bawah\s+18|bawah\s+umur|1[0-7]\s+tahun)\b(?:\s+\w+){0,4}\s+\b(?:jual|menjual|bekerja|jaga\s+kedai|membantu\s+jual)\b",
+        clean_norm,
+    ):
+        all_tokens.add("arah_obd_menjual")
+    if re.search(
+        r"\b(?:jual|menjual|beli|membeli)\b(?:\s+\w+){0,3}\s+\bkepada\s+(?:budak|remaja|pelajar|murid|obd|bawah\s+18|bawah\s+umur|1[0-7]\s+tahun)\b",
+        clean_norm,
+    ):
+        all_tokens.add("arah_jual_kepada_obd")
 
     specific_tokens = all_tokens - _GENERIC_QA_TOKENS
     return clean_norm, all_tokens, specific_tokens
 
 
 def _has_legal_fact_conflict(q_norm: str, cand_norm: str, cand_item: Dict[str, Any]) -> bool:
-    """Mengelak padanan palsu antara kes yang berlawanan fakta kritikal (positif vs negatif, ada vs tiada, OBD vs dewasa, ulangan vs pertama)."""
+    """Mengelak padanan palsu antara kes yang berlawanan fakta kritikal (positif vs negatif, ada vs tiada, OBD vs dewasa, arah jual, lokasi, lesen, nombor seksyen/makmal)."""
     # 1. Positif vs Negatif (cth. PTB Smear Positif vs Smear Negatif)
     q_has_neg = bool(re.search(r"\bnegatif\b", q_norm))
     q_has_pos = bool(re.search(r"\bpositif\b", q_norm))
@@ -381,14 +471,30 @@ def _has_legal_fact_conflict(q_norm: str, cand_norm: str, cand_item: Dict[str, A
     if q_any_neg != c_any_neg:
         return True
 
-    # 1d. OBD / Bawah 18 tahun vs Orang Dewasa
-    obd_terms = ("pelajar", "murid", "budak", "obd", "bawah 18", "bawah umur", "sekolah", "remaja", "kanak")
-    adult_terms = ("dewasa", "orang dewasa", "lelaki dewasa", "pekerja dewasa", "pemandu")
-    q_obd = any(re.search(rf"\b{t}", q_norm) for t in obd_terms)
-    c_obd = any(re.search(rf"\b{t}", cand_norm) for t in obd_terms)
-    q_adult = any(t in q_norm for t in adult_terms)
-    c_adult = any(t in cand_norm for t in adult_terms)
+    # 1d. OBD / Bawah 18 tahun vs Orang Dewasa (PENTING: 'sekolah' BUKAN penanda OBD — pengawal/guru sekolah ialah dewasa!)
+    obd_terms = ("pelajar", "murid", "budak", "obd", "bawah 18", "bawah umur", "remaja", "kanak")
+    adult_terms = (
+        "dewasa", "orang dewasa", "lelaki dewasa", "wanita dewasa", "pekerja dewasa",
+        "pemandu", "pengawal", "pak guard", "guru", "cikgu", "pengetua", "guru besar",
+        "kakitangan", "kerani", "bapa", "ayah", "ibu", "penjaga", "pelawat",
+        "pekerja", "pemilik", "peniaga", "pengusaha", "juruwang", "pelanggan", "kontraktor",
+    )
+    q_obd = any(re.search(rf"\b{t}", q_norm) for t in obd_terms) or bool(re.search(r"\b1[0-7]\s*tahun\b", q_norm))
+    c_obd = any(re.search(rf"\b{t}", cand_norm) for t in obd_terms) or bool(re.search(r"\b1[0-7]\s*tahun\b", cand_norm))
+    q_adult = any(re.search(rf"\b{re.escape(t)}\b", q_norm) for t in adult_terms)
+    c_adult = any(re.search(rf"\b{re.escape(t)}\b", cand_norm) for t in adult_terms)
     if (q_obd and c_adult and not c_obd) or (c_obd and q_adult and not q_obd):
+        return True
+    # Pengawal/guru sekolah dewasa (tanpa pelajar/murid) tidak boleh padan kes pelajar/OBD
+    if q_obd != c_obd:
+        return True
+
+    # 1d-bis. Arah peranan OBD (OBD bekerja menjual rokok vs menjual KEPADA OBD vs OBD merokok/membeli)
+    obd_seller_pat = r"\b(?:budak|remaja|pelajar|murid|obd|bawah\s+18|bawah\s+umur|1[0-7]\s+tahun)\b(?:\s+\w+){0,4}\s+\b(?:jual|menjual|bekerja|jaga\s+kedai|membantu\s+jual)\b"
+    sell_to_obd_pat = r"\b(?:jual|menjual|beri|memberi|bekal)\b(?:\s+\w+){0,4}\s+\bkepada\s+(?:budak|remaja|pelajar|murid|obd|bawah\s+18|bawah\s+umur|1[0-7]\s+tahun)\b"
+    q_obd_seller = bool(re.search(obd_seller_pat, q_norm)) and not bool(re.search(sell_to_obd_pat, q_norm))
+    c_obd_seller = bool(re.search(obd_seller_pat, cand_norm)) and not bool(re.search(sell_to_obd_pat, cand_norm))
+    if q_obd_seller != c_obd_seller:
         return True
 
     # 1e. Kesalahan pertama vs Kesalahan berulang / kedua
@@ -446,6 +552,75 @@ def _has_legal_fact_conflict(q_norm: str, cand_norm: str, cand_item: Dict[str, A
     }
     if q_subjs and c_subjs and not (q_subjs & c_subjs):
         return True
+
+    # 5b. Ketidaksepadanan kategori lokasi/premis & sempadan (masjid vs sekolah vs restoran vs pondok pengawal vs luar 3m)
+    loc_groups = (
+        ("masjid", "surau", "rumah ibadat", "kuil", "gereja", "tokong", "keagamaan"),
+        ("sekolah", "institusi pendidikan", "tadika", "kolej", "asrama"),
+        ("universiti", "university", "ipt", "kampus"),
+        ("hospital", "klinik", "pusat kesihatan"),
+        ("mall", "kompleks membeli", "parkir bertingkat", "parkir berbumbung"),
+        ("pantai", "taman awam", "taman rekreasi", "padang"),
+        ("pondok pengawal", "pos pengawal"),
+        ("pagar", "sempadan pagar", "luar pagar", "luar 3 meter", "3 meter"),
+    )
+    q_locs = {idx for idx, grp in enumerate(loc_groups) if any(re.search(rf"\b{re.escape(t)}\b", q_norm) for t in grp)}
+    c_locs = {idx for idx, grp in enumerate(loc_groups) if any(re.search(rf"\b{re.escape(t)}\b", cand_norm) for t in grp)}
+    if (q_locs and not c_locs) or (c_locs and not q_locs) or (q_locs and c_locs and q_locs != c_locs):
+        return True
+
+    # 5c. Skop agensi / jenis lesen berbeza (lesen perniagaan PBT vs pendaftaran FoSIM vs lesen MJA vs halal vs imigresen vs bising)
+    scope_groups = (
+        ("lesen perniagaan", "lesen majlis", "keluarkan lesen", "pbt", "majlis perbandaran", "majlis bandaraya", "akta 171"),
+        ("fosim", "pendaftaran premis", "peraturan 3"),
+        ("mesin jual air", "mja", "360c"),
+        ("halal", "jakim"),
+        ("permit kerja", "imigresen", "pati"),
+        ("jiran bising", "bunyi bising", "karaoke"),
+    )
+    q_scopes = {idx for idx, grp in enumerate(scope_groups) if any(t in q_norm for t in grp)}
+    c_scopes = {idx for idx, grp in enumerate(scope_groups) if any(t in cand_norm for t in grp)}
+    if (q_scopes and c_scopes and q_scopes != c_scopes) or (q_scopes and not c_scopes and any(w in q_norm for w in ("lesen perniagaan", "pbt", "keluarkan lesen"))):
+        return True
+
+    # 5d. Nombor peraturan / seksyen / kod kaedah makmal / jarak berbeza (cth. Peraturan 4 vs 8 vs 9, K03-101(1) vs (2))
+    q_refs = _extract_compound_legal_refs(q_norm)
+    c_refs = _extract_compound_legal_refs(cand_norm)
+    if q_refs and c_refs:
+        # Abaikan akta_X semata-mata jika kedua-duanya menyebut peraturan/seksyen spesifik berbeza
+        q_sec_refs = {r for r in q_refs if not r.startswith("akta_")}
+        c_sec_refs = {r for r in c_refs if not r.startswith("akta_")}
+        if q_sec_refs and c_sec_refs and not (q_sec_refs & c_sec_refs):
+            return True
+        if any(r.startswith("moh_") for r in q_sec_refs) and any(r.startswith("moh_") for r in c_sec_refs) and q_sec_refs != c_sec_refs:
+            return True
+
+    # 5e. Kes ujian makmal berbeza parameter (cth. Adenovirus vs Rotavirus A pada kod MOH sama) vs kes penguatkuasaan
+    q_is_lab = any(w in q_norm for w in ("makmal", "akreditasi", "samm", "parameter", "kaedah moh"))
+    c_is_lab = any(w in cand_norm for w in ("makmal", "akreditasi", "samm", "parameter", "kaedah moh"))
+    if q_is_lab != c_is_lab:
+        return True
+    if q_is_lab and c_is_lab:
+        _lab_boiler = {
+            "apakah", "berapa", "tempoh", "kaedah", "makmal", "akreditasi", "akreditas", "samm", "parameter",
+            "ujian", "menguji", "menguj", "diakreditasi", "berupaya", "berupay", "manakah", "mkkm", "mka",
+            "matriks", "matrik", "bagi", "sampel", "dalam", "untuk", "kod", "moh", "mikro", "kimia", "makanan",
+            "air", "kualiti", "piawai", "standard", "iso", "ms", "fda", "bam", "aoac",
+            "senarai", "keperluan", "pengesahan", "diperlukan", "digunakan",
+            "atau", "dan", "yang", "pada", "ke", "di", "oleh", "dengan", "dari", "serta",
+            "detection", "enumeration", "quantitative", "qualitative", "food", "water",
+            "method", "test", "analysis", "analyte", "accredited", "laboratory", "lab",
+        }
+        q_analytes = {
+            t for t in _qa_extract_tokens(q_norm)[1]
+            if len(t) >= 3 and not t.isdigit() and t not in _lab_boiler
+        }
+        c_analytes = {
+            t for t in _qa_extract_tokens(cand_norm)[1]
+            if len(t) >= 3 and not t.isdigit() and t not in _lab_boiler
+        }
+        if q_analytes and c_analytes and q_analytes != c_analytes:
+            return True
 
     # 6. Jika pengguna menyebut nombor Akta secara eksplisit, elak petik daripada Akta berlainan
     q_explicit_act = _match_canonical_act_from_text(q_norm)
@@ -560,7 +735,7 @@ def _contains_active_ppkht_2004_citation(analysis: Dict[str, Any]) -> bool:
 
 
 def _is_corrupted_or_fallback_qa(analysis: Dict[str, Any], raw_resp: str = "") -> bool:
-    """Mengesan jawapan fallback/ralat/Seksyen 2 Tafsiran/PPKHT 2004/grounding rendah yang dilarang berada dalam Koleksi Q&A."""
+    """Mengesan jawapan fallback/ralat/Seksyen 2 Tafsiran/PPKHT 2004/grounding rendah/ujian yang dilarang berada dalam Koleksi Q&A."""
     sc_id = str(analysis.get("scenario_id") or "").strip().lower()
     if sc_id in ("rag_custom_query", "unindexed_statute_guard"):
         return True
@@ -581,7 +756,10 @@ def _is_corrupted_or_fallback_qa(analysis: Dict[str, Any], raw_resp: str = "") -
                         return True
                 except (TypeError, ValueError):
                     pass
-    blob = f"{json.dumps(analysis.get('cadangan_pertuduhan') or [], ensure_ascii=False)} {analysis.get('keputusan_tindakan') or ''} {analysis.get('sebab_tidak_menyalahi') or ''} {analysis.get('ringkasan_keputusan') or ''} {raw_resp}".lower()
+    tajuk_str = str(analysis.get("tajuk_nasihat") or "")
+    if re.match(r"^(?:eval-\d+|test\b|test\s+sahaja)", tajuk_str.strip(), re.I):
+        return True
+    blob = f"{json.dumps(analysis.get('cadangan_pertuduhan') or [], ensure_ascii=False)} {analysis.get('keputusan_tindakan') or ''} {analysis.get('sebab_tidak_menyalahi') or ''} {analysis.get('ringkasan_keputusan') or ''} {analysis.get('alasan_keputusan') or ''} {raw_resp}".lower()
     is_akta_388 = "akta 388" in blob or "akta tafsiran" in blob or "interpretation act" in blob
     if not is_akta_388 and "tafsiran" in blob and ("seksyen 2" in blob or "sek. 2" in blob):
         return True
@@ -594,28 +772,46 @@ def _is_corrupted_or_fallback_qa(analysis: Dict[str, Any], raw_resp: str = "") -
             "dibekalkan dalam konteks rujukan",
             "rujuk teks penuh akta 852 di uip",
             "terhadap peniaga kafe kerana peruntukan tersebut hanya terpakai",
+            "tiada maklumat atau dokumen khusus",
+            "tidak boleh menentukan",
+            "[kesalahan iklan makanan]",
         )
     ):
         return True
-    if "rujukan statutori uip mengikut situasi soalan" in str(analysis.get("tajuk_nasihat") or "").lower():
+    if re.search(r"\[(?:premis|nama|syarikat|alamat|pegawai)_\d+\]", blob, re.I):
+        return True
+    if "rujukan statutori uip mengikut situasi soalan" in tajuk_str.lower():
         return True
     return False
 
 
 def is_qa_collection_eligible(analysis: Dict[str, Any], raw_resp: str = "") -> bool:
-    """Gerbang kualiti pra-simpan qa_collection: bukan fallback, bebas PPKHT 2004, bukan susulan, dan support_score >= 0.70 jika CheckGrounding aktif."""
+    """Gerbang kualiti pra-simpan qa_collection: bukan susulan, bukan fallback/gagal AI, bebas PPKHT 2004, & grounding >= 0.70."""
     if not isinstance(analysis, dict):
         return False
     if bool(analysis.get("is_followup")):
+        return False
+    if analysis.get("ai_attempted") is True and not bool(analysis.get("ai_succeeded")):
+        return False
+    engine_low = str(analysis.get("engine_used") or "").lower()
+    if any(
+        bad_eng in engine_low
+        for bad_eng in ("luar talian", "asas sahaja")
+    ):
         return False
     return not _is_corrupted_or_fallback_qa(analysis, raw_resp)
 
 
 def _is_reusable_qa_answer(entry: Dict[str, Any]) -> bool:
-    """Memastikan hanya jawapan berkualiti (AI atau templat teras berstruktur) berversi statute_library_version boleh dipetik semula."""
+    """Memastikan hanya jawapan AI berverifikasi (atau prewarm sah) berversi statute_library_version boleh dipetik semula."""
     if not str(entry.get("statute_library_version") or "").strip():
         return False
     if str(entry.get("cache_status") or "").upper() == "STALE":
+        return False
+    if not bool(entry.get("is_ai_answered")):
+        return False
+    q_txt = str(entry.get("question") or "").strip()
+    if re.match(r"^(?:test\b|test\s+sahaja)", q_txt, re.I):
         return False
     ans = entry.get("answer")
     if not isinstance(ans, dict):
@@ -624,13 +820,7 @@ def _is_reusable_qa_answer(entry: Dict[str, Any]) -> bool:
         return False
     if _is_corrupted_or_fallback_qa(ans):
         return False
-    if entry.get("is_ai_answered"):
-        return True
-    if str(ans.get("status_kesalahan") or "").upper() == "TIADA_KESALAHAN":
-        return bool(str(ans.get("sebab_tidak_menyalahi") or ans.get("alasan_keputusan") or "").strip())
-    charges = ans.get("cadangan_pertuduhan") or []
-    sc_id = str(ans.get("scenario_id") or "")
-    return sc_id != "rag_custom_query" and len(charges) >= 1
+    return True
 
 
 def normalize_sspa_grade(raw_grade: Optional[str], default: str = "U5") -> str:
@@ -643,6 +833,25 @@ def normalize_sspa_grade(raw_grade: Optional[str], default: str = "U5") -> str:
 
 def _utc_now_iso() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S.%f")
+
+
+def _parse_iso_dt(raw: str) -> Optional[datetime]:
+    val = (raw or "").strip()
+    if not val:
+        return None
+    try:
+        dt = datetime.fromisoformat(val.replace("Z", "+00:00"))
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt
+    except Exception:
+        pass
+    for fmt in ("%Y-%m-%d %H:%M:%S.%f", "%Y-%m-%d %H:%M:%S"):
+        try:
+            return datetime.strptime(val, fmt).replace(tzinfo=timezone.utc)
+        except Exception:
+            continue
+    return None
 
 
 def _utc_plus_days_iso(days: int = 30) -> str:
@@ -1200,7 +1409,7 @@ class UIPDatabase:
                 )
                 saved[key] = val
             conn.commit()
-        settings.apply_overrides(saved)
+        settings.apply_overrides(saved, allow_empty_secrets=True)
         return saved
 
     def _seed_initial_cases_if_empty(self) -> None:
@@ -1710,13 +1919,10 @@ class UIPDatabase:
             should_touch = True
             prev_seen = str(row["_sess_last_seen"] or "").strip()
             if prev_seen:
-                try:
-                    dt_prev = datetime.strptime(prev_seen, "%Y-%m-%d %H:%M:%S")
-                    dt_now = datetime.strptime(now, "%Y-%m-%d %H:%M:%S")
-                    if abs((dt_now - dt_prev).total_seconds()) < 300:
-                        should_touch = False
-                except Exception:
-                    pass
+                dt_prev = _parse_iso_dt(prev_seen)
+                dt_now = _parse_iso_dt(now)
+                if dt_prev is not None and dt_now is not None and abs((dt_now - dt_prev).total_seconds()) < 300:
+                    should_touch = False
             if should_touch:
                 conn.execute(
                     "UPDATE user_sessions SET last_seen_at = ? WHERE token = ?",
@@ -2710,7 +2916,11 @@ class UIPDatabase:
                     continue
 
                 akta_group = classify_advisor_akta_group(row.get("akta_utama"), analysis)
-                is_ai = bool(analysis.get("ai_succeeded") or row.get("is_cloud_api"))
+                is_ai = bool(
+                    analysis.get("ai_succeeded")
+                    or row.get("is_cloud_api")
+                    or str(analysis.get("engine_used") or "").startswith("Prewarm")
+                )
 
                 safe_fallback_title = fallback_tajuk or (
                     question_text if len(question_text) <= 120 else f"{question_text[:117]}..."
@@ -2853,9 +3063,8 @@ class UIPDatabase:
                                 (it, cand_norm, cand_all, cand_spec, cand_w, cand_ref_codes)
                             )
                             exact_index.setdefault(cand_norm, []).append(r_idx)
-                            if it.get("is_ai_answered"):
-                                for sp in cand_spec:
-                                    spec_token_index.setdefault(sp, []).append(r_idx)
+                            for sp in cand_spec:
+                                spec_token_index.setdefault(sp, []).append(r_idx)
 
             snapshot = {
                 "statute_library_version": active_lib_ver,
@@ -2937,12 +3146,13 @@ class UIPDatabase:
     def seed_prewarmed_qa_bank(
         self, json_path: Optional[Path] = None
     ) -> Dict[str, int]:
-        """Menyemai rekod Bank Q&A prapanas ke jadual Koleksi Q&A (`dev_archive_records`) secara idempoten.
+        """Menyemai & menyelaras rekod Bank Q&A secara idempoten (upsert perubahan, tanda rekod yatim/beracun STALE tanpa DELETE).
 
-        Membaca `data/rujukan/prewarmed_qa_bank.json` jika wujud dan memasukkan rekod baharu
-        sahaja (melangkau `id` atau soalan ternormal yang sudah wujud) supaya tersedia terus dalam
-        **Soalan Terdahulu** dan `find_similar_answered_question()`.
+        Membaca `data/rujukan/prewarmed_qa_bank.json` jika wujud, menguarantin rekod yatim `qa-pw-*` dan
+        rekod bukan-AI/ujian lama ke `TANYA_PAKAR_UIP_STALE`, serta mengemaskini rekod berubah supaya
+        **Soalan Terdahulu** dan `find_similar_answered_question()` sentiasa bersih dan sepadan dengan repo.
         """
+        is_default_bank = json_path is None
         target_path = (
             Path(json_path)
             if json_path is not None
@@ -2952,7 +3162,8 @@ class UIPDatabase:
             return {"loaded": 0, "inserted": 0, "skipped": 0}
 
         try:
-            raw = json.loads(target_path.read_text(encoding="utf-8"))
+            raw_bytes = target_path.read_bytes()
+            raw = json.loads(raw_bytes.decode("utf-8"))
         except Exception:
             return {"loaded": 0, "inserted": 0, "skipped": 0}
 
@@ -2981,10 +3192,27 @@ class UIPDatabase:
         except Exception:
             is_deprecated_ppkht_source = None  # type: ignore[assignment]
 
+        bank_sig = hashlib.sha256(
+            raw_bytes + active_lib_ver.encode("utf-8") + b"|v2_clean_sync"
+        ).hexdigest()
+
         with self._connect() as conn:
+            if is_default_bank:
+                sig_row = conn.execute(
+                    "SELECT value FROM runtime_settings WHERE key = ?",
+                    ("prewarm_bank_sync_sig",),
+                ).fetchone()
+                qa_pw_cnt_row = conn.execute(
+                    "SELECT COUNT(*) AS cnt FROM dev_archive_records WHERE category = ? AND action_type = ? AND id LIKE ?",
+                    ("ADVISOR_QA", "TANYA_PAKAR_UIP", "qa-pw-%"),
+                ).fetchone()
+                qa_pw_cnt = int((dict(qa_pw_cnt_row) if qa_pw_cnt_row else {}).get("cnt") or 0)
+                if sig_row and str(dict(sig_row).get("value") or "") == bank_sig and qa_pw_cnt > 0:
+                    return {"loaded": len(entries), "inserted": 0, "skipped": len(entries)}
+
             existing_rows = conn.execute(
                 """
-                SELECT id, redacted_input_text
+                SELECT id, redacted_input_text, payload_sha256
                 FROM dev_archive_records
                 WHERE category = ? AND action_type = ?
                 """,
@@ -2992,19 +3220,60 @@ class UIPDatabase:
             ).fetchall()
 
             existing_ids: set[str] = set()
+            existing_sha_by_id: Dict[str, str] = {}
             existing_norm_q: set[str] = set()
             for er in existing_rows:
                 row_d = dict(er)
                 rid = str(row_d.get("id") or "").strip()
                 if rid:
                     existing_ids.add(rid)
+                    existing_sha_by_id[rid] = str(row_d.get("payload_sha256") or "").strip()
                 nq = _normalize_advisor_question_key(str(row_d.get("redacted_input_text") or ""))
                 if nq:
                     existing_norm_q.add(nq)
 
+            # Kuarantin selamat (bukan DELETE) ke atas rekod bukan-AI / ujian TEST* lama yang mencemari carian Q&A
+            changed = False
+            poison_cur = conn.execute(
+                """
+                UPDATE dev_archive_records
+                SET action_type = ?
+                WHERE category = ? AND action_type = ?
+                  AND id NOT LIKE ?
+                  AND (
+                      LOWER(COALESCE(model_used, '')) LIKE ?
+                      OR LOWER(COALESCE(model_used, '')) LIKE ?
+                      OR LOWER(COALESCE(model_used, '')) LIKE ?
+                      OR LOWER(COALESCE(model_used, '')) LIKE ?
+                      OR LOWER(TRIM(COALESCE(redacted_input_text, ''))) LIKE ?
+                      OR LOWER(TRIM(COALESCE(redacted_input_text, ''))) = ?
+                      OR (
+                          COALESCE(is_cloud_api, 0) = 0
+                          AND LOWER(COALESCE(redacted_analysis_json, '')) NOT LIKE ?
+                      )
+                  )
+                """,
+                (
+                    "TANYA_PAKAR_UIP_STALE",
+                    "ADVISOR_QA",
+                    "TANYA_PAKAR_UIP",
+                    "qa-pw-%",
+                    "%rujukan pantas uip%",
+                    "%rujukan akta kkm%",
+                    "%carian akta uip%",
+                    "%koleksi q&a pakar%",
+                    "test %",
+                    "test",
+                    "%\"ai_succeeded\": true%",
+                ),
+            )
+            if poison_cur.rowcount and poison_cur.rowcount > 0:
+                changed = True
+
             inserted = 0
             skipped = 0
             now_iso = _utc_now_iso()
+            current_bank_ids: set[str] = set()
 
             for item in entries:
                 if not isinstance(item, dict):
@@ -3021,10 +3290,7 @@ class UIPDatabase:
                     digest = hashlib.sha1(question.encode("utf-8")).hexdigest()[:12]
                     rec_id = f"qa-pw-{digest}"
 
-                if rec_id in existing_ids or norm_q in existing_norm_q:
-                    skipped += 1
-                    continue
-
+                current_bank_ids.add(rec_id)
                 ans_raw = item.get("answer")
                 ans_obj = dict(ans_raw) if isinstance(ans_raw, dict) else {}
                 akta_utama = str(
@@ -3089,7 +3355,47 @@ class UIPDatabase:
                     ensure_ascii=False,
                 )
                 ans_json = json.dumps(ans_obj, ensure_ascii=False)
+                entry_sha = hashlib.sha256(
+                    f"{question}|{akta_utama}|{ans_json}".encode("utf-8")
+                ).hexdigest()[:32]
                 title = f"Tanya Pakar UIP: {question[:120]}"
+
+                if rec_id in existing_ids:
+                    if is_default_bank and existing_sha_by_id.get(rec_id) != entry_sha:
+                        conn.execute(
+                            """
+                            UPDATE dev_archive_records
+                            SET akta_utama = ?, title = ?, preview_text = ?,
+                                raw_input_text = ?, redacted_input_text = ?,
+                                raw_response_text = ?, redacted_response_text = ?,
+                                request_json = ?, response_json = ?, redacted_analysis_json = ?,
+                                model_used = ?, status_summary = ?, payload_sha256 = ?
+                            WHERE id = ?
+                            """,
+                            (
+                                akta_utama,
+                                title[:300],
+                                keputusan[:500],
+                                question,
+                                question,
+                                alasan,
+                                alasan,
+                                req_json,
+                                ans_json,
+                                ans_json,
+                                engine_used[:120],
+                                keputusan[:240],
+                                entry_sha,
+                                rec_id,
+                            ),
+                        )
+                        changed = True
+                    skipped += 1
+                    continue
+
+                if norm_q in existing_norm_q:
+                    skipped += 1
+                    continue
 
                 conn.execute(
                     """
@@ -3153,7 +3459,7 @@ class UIPDatabase:
                         "",
                         0,
                         "",
-                        "",
+                        entry_sha,
                         "postgres_neon" if self.use_postgres else "sqlite_local_vault",
                         "",
                         "",
@@ -3169,11 +3475,36 @@ class UIPDatabase:
                 existing_ids.add(rec_id)
                 existing_norm_q.add(norm_q)
                 inserted += 1
+                changed = True
 
-            if inserted > 0:
+            # Tanda rekod yatim qa-pw-* yang sudah dikeluarkan daripada prewarmed_qa_bank.json sebagai STALE (selamat, tanpa DELETE)
+            if is_default_bank and current_bank_ids:
+                orphan_ids = [
+                    eid
+                    for eid in existing_ids
+                    if eid.startswith("qa-pw-") and eid not in current_bank_ids
+                ]
+                for oid in orphan_ids:
+                    conn.execute(
+                        "UPDATE dev_archive_records SET action_type = ? WHERE id = ?",
+                        ("TANYA_PAKAR_UIP_STALE", oid),
+                    )
+                    changed = True
+
+                conn.execute(
+                    """
+                    INSERT INTO runtime_settings (key, value, updated_at)
+                    VALUES (?, ?, ?)
+                    ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at
+                    """,
+                    ("prewarm_bank_sync_sig", bank_sig, now_iso),
+                )
+                changed = True
+
+            if changed:
                 conn.commit()
 
-        if inserted > 0:
+        if changed:
             self._invalidate_qa_cache()
         return {"loaded": len(entries), "inserted": inserted, "skipped": skipped}
 
@@ -3183,6 +3514,7 @@ class UIPDatabase:
         *,
         akta_hint: str = "Semua",
         min_score: float = 0.85,
+        exact_only: bool = False,
     ) -> Optional[Dict[str, Any]]:
         """Mencari padanan soalan tepat atau hampir sama daripada Koleksi Soalan & Jawapan Pakar (< 50ms dengan indeks terbalik in-memory)."""
         raw_q = (question or "").strip()
@@ -3215,6 +3547,8 @@ class UIPDatabase:
         # 1. Semakan tepat O(1) dahulu
         for idx in exact_index.get(q_norm) or ():
             item, cand_norm, _c_all, _c_spec, _c_w, _c_refs = reusable_entries[idx]
+            if not item.get("is_ai_answered"):
+                continue
             if has_act_filter and (
                 item["akta_group"].lower() != akta_low
                 and akta_low not in item["akta_disyorkan"].lower()
@@ -3222,14 +3556,23 @@ class UIPDatabase:
                 continue
             if _has_legal_fact_conflict(q_norm, cand_norm, item):
                 continue
-            rank_score = 1.0 + (0.05 if item.get("is_ai_answered") else 0.0)
+            rank_score = 1.05
             rank_key = (rank_score, str(item.get("last_asked_at") or ""))
             if rank_key > best_rank:
                 best_rank = rank_key
                 best_sim = 1.0
                 best_item = item
 
-        # 2. Semakan kabur berasaskan indeks terbalik (hanya calon yang berkongsi >= 2 token spesifik)
+        if exact_only:
+            if not best_item:
+                return None
+            return {
+                **best_item,
+                "similarity": 1.0,
+                "similarity_percent": 100,
+            }
+
+        # 2. Semakan kabur berasaskan indeks terbalik (hanya calon AI yang berkongsi >= 2 token spesifik & lulus semakan simetri)
         if best_item is None:
             overlap_counts: Dict[int, int] = {}
             for sp in q_spec:
@@ -3251,13 +3594,19 @@ class UIPDatabase:
                 shared_spec = q_spec & cand_spec
                 if len(shared_spec) < 2:
                     continue
-                unmatched_new_facts = len(q_spec - cand_spec)
+                unmatched_q_facts = len(q_spec - cand_spec)
+                unmatched_cand_facts = len(cand_spec - q_spec)
+                max_unmatched = max(unmatched_q_facts, unmatched_cand_facts)
                 spec_ratio = len(shared_spec) / max(1, max(len(q_spec), len(cand_spec)))
-                if min_score >= 0.92 and unmatched_new_facts >= 2:
+                if min_score >= 0.92 and max_unmatched >= 2:
                     continue
-                if unmatched_new_facts >= 3 and spec_ratio < 0.72:
+                if max_unmatched >= 3 and spec_ratio < 0.75:
                     continue
-                if q_ref_codes and cand_ref_codes and not (q_ref_codes & cand_ref_codes):
+                q_sec_refs = {r for r in q_ref_codes if not r.startswith("akta_")}
+                c_sec_refs = {r for r in cand_ref_codes if not r.startswith("akta_")}
+                if q_sec_refs and c_sec_refs and not (q_sec_refs & c_sec_refs):
+                    continue
+                if any(r.startswith("moh_") for r in q_sec_refs | c_sec_refs) and q_sec_refs != c_sec_refs:
                     continue
                 if q_w + cand_w <= 0:
                     continue

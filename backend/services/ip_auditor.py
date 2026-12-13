@@ -416,7 +416,8 @@ class IPTechnicalAuditor:
             cloud_results, decision_model_used = None, "Semakan Akta KKM (Mod Pantas)"
             sop_audit_pra_tpr = _run_sop_audit()
         else:
-            with ThreadPoolExecutor(max_workers=2) as audit_pool:
+            audit_pool = ThreadPoolExecutor(max_workers=2)
+            try:
                 fut_comp = audit_pool.submit(
                     self.router.run_compliance_decision,
                     redacted_text=redaction.redacted_text,
@@ -424,8 +425,16 @@ class IPTechnicalAuditor:
                     statutory_context=citations,
                 )
                 fut_sop_audit = audit_pool.submit(_run_sop_audit)
-                cloud_results, decision_model_used = fut_comp.result()
-                sop_audit_pra_tpr = fut_sop_audit.result()
+                try:
+                    cloud_results, decision_model_used = fut_comp.result(timeout=30)
+                except Exception:
+                    cloud_results, decision_model_used = None, "Semakan Akta KKM (Mod Tempatan - AI Sibuk/Tamat Masa)"
+                try:
+                    sop_audit_pra_tpr = fut_sop_audit.result(timeout=30)
+                except Exception:
+                    sop_audit_pra_tpr = None
+            finally:
+                audit_pool.shutdown(wait=False, cancel_futures=True)
 
         cloud_by_code: Dict[str, Dict[str, Any]] = {}
         if cloud_results:
@@ -643,6 +652,18 @@ class IPTechnicalAuditor:
                 return "KESALAHAN SEKSYEN: Seksyen 16(1) Akta 852 ialah kuasa Menteri mewartakan kawasan larangan merokok. Kesalahan individu merokok ialah Seksyen 16(2) Akta 852!"
             if code == "C14" and "154" in ln and "8(2)" in ln and ("ingkar" in ln or "kesalahan" in ln or "pertuduhan" in ln):
                 return "KESALAHAN SEKSYEN: Kesalahan ingkar perintah bertulis Seksyen 8 Akta 154 ialah di bawah Seksyen 8(8) Akta 154 (bukan Seksyen 8(2))."
+            if code == "C14" and "154" in ln and ("seksyen 23" in ln or "s.23" in ln) and ("halang" in ln or "menghalang" in ln or "fogging" in ln):
+                return "KESALAHAN SEKSYEN: Seksyen 23 Akta 154 ialah peruntukan penalti am. Kesalahan menghalang pegawai menjalankan tugas ialah Seksyen 21 Akta 154!"
+            if code == "C14" and "342" in ln and "22(c)" in ln and any(w in ln for w in ("palsu", "memalsukan", "keterangan palsu", "maklumat palsu")):
+                return "KESALAHAN SEKSYEN: Seksyen 22(c) Akta 342 ialah enggan memberi maklumat. Memberi maklumat/jawapan palsu ialah Seksyen 22(d) Akta 342!"
+            if code == "C14" and "342" in ln and "24(a)" in ln and ("1,000" in ln or "rm1000" in ln or "rm 1000" in ln) and not any(
+                ok in ln for ok in ("dipinda", "asal", "lama", "bukan lagi", "sebelum pindaan")
+            ):
+                return "HAD HUKUMAN LAMA (AKTA A1742): Penalti Seksyen 24(a) Akta 342 telah dipinda oleh Akta A1742 (mulai 1 Mei 2025) daripada RM1,000 kepada maksimum RM100,000 atau penjara 7 tahun (had kompaun S.25 ialah RM5,000 individu / RM50,000 syarikat)."
+            if code in ("C14", "C15") and ("281" in ln or "makanan 1983" in ln) and any(
+                s in ln for s in ("13(1)", "13a", "13b", "seksyen 13")
+            ) and "mahkamah majistret" in ln:
+                return "BIDANG KUASA MAHKAMAH: Kesalahan Seksyen 13 / 13A / 13B Akta Makanan 1983 membawa denda melebihi RM10,000 (sehingga RM50,000–RM100,000), melampaui had denda asal Mahkamah Majistret S.87 Akta 92 — failkan di Mahkamah Sesyen di bawah S.63/S.64 Akta 92."
             if code == "C14" and "akta 514" in ln and any(
                 k in low for k in ("tibi", "tuberkulosis", "tbis", "apppb", "akta 342", "penyakit berjangkit", "22(b)")
             ):
@@ -726,7 +747,23 @@ class IPTechnicalAuditor:
         # Semak baris Laporan Entomologi / Borang Sampel / Borang Sitaan
         for line in raw_text.splitlines():
             l_low = line.lower()
-            if any(tag in l_low for tag in ("laporan entomologi", "borang sampel", "tarikh kutipan", "tarikh pada borang")):
+            if any(
+                tag in l_low
+                for tag in (
+                    "laporan entomologi",
+                    "borang sampel",
+                    "tarikh kutipan",
+                    "tarikh pada borang",
+                    "sitaan",
+                    "borang 114",
+                    "borang pemerhatian",
+                    "diari siasatan",
+                    "notis s.47",
+                    "notis s.32b",
+                    "tarikh serahan",
+                    "tarikh diperiksa",
+                )
+            ):
                 other_m = re.search(r"(\d{1,2}\s+[A-Za-z]+\s+\d{4}|\d{1,2}[/-]\d{1,2}[/-]\d{2,4})", line)
                 if other_m:
                     other_date = other_m.group(1).strip().lower()
@@ -758,6 +795,80 @@ class IPTechnicalAuditor:
                 "snippet": statute_err,
                 "recommendation": statute_err,
             }
+
+        # C14: Semak keselarasan umur MyKad sebenar berbanding Seksyen 16(2) / 17(1) / 13(3) Akta 852
+        if code == "C14" and ("852" in akta_utama or "akta 852" in low):
+            from datetime import date as _date
+
+            ic_m_age = re.search(r"\b(\d{2})(\d{2})(\d{2})-(\d{2})-(\d{4})\b", raw_text)
+            if ic_m_age:
+                yy, mm, dd = int(ic_m_age.group(1)), int(ic_m_age.group(2)), int(ic_m_age.group(3))
+                yr = (2000 + yy) if yy <= (_date.today().year % 100) else (1900 + yy)
+                try:
+                    dob = _date(yr, mm, dd)
+                    ref_dt = _date.today()
+                    inc_m = re.search(
+                        r"tarikh\s+kejadian\s*[:\-]\s*(\d{1,2}\s+[A-Za-z]+\s+\d{4}|\d{1,2}[/-]\d{1,2}[/-]\d{2,4})",
+                        raw_text,
+                        flags=re.I,
+                    )
+                    if inc_m:
+                        inc_t = self._normalize_date_tuple(inc_m.group(1))
+                        if inc_t:
+                            ref_dt = _date(inc_t[2], inc_t[1], inc_t[0])
+                    age_on_inc = ref_dt.year - dob.year - ((ref_dt.month, ref_dt.day) < (dob.month, dob.day))
+                    if age_on_inc >= 5:
+                        if age_on_inc < 18 and "16(2)" in low and "17(1)" not in low:
+                            err_age = f"SALAH SEKSYEN UMUR (OBD {age_on_inc} tahun pada tarikh kejadian): Individu berumur bawah 18 tahun hendaklah dituduh di bawah Seksyen 17(1) Akta 852, bukan Seksyen 16(2)."
+                            return {"score": 0.24, "answer": "No", "status": "GAGAL", "snippet": err_age, "recommendation": err_age}
+                        if age_on_inc >= 18 and ("17(1)" in low or "13(3)" in low) and "16(2)" not in low:
+                            err_age = f"SALAH SEKSYEN UMUR ({age_on_inc} tahun pada tarikh kejadian): Seksyen 17(1) / 13(3) Akta 852 terpakai untuk OBD (< 18 tahun) sahaja; dewasa gunakan Seksyen 16(2)."
+                            return {"score": 0.24, "answer": "No", "status": "GAGAL", "snippet": err_age, "recommendation": err_age}
+                except ValueError:
+                    pass
+
+        # C11 / C16: Semak had masa statutori 90 hari [S.19(1A)] dan 150 hari [S.19(2)] Akta Makanan 1983 [Akta 281]
+        if code in ("C11", "C16") and ("281" in akta_utama or "makanan 1983" in low or "ppm" in low):
+            from datetime import date as _date
+
+            m_sampel = re.search(
+                r"(?:tarikh\s+(?:sampel|kejadian|diambil))\s*[:\-]\s*(\d{1,2}\s+[A-Za-z]+\s+\d{4}|\d{1,2}[/-]\d{1,2}[/-]\d{2,4})",
+                raw_text,
+                flags=re.I,
+            )
+            m_juruanalisis = re.search(
+                r"(?:tarikh\s+(?:perakuan\s+juruanalisis|laporan\s+makmal|sijil\s+juruanalisis|juruanalisis))\s*[:\-]\s*(\d{1,2}\s+[A-Za-z]+\s+\d{4}|\d{1,2}[/-]\d{1,2}[/-]\d{2,4})",
+                raw_text,
+                flags=re.I,
+            )
+            m_dakwa = re.search(
+                r"(?:tarikh\s+(?:pertuduhan|aduan|fail\s+mahkamah|borang\s+143|saman))\s*[:\-]\s*(\d{1,2}\s+[A-Za-z]+\s+\d{4}|\d{1,2}[/-]\d{1,2}[/-]\d{2,4})",
+                raw_text,
+                flags=re.I,
+            )
+            if m_sampel:
+                t_s = self._normalize_date_tuple(m_sampel.group(1))
+                if t_s:
+                    try:
+                        d_s = _date(t_s[2], t_s[1], t_s[0])
+                        if code == "C11" and m_juruanalisis:
+                            t_j = self._normalize_date_tuple(m_juruanalisis.group(1))
+                            if t_j:
+                                d_j = _date(t_j[2], t_j[1], t_j[0])
+                                gap_90 = (d_j - d_s).days
+                                if gap_90 > 90:
+                                    err_90 = f"TAMAT HAD MASA S.19(1A) AKTA 281: Perakuan Juruanalisis dikeluarkan {gap_90} hari selepas tarikh sampel (melebihi had wajib 90 hari)."
+                                    return {"score": 0.20, "answer": "No", "status": "GAGAL", "snippet": err_90, "recommendation": err_90}
+                        if code == "C16" and m_dakwa:
+                            t_d = self._normalize_date_tuple(m_dakwa.group(1))
+                            if t_d:
+                                d_d = _date(t_d[2], t_d[1], t_d[0])
+                                gap_150 = (d_d - d_s).days
+                                if gap_150 > 150:
+                                    err_150 = f"TAMAT HAD MASA PENDAKWAAN S.19(2) AKTA 281: Tarikh pertuduhan/aduan adalah {gap_150} hari selepas pengambilan sampel (melebihi had statutori 150 hari)."
+                                    return {"score": 0.20, "answer": "No", "status": "GAGAL", "snippet": err_150, "recommendation": err_150}
+                    except ValueError:
+                        pass
 
         # C01: Semak percanggahan tarikh sebenar merentas dokumen
         if code == "C01":

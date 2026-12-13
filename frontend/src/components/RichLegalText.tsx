@@ -25,7 +25,7 @@ function renderInlineTokens(
   onOpenSop?: (sopCode: string) => void
 ): React.ReactNode[] {
   const tokenRe =
-    /(\*\*[^*]+\*\*|__[^_]+__|(?<!\*)\*[^*\n]+\*(?!\*)|`[^`]+`|\[NOTA PINDAAN[^\]]*\]|\[KRITIKAL[^\]]*\]|\[AMARAN[^\]]*\]|\[LULUS\]|\[INFO SOP\]|\bUIP-(?:AKPMDKA|APSPP|APPPB|UMUM)-\d{2}-\d{2}\b)/g;
+    /(\*\*[^*]+\*\*|__[^_]+__|(?:^|[\s(])\*[^*\n]+\*(?!\*)|`[^`]+`|\[NOTA PINDAAN[^\]]*\]|\[KRITIKAL[^\]]*\]|\[AMARAN[^\]]*\]|\[LULUS\]|\[INFO SOP\]|\bUIP-(?:AKPMDKA|APSPP|APPPB|UMUM)-\d{2}-\d{2}\b)/g;
   const parts = line.split(tokenRe);
   return parts.map((part, idx) => {
     const key = `${keyPrefix}-${idx}`;

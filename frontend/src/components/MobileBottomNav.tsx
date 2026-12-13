@@ -33,7 +33,7 @@ export default function MobileBottomNav({
     let rafId: number | null = null;
     const isField = (el: Element | null) =>
       !!el &&
-      ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName) &&
+      ["INPUT", "TEXTAREA"].includes(el.tagName) &&
       (el as HTMLInputElement).type !== "file" &&
       (el as HTMLInputElement).type !== "checkbox" &&
       (el as HTMLInputElement).type !== "radio";

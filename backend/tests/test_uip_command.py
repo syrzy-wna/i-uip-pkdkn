@@ -4277,6 +4277,7 @@ def test_bank_qa_strict_92_percent_match_returns_fast_without_calling_llm(monkey
                     "akta_utama": SimpleNamespace(choice="Akta 281", confidence=0.95, probabilities={}),
                     "is_followup": SimpleNamespace(noul=0.05),
                     "need_deep_ai": SimpleNamespace(noul=0.80),
+                    "is_same_legal_question": SimpleNamespace(noul=0.95),
                 }
             )
 
@@ -5054,6 +5055,244 @@ def test_fasa6_all_prewarmed_qa_bank_records_pass_legal_validator() -> None:
         if not res["passed"]:
             failed.append((rec.get("id"), res["invalid_citations"], res["repealed_hits"], res["penalty_mismatches"]))
     assert not failed, f"Rekod prewarmed_qa_bank gagal pengesahan: {failed[:5]}"
+
+
+def test_anti_mismatch_production_cases_and_lab_analyte_guard() -> None:
+    """Sahkan kes anti-salah padan produksi & penapisan konflik parameter makmal berbeza."""
+    from backend.core.database import _has_legal_fact_conflict
+    from backend.rag.legal_engine import (
+        evaluate_offence_elements_against_facts,
+        get_legal_library,
+    )
+
+    # 1. Konflik parameter makmal (Adenovirus vs Rotavirus A) mesti ditolak daripada cache QA
+    assert (
+        _has_legal_fact_conflict(
+            "makmal mkkm atau mka manakah akreditasi parameter adenovirus kod moh?",
+            "makmal mkkm atau mka manakah akreditasi parameter rotavirus a kod moh?",
+            {"akta_group": "Akta 281"},
+        )
+        is True
+    )
+    assert (
+        _has_legal_fact_conflict(
+            "makmal mkkm atau mka manakah akreditasi parameter adenovirus kod moh?",
+            "makmal mkkm manakah menguji parameter adenovirus akreditasi samm?",
+            {"akta_group": "Akta 281"},
+        )
+        is False
+    )
+
+    lib = get_legal_library()
+    # 2. Makanan import Thailand -> Akta 281 / PPM 1985 (BUKAN Akta 852)
+    q_th = "kedai borong menjual makanan import thailand sos dan keropok tanpa label bahasa melayu"
+    gr_th = lib.search_closed_book_grounding(q_th, top_k=3)
+    top_acts_th = {o.get("statute_id") for o in (gr_th.get("candidate_offences") or [])}
+    assert any(sid in top_acts_th for sid in ("AKTA_281", "PPM_1985", "PPKM_2009"))
+    assert "AKTA_852_S16_2" not in {o.get("offence_id") for o in (gr_th.get("candidate_offences") or [])}
+
+    # 3. Pengawal keselamatan dewasa merokok di sekolah -> S.16(2) Akta 852, BUKAN S.17(1) OBD
+    q_guard = "seorang pengawal keselamatan dewasa merokok di pondok pengawal sekolah"
+    gr_guard = lib.search_closed_book_grounding(q_guard, akta_hint="Akta 852", top_k=4)
+    guard_oids = [o.get("offence_id") for o in (gr_guard.get("candidate_offences") or [])]
+    assert guard_oids and guard_oids[0] == "AKTA_852_S16_2"
+
+    # 4. Makanan siap dimakan terdedah dihurungi lalat -> PPKM_2009_P37_1
+    q_flies = "lauk makanan masak siap dimakan terdedah tanpa penutup dihurungi lalat di gerai"
+    gr_flies = lib.search_closed_book_grounding(q_flies, top_k=4)
+    flies_oids = [o.get("offence_id") for o in (gr_flies.get("candidate_offences") or [])]
+    assert "PPKM_2009_P37_1" in flies_oids
+
+    # 5. Perangkap statutori: OBD juruwang, luar pagar 3 meter, kedai khas P.6
+    off_map = {o["offence_id"]: o for o in lib.master_offences_matrix}
+    ev_worker = evaluate_offence_elements_against_facts(
+        "remaja 17 tahun bekerja juruwang menjual rokok kepada dewasa di kaunter",
+        off_map["AKTA_852_S17_1"],
+    )
+    assert ev_worker["action_blocked"] is True
+
+    ev_3m = evaluate_offence_elements_against_facts(
+        "lelaki dewasa merokok di tepi jalan luar pagar 3 meter dari bangunan masjid",
+        off_map["AKTA_852_S16_2"],
+    )
+    assert ev_3m["action_blocked"] is True
+
+    ev_khas = evaluate_offence_elements_against_facts(
+        "kedai khas vape specialty shop mempamer vape di rak dalam premis tidak nampak dari luar",
+        off_map["AKTA_852_S10_1"],
+    )
+    assert ev_khas["action_blocked"] is True
+
+
+def test_fail_closed_is_same_legal_question_and_402_circuit_breaker(monkeypatch) -> None:
+    """Sahkan gerbang fail-closed is_same_legal_question dan pemutus litar HTTP 402."""
+    from types import SimpleNamespace
+    from backend.core.model_router import (
+        UIPModelRouter,
+        classify_gemini_exception,
+        get_gemini_circuit_status,
+        reset_gemini_circuit,
+        trip_gemini_circuit,
+    )
+
+    assert classify_gemini_exception(Exception("402 RESOURCE_EXHAUSTED: Your prepayment credits are depleted")) == "billing_402"
+    assert classify_gemini_exception(Exception("429 TOO_MANY_REQUESTS quota")) == "rate_limit_429"
+
+    router = UIPModelRouter()
+
+    class _RejectSameDecisions:
+        def create(self, **kwargs):
+            return SimpleNamespace(
+                answers={
+                    "akta_utama": SimpleNamespace(choice="Akta 852", confidence=0.95, probabilities={}),
+                    "is_followup": SimpleNamespace(noul=0.05),
+                    "need_deep_ai": SimpleNamespace(noul=0.80),
+                    "is_same_legal_question": SimpleNamespace(noul=0.12),
+                }
+            )
+
+    monkeypatch.setattr(router, "_resolve_decision_client", lambda: SimpleNamespace(decisions=_RejectSameDecisions()))
+    reset_gemini_circuit()
+    route_res = router.route_advisor_query(
+        question="pengawal keselamatan sekolah merokok di pondok pengawal",
+        candidate_qa_question="pelajar sekolah merokok dalam tandas",
+    )
+    assert route_res["used_cloud_decision"] is True
+    assert route_res["is_same_legal_question"] is False
+
+    # Pemutus litar 402 melompat ke luar talian serta-merta tanpa memanggil client
+    called = []
+    monkeypatch.setattr(
+        router,
+        "_resolve_decision_client",
+        lambda: SimpleNamespace(decisions=SimpleNamespace(create=lambda **kw: called.append(kw))),
+    )
+    trip_gemini_circuit("billing_402", "Prepayment credits depleted")
+    try:
+        st = get_gemini_circuit_status()
+        assert st["open"] is True
+        assert st["kind"] == "billing_402"
+        fast_offline = router.route_advisor_query(question="soalan ujian pemutus litar")
+        assert fast_offline["used_cloud_decision"] is False
+        assert called == []
+    finally:
+        reset_gemini_circuit()
+        assert get_gemini_circuit_status()["open"] is False
+
+
+def test_compound_checker_rob_03_cap_and_akta_281_pp_consent() -> None:
+    """Sahkan ROB (kod SSM 03) dihadkan RM5,000 di bawah Akta 342 S.25 & nota izin PP S.33(1) Akta 281."""
+    headers = _get_auth_headers()
+    base = {
+        "no_notis": "KKM/KOM/2026/001",
+        "no_kp": "202003123456",
+        "nama_premis": "Kedai Runcit Harmoni Enterprise",
+        "alamat_kejadian": "No. 12, Jalan Gong Badak, Kuala Nerus",
+        "tarikh_masa": "18/11/2026, 10.00 pagi",
+        "kesalahan_ringkas": "Enggan memberi kerjasama dan maklumat tepat kepada pegawai diberi kuasa semasa siasatan.",
+        "pegawai_pengeluar": "PPKP Ahmad Fauzi",
+        "no_kad_kuasa": "KKM-UIP-8891",
+    }
+
+    # Kod entiti 03 (ROB Milikan Tunggal) RM6,000 -> GAGAL (had RM5,000 bukan syarikat perbadanan RM50,000)
+    r_rob = client.post(
+        "/api/check-compound",
+        headers=headers,
+        json={
+            **base,
+            "nama_penerima": "Kedai Runcit Harmoni Enterprise",
+            "peruntukan_undang": "Seksyen 22(c) Akta 342",
+            "amaun_kompaun_rm": "RM 6,000.00",
+            "tempoh_bayaran": "14 hari",
+        },
+    ).json()
+    k08_rob = next(c for c in r_rob["checks"] if c["code"] == "K08")
+    assert k08_rob["status"] == "GAGAL"
+
+    # Kompaun PPKM 2009 / Akta 281 sah RM300 -> LULUS + peringatan keizinan bertulis PP Seksyen 33(1)
+    r_281 = client.post(
+        "/api/check-compound",
+        headers=headers,
+        json={
+            **base,
+            "nama_penerima": "Siti binti Ali",
+            "no_kp": "900512-11-5212",
+            "peruntukan_undang": "Peraturan 31(1) PPKM 2009",
+            "kesalahan_ringkas": "Mengendalikan makanan masak di restoran tanpa suntikan anti-tifoid yang sah.",
+            "amaun_kompaun_rm": "RM 300.00",
+            "tempoh_bayaran": "14 hari",
+        },
+    ).json()
+    k08_281 = next(c for c in r_281["checks"] if c["code"] == "K08")
+    assert k08_281["status"] == "LULUS"
+    assert "33(1)" in k08_281["note"]
+
+
+def test_session_microsecond_token_startup_empty_secret_and_orphan_stale(tmp_path) -> None:
+    """Sahkan huraian masa sesi mikrosaat, perlindungan google_client_id='' pada permulaan, & kuarantin rekod yatim STALE."""
+    from datetime import datetime, timedelta, timezone
+    from backend.core.config import settings
+    from backend.core.database import UIPDatabase, _hash_session_token
+
+    test_db = UIPDatabase(db_path=tmp_path / "sys_hardening.db")
+    reg = test_db.register_user(
+        {
+            "email": "ppkp.session@kkm.gov.my",
+            "password": "TestPassword123!",
+            "full_name": "PPKP Sesi Mikrosaat",
+            "kkm_authority_card_no": "KKM-UIP-1234",
+            "grade": "U6",
+        },
+        create_session_token=False,
+    )
+    tok = "raw-microsecond-session-token-test"
+    future_us = (datetime.now(timezone.utc) + timedelta(days=2)).strftime("%Y-%m-%d %H:%M:%S.%f")
+    with test_db._connect() as conn:
+        conn.execute(
+            "INSERT INTO user_sessions (token, user_id, created_at, last_seen_at, expires_at) VALUES (?, ?, ?, ?, ?)",
+            (_hash_session_token(tok), reg["user"]["id"], future_us, future_us, future_us),
+        )
+        conn.commit()
+    loaded_user = test_db.get_user_by_token(tok)
+    assert loaded_user is not None
+    assert loaded_user["email"] == "ppkp.session@kkm.gov.my"
+
+    # apply_overrides pada startup (allow_empty_secrets=False) tidak boleh mengosongkan google_client_id
+    prev_gid = settings.google_client_id
+    try:
+        settings.google_client_id = "configured-client-id.apps.googleusercontent.com"
+        settings.apply_overrides({"google_client_id": ""}, allow_empty_secrets=False)
+        assert settings.google_client_id == "configured-client-id.apps.googleusercontent.com"
+        settings.apply_overrides({"google_client_id": ""}, allow_empty_secrets=True)
+        assert settings.google_client_id == ""
+    finally:
+        settings.google_client_id = prev_gid
+
+    # seed_prewarmed_qa_bank (lalai) menandakan rekod yatim qa-pw-orphan999 sebagai TANYA_PAKAR_UIP_STALE tanpa DELETE
+    with test_db._connect() as conn:
+        conn.execute(
+            """
+            INSERT INTO dev_archive_records (
+                id, category, action_type, endpoint, akta_utama, title, preview_text,
+                raw_input_text, redacted_input_text, raw_response_text, redacted_response_text,
+                request_json, response_json, redacted_analysis_json, model_used, is_cloud_api,
+                latency_ms, status_summary, created_at
+            ) VALUES (?, 'ADVISOR_QA', 'TANYA_PAKAR_UIP', '/api/advisor/consult', 'Akta 852', 'Orphan QA', 'Orphan',
+                      'Soalan yatim', 'Soalan yatim', 'Jawapan yatim', 'Jawapan yatim', '{}', '{}', ?, 'Prewarm', 1, 0, 'OK', ?)
+            """,
+            ("qa-pw-orphan999", json.dumps({"cache_status": "ACTIVE", "statute_library_version": "1.0"}), future_us),
+        )
+        conn.commit()
+    res_seed = test_db.seed_prewarmed_qa_bank()
+    assert res_seed["inserted"] >= 450
+    with test_db._connect() as conn:
+        row_orphan = conn.execute(
+            "SELECT action_type FROM dev_archive_records WHERE id = ?",
+            ("qa-pw-orphan999",),
+        ).fetchone()
+    assert row_orphan is not None
+    assert row_orphan["action_type"] == "TANYA_PAKAR_UIP_STALE"
+
 
 
 

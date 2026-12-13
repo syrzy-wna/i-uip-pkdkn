@@ -599,20 +599,27 @@ export default function UIPCommandPage() {
       try {
         const savedToken =
           typeof window !== "undefined" ? window.localStorage.getItem("uip_auth_token") : null;
-        const sysStatus = await fetchSystemStatus();
-        if (!mounted) return;
-        setStatus(sysStatus);
-
         if (savedToken) {
-          try {
-            const me = await fetchCurrentOfficer(savedToken);
-            const caseList = await fetchCases();
-            if (!mounted) return;
+          const [statusRes, meRes, casesRes] = await Promise.allSettled([
+            fetchSystemStatus(),
+            fetchCurrentOfficer(savedToken),
+            fetchCases(),
+          ]);
+          if (!mounted) return;
+          if (statusRes.status === "fulfilled") {
+            setStatus(statusRes.value);
+          } else {
+            throw statusRes.reason;
+          }
+          if (meRes.status === "fulfilled") {
             setAuthToken(savedToken);
-            setOfficer(me);
-            setCases(caseList);
+            setOfficer(meRes.value);
+            if (casesRes.status === "fulfilled") {
+              setCases(casesRes.value);
+            }
             setActiveTab("home");
-          } catch (err) {
+          } else {
+            const err = meRes.reason;
             if (err instanceof ApiError && err.status === 401 && typeof window !== "undefined") {
               window.localStorage.removeItem("uip_auth_token");
             } else if (mounted) {
@@ -621,6 +628,10 @@ export default function UIPCommandPage() {
               );
             }
           }
+        } else {
+          const sysStatus = await fetchSystemStatus();
+          if (!mounted) return;
+          setStatus(sysStatus);
         }
       } catch (err) {
         if (!mounted) return;
@@ -1288,6 +1299,7 @@ export default function UIPCommandPage() {
       status_serahan: "tandatangan_terima",
       saksi_ppkp: "PPKP Mohd Faizal bin Ismail",
     });
+    setAktaUtama("Akta 154");
     setActiveTab("compound");
     setWorkflow("notis_kompaun");
     setCompoundAutoCheckNonce((n) => n + 1);
@@ -1479,7 +1491,7 @@ export default function UIPCommandPage() {
   const quickResumeList = recentCases.length > 0 ? recentCases : safeCases.slice(0, 3);
 
   return (
-    <div className="flex min-h-[100dvh] flex-col bg-[#f4f7fb] pb-24 lg:pb-0">
+    <div className="flex min-h-[100dvh] flex-col bg-[#f4f7fb] pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:pb-0">
       <TopNavbar
         status={status}
         activeMode={activeTab}
@@ -1533,7 +1545,7 @@ export default function UIPCommandPage() {
 
       {/* Notifikasi Ringkas Terapung (Tidak Menghalang Bar Atas atau Modal) */}
       {toastMsg && (
-        <div className="pointer-events-none fixed inset-x-0 bottom-20 z-[70] mx-auto max-w-xl px-3 lg:bottom-6 lg:px-4">
+        <div className="pointer-events-none fixed inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-[70] mx-auto max-w-xl px-3 lg:bottom-6 lg:px-4">
           <div
             role="status"
             aria-live="polite"
@@ -1833,33 +1845,37 @@ export default function UIPCommandPage() {
         </main>
       )}
 
-      {/* PAPARAN 1: PAKAR & AKTA (TANYA SITUASI + SENARAI KESALAHAN & TEKS AKTA + SEJARAH) */}
-      {(activeTab === "advisor" || activeTab === "directory") && (
-        <main className="mx-auto w-full max-w-[1440px] flex-1 p-3 sm:p-5">
-          <ErrorBoundary
-            resetKey={`${activeTab}-${pakarTabNonce}`}
-            title="Paparan Tanya Situasi Tergendala"
-            message="Paparan modul Tanya Situasi mengalami gangguan sementara — sila tekan Cuba Semula."
-          >
-            <UIPAdvisorPanel
-              aktaUtama={aktaUtama}
-              authToken={authToken}
-              officer={officer}
-              isDevAdmin={isDevAdmin}
-              initialQaCount={status?.qa_collection_count}
-              initialQuestion={advisorInitialQuestion}
-              initialQuestionNonce={advisorQueryNonce}
-              onInitialQuestionConsumed={() => {
-                setAdvisorInitialQuestion(null);
-                setAdvisorQueryNonce(0);
-              }}
-              initialWorkspaceTab={pakarTab}
-              workspaceTabNonce={pakarTabNonce}
-              onApplyToCaseBuilder={handleApplyFromAdvisorOrDirectory}
-            />
-          </ErrorBoundary>
-        </main>
-      )}
+      {/* PAPARAN 1: PAKAR & AKTA (Kekal mounted supaya keadaan Q&A tidak hilang apabila tukar tab) */}
+      <main
+        className={
+          activeTab === "advisor" || activeTab === "directory"
+            ? "mx-auto w-full max-w-[1440px] flex-1 p-3 sm:p-5"
+            : "hidden"
+        }
+      >
+        <ErrorBoundary
+          resetKey={`${activeTab}-${pakarTabNonce}`}
+          title="Paparan Tanya Situasi Tergendala"
+          message="Paparan modul Tanya Situasi mengalami gangguan sementara — sila tekan Cuba Semula."
+        >
+          <UIPAdvisorPanel
+            aktaUtama={aktaUtama}
+            authToken={authToken}
+            officer={officer}
+            isDevAdmin={isDevAdmin}
+            initialQaCount={status?.qa_collection_count}
+            initialQuestion={advisorInitialQuestion}
+            initialQuestionNonce={advisorQueryNonce}
+            onInitialQuestionConsumed={() => {
+              setAdvisorInitialQuestion(null);
+              setAdvisorQueryNonce(0);
+            }}
+            initialWorkspaceTab={pakarTab}
+            workspaceTabNonce={pakarTabNonce}
+            onApplyToCaseBuilder={handleApplyFromAdvisorOrDirectory}
+          />
+        </ErrorBoundary>
+      </main>
 
       {/* PAPARAN 2: NOTIS KOMPAUN */}
       {activeTab === "compound" && (

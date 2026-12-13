@@ -289,28 +289,30 @@ export default function DraftDocxEditor({
       ];
 
   const addDiariRow = () => {
-    const nextBil = String(draft.diari_siasatan.length + 1);
+    const curDiari = Array.isArray(draft.diari_siasatan) ? draft.diari_siasatan : [];
+    const nextBil = String(curDiari.length + 1);
     onChangeDraft({
       ...draft,
       diari_siasatan: [
-        ...draft.diari_siasatan,
+        ...curDiari,
         {
           bil: nextBil,
           tarikh: "",
           masa: "",
           butiran_tindakan: "Catatan tindakan susulan IO...",
-          pegawai: draft.sijil_90a.nama_pegawai || "PPKP / IO",
+          pegawai: sijil90a.nama_pegawai || "PPKP / IO",
         },
       ],
     });
   };
 
   const addSaksiRow = () => {
-    const nextBil = `SP${draft.senarai_saksi.length + 1}`;
+    const curSaksi = Array.isArray(draft.senarai_saksi) ? draft.senarai_saksi : [];
+    const nextBil = `SP${curSaksi.length + 1}`;
     onChangeDraft({
       ...draft,
       senarai_saksi: [
-        ...draft.senarai_saksi,
+        ...curSaksi,
         {
           bil: nextBil,
           nama: "",
@@ -323,11 +325,12 @@ export default function DraftDocxEditor({
   };
 
   const addEksibitRow = () => {
-    const nextTanda = `P${draft.senarai_eksibit.length + 1}`;
+    const curEksibit = Array.isArray(draft.senarai_eksibit) ? draft.senarai_eksibit : [];
+    const nextTanda = `P${curEksibit.length + 1}`;
     onChangeDraft({
       ...draft,
       senarai_eksibit: [
-        ...draft.senarai_eksibit,
+        ...curEksibit,
         {
           tanda: nextTanda,
           perihal: "",
@@ -896,6 +899,26 @@ export default function DraftDocxEditor({
             <div className="divide-y divide-slate-200">
               {minitList.map((m, idx) => (
                 <div key={idx} className="space-y-2.5 py-3 first:pt-1 last:pb-0">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-[#0f2744]">
+                      Minit #{idx + 1}
+                    </span>
+                    {minitList.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onChangeDraft({
+                            ...draft,
+                            minit_ip: minitList.filter((_, i) => i !== idx),
+                          })
+                        }
+                        className="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-lg bg-rose-50 px-2 text-xs font-bold text-rose-600 hover:bg-rose-100"
+                        title="Padam minit"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
                   <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-4">
                     <div>
                       <label className="text-xs font-semibold text-slate-600">Bil. Minit</label>
@@ -1026,7 +1049,7 @@ export default function DraftDocxEditor({
                       className={INPUT_CLASS}
                     />
                   </div>
-                  <div className="flex items-end justify-end sm:col-span-1">
+                  <div className="flex items-end justify-end md:col-span-1">
                     <button
                       type="button"
                       onClick={() =>
@@ -1274,11 +1297,11 @@ export default function DraftDocxEditor({
                 <label className="text-xs font-semibold text-slate-600">Nama Pegawai</label>
                 <input
                   type="text"
-                  value={draft.sijil_90a.nama_pegawai}
+                  value={sijil90a.nama_pegawai || ""}
                   onChange={(e) =>
                     onChangeDraft({
                       ...draft,
-                      sijil_90a: { ...draft.sijil_90a, nama_pegawai: e.target.value },
+                      sijil_90a: { ...sijil90a, nama_pegawai: e.target.value },
                     })
                   }
                   className={INPUT_CLASS}
@@ -1288,11 +1311,11 @@ export default function DraftDocxEditor({
                 <label className="text-xs font-semibold text-slate-600">Jawatan</label>
                 <input
                   type="text"
-                  value={draft.sijil_90a.jawatan}
+                  value={sijil90a.jawatan || ""}
                   onChange={(e) =>
                     onChangeDraft({
                       ...draft,
-                      sijil_90a: { ...draft.sijil_90a, jawatan: e.target.value },
+                      sijil_90a: { ...sijil90a, jawatan: e.target.value },
                     })
                   }
                   className={INPUT_CLASS}
@@ -1302,11 +1325,11 @@ export default function DraftDocxEditor({
                 <label className="text-xs font-semibold text-slate-600">Kamera / Telefon Digunakan</label>
                 <input
                   type="text"
-                  value={draft.sijil_90a.peranti_kamera || ""}
+                  value={sijil90a.peranti_kamera || ""}
                   onChange={(e) =>
                     onChangeDraft({
                       ...draft,
-                      sijil_90a: { ...draft.sijil_90a, peranti_kamera: e.target.value },
+                      sijil_90a: { ...sijil90a, peranti_kamera: e.target.value },
                     })
                   }
                   className={INPUT_CLASS}
@@ -1316,11 +1339,11 @@ export default function DraftDocxEditor({
                 <label className="text-xs font-semibold text-slate-600">Pejabat Kesihatan (PKD / PKK / PKB)</label>
                 <input
                   type="text"
-                  value={draft.sijil_90a.pejabat_pkd || ""}
+                  value={sijil90a.pejabat_pkd || ""}
                   onChange={(e) =>
                     onChangeDraft({
                       ...draft,
-                      sijil_90a: { ...draft.sijil_90a, pejabat_pkd: e.target.value },
+                      sijil_90a: { ...sijil90a, pejabat_pkd: e.target.value },
                     })
                   }
                   className={INPUT_CLASS}
@@ -1330,11 +1353,11 @@ export default function DraftDocxEditor({
                 <label className="text-xs font-semibold text-slate-600">Komputer Pejabat</label>
                 <input
                   type="text"
-                  value={draft.sijil_90a.perihal_komputer}
+                  value={sijil90a.perihal_komputer || ""}
                   onChange={(e) =>
                     onChangeDraft({
                       ...draft,
-                      sijil_90a: { ...draft.sijil_90a, perihal_komputer: e.target.value },
+                      sijil_90a: { ...sijil90a, perihal_komputer: e.target.value },
                     })
                   }
                   className={INPUT_CLASS}
@@ -1360,12 +1383,12 @@ export default function DraftDocxEditor({
                 </label>
                 <textarea
                   rows={2}
-                  value={draft.sijil_90a.senarai_dokumen_digital}
+                  value={sijil90a.senarai_dokumen_digital || ""}
                   onChange={(e) =>
                     onChangeDraft({
                       ...draft,
                       sijil_90a: {
-                        ...draft.sijil_90a,
+                        ...sijil90a,
                         senarai_dokumen_digital: e.target.value,
                       },
                     })

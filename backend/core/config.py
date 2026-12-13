@@ -238,11 +238,15 @@ class Settings:
         self.sop_brain_router_model = sanitize_gemini_model_id("sop_brain_router_model", self.sop_brain_router_model)
         self.sop_brain_answer_model = sanitize_gemini_model_id("sop_brain_answer_model", self.sop_brain_answer_model)
 
-    def apply_overrides(self, overrides: Dict[str, str]) -> None:
+    def apply_overrides(self, overrides: Dict[str, str], *, allow_empty_secrets: bool = False) -> None:
         if "gemini_api_key" in overrides and overrides["gemini_api_key"] is not None:
-            self.gemini_api_key = str(overrides["gemini_api_key"]).strip()
+            cand_gem = str(overrides["gemini_api_key"]).strip()
+            if cand_gem or allow_empty_secrets:
+                self.gemini_api_key = cand_gem
         if "google_client_id" in overrides and overrides["google_client_id"] is not None:
-            self.google_client_id = str(overrides["google_client_id"]).strip()
+            cand_gid = str(overrides["google_client_id"]).strip()
+            if cand_gid or allow_empty_secrets:
+                self.google_client_id = cand_gid
         if "ollama_base_url" in overrides and overrides["ollama_base_url"]:
             self.ollama_base_url = str(overrides["ollama_base_url"]).strip().rstrip("/")
         if "ollama_model" in overrides and overrides["ollama_model"]:
@@ -251,9 +255,13 @@ class Settings:
             self.decision_model = sanitize_gemini_model_id("decision_model", str(overrides["decision_model"]))
         if "multimodal_model" in overrides and overrides["multimodal_model"]:
             self.multimodal_model = sanitize_gemini_model_id("multimodal_model", str(overrides["multimodal_model"]))
+            if not overrides.get("sop_brain_router_model"):
+                self.sop_brain_router_model = self.multimodal_model
         if "reasoning_model" in overrides and overrides["reasoning_model"]:
             self.reasoning_model = sanitize_gemini_model_id("reasoning_model", str(overrides["reasoning_model"]))
             self.reasoning_model_alias = self.reasoning_model
+            if not overrides.get("sop_brain_answer_model"):
+                self.sop_brain_answer_model = self.reasoning_model
         if "standard_fallback_model" in overrides and overrides["standard_fallback_model"]:
             self.standard_fallback_model = sanitize_gemini_model_id("standard_fallback_model", str(overrides["standard_fallback_model"]))
         if "sop_brain_router_model" in overrides and overrides["sop_brain_router_model"]:

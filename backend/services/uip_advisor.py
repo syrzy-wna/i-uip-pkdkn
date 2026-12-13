@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
+import json
 import logging
 import re
 import threading
@@ -86,7 +87,12 @@ UIP_SCENARIO_LIBRARY: List[Dict[str, Any]] = [
             "seragam sekolah", "seksyen 17", "17(1)",
             "obd merokok", "obd hisap", "remaja merokok", "bawah umur hisap", "bawah 18 merokok",
         ],
-        "negative_keywords": ["jual kepada", "menjual rokok", "kedai jual", "tanda larangan", "dewasa", "orang dewasa", "lelaki dewasa", "pekerja dewasa", "pemandu lori", "r&r", "taman awam"],
+        "negative_keywords": [
+            "jual kepada", "menjual rokok", "kedai jual", "tanda larangan", "dewasa", "orang dewasa",
+            "lelaki dewasa", "pekerja dewasa", "pemandu lori", "r&r", "taman awam",
+            "pengawal keselamatan", "pak guard", "guru merokok", "cikgu merokok", "pengetua merokok",
+            "kakitangan merokok", "pekerja merokok", "kerani merokok",
+        ],
         "incompatible_with": ["ak852_larangan_merokok"],
         "keputusan_tindakan": "Keluarkan Notis S.47 & tawarkan kompaun S.48(2) di bawah Seksyen 17(1) Akta 852 (patuhi perlindungan Akta 611 & maklumkan ibu bapa/penjaga); siasat kedai penjual di bawah S.13(1).",
         "ringkasan_keputusan": "Keluarkan Notis S.47 & tawarkan kompaun S.48(2) (dengan keizinan bertulis Pendakwa Raya) bagi kesalahan Seksyen 17(1) Akta 852 serta maklumkan ibu bapa/penjaga (Akta 611), dan siasat kedai penjual di bawah Seksyen 13(1).",
@@ -144,9 +150,9 @@ UIP_SCENARIO_LIBRARY: List[Dict[str, Any]] = [
         "akta_utama": "Akta 852",
         "tajuk": "Pekedai Menjual Rokok / Vape kepada Orang Belum Dewasa (OBD < 18 Tahun)",
         "keywords": [
-            "jual rokok", "jual vape", "menjual rokok", "menjual vape", "penjual rokok", "pekedai jual",
-            "kaunter jual", "resit belian", "18 tahun", "jual kepada obd", "membeli rokok",
-            "seksyen 13 akta 852", "bawah umur",
+            "jual kepada", "jual rokok kepada", "menjual rokok kepada", "jual vape kepada", "menjual vape kepada",
+            "pekedai jual", "resit belian", "jual kepada obd", "membeli rokok", "pelajar beli", "remaja beli",
+            "obd beli", "seksyen 13 akta 852", "18 tahun", "bawah umur",
         ],
         "negative_keywords": [
             "makanan tercemar", "keracunan", "najis tikus", "pamer secara terbuka",
@@ -154,6 +160,7 @@ UIP_SCENARIO_LIBRARY: List[Dict[str, Any]] = [
             "vending", "mesin layan diri", "tidak berdaftar", "tanpa pendaftaran", "pendaftaran produk",
             "seksyen 3", "s.3(1)", "seksyen 10", "s.10(1)", "260/2024", "262/2024",
             "mengimport", "mengilang", "mengedar", "pembungkusan", "amaran bergambar",
+            "kedai runcit bapanya", "kedai bapanya", "jaga kedai", "membantu jual", "pekerja kaunter",
         ],
         "keputusan_tindakan": "PENJUAL: BUKA IP TERUS (S.13(1) Tidak Boleh Kompaun) | OBD MEMBELI/MEROKOK: KOMPAUN S.48(2) / KHIDMAT MASYARAKAT",
         "sesuai_buka_ip": True,
@@ -203,20 +210,24 @@ UIP_SCENARIO_LIBRARY: List[Dict[str, Any]] = [
     {
         "id": "ak852_larangan_merokok",
         "akta_utama": "Akta 852",
-        "tajuk": "Merokok / Vape di Tempat Larangan (Restoran) & Pemilik Sedia Bekas Abu Rokok",
+        "tajuk": "Merokok / Vape di Tempat Larangan (Restoran / Sekolah / Masjid / Hospital) & Pemilik Sedia Bekas Abu Rokok",
         "keywords": [
             "kawasan larangan merokok", "tempat makan", "rokok dalam restoran",
             "merokok di restoran", "hisap rokok di restoran", "hisap vape di restoran",
-            "seksyen 16", "257/2024",
+            "pondok pengawal", "institusi pendidikan", "kawasan sekolah", "masjid", "surau",
+            "pagar masjid", "rumah ibadat", "hospital", "klinik", "premis kerajaan",
+            "taman awam", "r&r", "dobi", "seksyen 16", "257/2024",
         ],
-        "negative_keywords": ["tepi jalan", "budak sekolah", "najis tikus", "suntikan tifoid", "tiada tanda", "tanda larangan", "papan tanda", "kod qr", "258/2024"],
+        "negative_keywords": ["tepi jalan", "budak sekolah", "pelajar merokok", "pelajar hisap", "murid", "najis tikus", "suntikan tifoid", "tiada tanda", "tanda larangan", "papan tanda", "kod qr", "258/2024"],
         "incompatible_with": ["ak852_obd_merokok_tepi_jalan"],
         "keputusan_tindakan": "KOMPAUN DAHULU (Tawaran Kompaun S.48(2) & Notis S.47 — 30 Hari); BUKA IP HANYA JIKA GAGAL BAYAR",
         "sesuai_buka_ip": False,
         "alasan_keputusan": (
-            "Kesalahan individu merokok di restoran (S.16(2)) serta pemilik premis gagal mempamer tanda larangan QR atau "
-            "menyediakan bekas abu rokok (S.18(1)) adalah kesalahan boleh kompaun lazim. PPKP hendaklah mengeluarkan Tawaran Kompaun S.48(2) "
-            "(Borang 1 & 2 P.U.(A) 259/2024) berserta Notis Hadir Mahkamah S.47 dengan tempoh bayaran 30 hari; hanya buka IP jika kompaun tidak dijelaskan selepas tamat 30 hari."
+            "Individu dewasa yang merokok di kawasan/bangunan larangan di bawah Jadual Pertama P.U.(A) 257/2024 — termasuk tempat makan (Bil. 22), "
+            "kawasan institusi pendidikan seperti pondok pengawal dalam sempadan pagar sekolah (Bil. 12, Perenggan 1(a)), serta bangunan atau tempat awam "
+            "tujuan keagamaan seperti masjid/surau termasuk jarak 3 meter dari garisan bangunan (Bil. 19, Perenggan 1(b)) — melakukan kesalahan Seksyen 16(2) Akta 852 "
+            "(BUKAN S.17(1) OBD). Kesalahan ini boleh dikompaun RM250 di bawah Seksyen 48(2) [P.U.(A) 259/2024] berserta Notis S.47 (tempoh 30 hari). "
+            "Nota masjid/bangunan keagamaan: jika berada di luar pagar melebihi 3m dari garisan bangunan dan bukan tempat aktiviti keagamaan, tiada kesalahan S.16(2) terbentuk."
         ),
         "cadangan_pertuduhan": [
             {
@@ -423,17 +434,19 @@ UIP_SCENARIO_LIBRARY: List[Dict[str, Any]] = [
         "tajuk": "Restoran / Premis Makanan Kotor (Markah < 70%, Najis Tikus, Lipas, LILATI)",
         "keywords": [
             "premis kotor", "dapur kotor", "najis tikus", "lipas", "lalat", "lilati", "perangkap minyak",
+            "makanan terdedah", "tanpa penutup", "tidak bertutup", "hinggap", "peraturan 37", "peraturan 35", "peraturan 36",
             "tutup premis makanan", "seksyen 11 akta 281", "peraturan 11", "peraturan 34", "70%",
             "kotor", "tikus",
         ],
         "negative_keywords": ["taska", "tadika", "hfmd", "kolam renang"],
-        "keputusan_tindakan": "DUA TINDAKAN SERENTAK: Perintah Tutup S.11 Akta 281 + Notis Kompaun S.32B (Buka IP jika ingkar/tak bayar)",
+        "keputusan_tindakan": "DUA TINDAKAN SERENTAK: Perintah Tutup S.11 Akta 281 + Notis Kompaun S.32B (P.11/16, P.34 atau P.37 PPKM 2009)",
         "sesuai_buka_ip": True,
         "alasan_keputusan": (
             "Premis makanan yang berada dalam keadaan tidak suci (< 70% atau penemuan tikus/lipas hidup di kawasan penyediaan) "
             "wajib dikeluarkan Perintah Penutupan Premis Seksyen 11 Akta Makanan 1983 serta-merta (maksimum 14 hari), "
             "DAN dikenakan Notis Seksyen 32B / Kompaun S.33 bagi pelanggaran Peraturan 11(1)(a) dibaca bersama Peraturan 15/16 PPKM 2009 (terhadap tuan punya/pemunya premis) "
-            "atau Peraturan 34(1) PPKM 2009 (terhadap pengendali makanan). "
+            "atau Peraturan 34(1) PPKM 2009 (terhadap pengendali makanan). Jika lalat hinggap pada makanan sedia dimakan yang terdedah tanpa penutup, "
+            "tindakan khusus ke atas pengendali ialah Peraturan 37(1)(b) & 37(2) PPKM 2009 (boleh kompaun Jadual Keempat Bil. 13). "
             "Jika pemilik ingkar tutup atau tidak membayar kompaun, terus Buka IP untuk dakwa di mahkamah."
         ),
         "cadangan_pertuduhan": [
@@ -480,7 +493,8 @@ UIP_SCENARIO_LIBRARY: List[Dict[str, Any]] = [
         "akta_utama": "Akta 281",
         "tajuk": "Pengendali Makanan Tiada Suntikan Anti-Tifoid, Tiada Sijil Latihan (LPM) atau Tidak Pakai Apron",
         "keywords": [
-            "suntikan tifoid", "tiada tifoid", "tifoid", "typhoid", "suntikan", "sijil lpm", "slpm", "latihan pengendali",
+            "suntikan tifoid", "tiada tifoid", "tifoid", "typhoid", "suntikan", "sijil lpm", "slpm", "tiada slpm", "tanpa slpm",
+            "latihan pengendali", "gerai tepi jalan", "tanpa lesen premis",
             "apron", "penutup kepala", "kasut bertutup", "kuku panjang", "cincin", "peraturan 30", "peraturan 31", "peraturan 32", "peraturan 33",
         ],
         "keputusan_tindakan": "KOMPAUN DAHULU (Notis Seksyen 32B Akta 281); BUKA IP JIKA GAGAL BAYAR KOMPAUN",
@@ -1262,7 +1276,7 @@ UIP_SCENARIO_LIBRARY: List[Dict[str, Any]] = [
         "perangkap_kesilapan": [
             "JANGAN menuduh sijil palsu tanpa pengesahan bertulis daripada klinik/institusi/BKKM — tuduhan tanpa pengesahan boleh menjejaskan siasatan polis dan reputasi jabatan.",
             "PPKP TIDAK BOLEH mengkompaun kesalahan pemalsuan/penyamaran Akta 574; hanya kesalahan KKM berasingan (cth: P.31(1) tiada suntikan tifoid sah di bawah PPKM 2009) boleh ditangani PPKP.",
-            "Bagi maklumat palsu di bawah Akta 281 (S.4(6)) atau Akta 342 (S.22(c)), semak dahulu sama ada seksyen khusus Akta KKM sudah memadai sebelum merujuk S.177 Akta 574.",
+            "Bagi maklumat palsu di bawah Akta 281 (S.4(6)) atau Akta 342 (S.22(d) — manakala S.22(c) ialah enggan memberi maklumat), semak dahulu sama ada seksyen khusus Akta KKM sudah memadai sebelum merujuk S.177 Akta 574.",
         ],
         "templat_ringkas": (
             "Laporan Rujukan PDRM (Pemalsuan Dokumen / Maklumat Palsu / Penyamaran): Semasa pemeriksaan KKM, dikesan penggunaan sijil/dokumen disyaki palsu "
@@ -1675,6 +1689,8 @@ class UIPAdvisorService:
 
     _NO_OFFENCE_SCENARIO_IDS = {
         "ak852_s17_unsur_tidak_terpenuhi",
+        "ak852_obd_kerja_jual_rokok",
+        "ak281_lesen_pbt_vs_fosim",
         "ak342_covid_positif_tempat_kerja",
         "ak342_tibi_smear_negatif_enggan_mula",
         "ak_silang_agensi_kacau_ganggu_racun",
@@ -1903,6 +1919,7 @@ class UIPAdvisorService:
         if sc_id.startswith("ak852_") and not cls._AKTA_852_SUBJECT_RE.search(q_low):
             return 0.0, 0.0, 0, []
 
+        high_signal_short = {"slpm", "fosim", "lalat", "tikus", "lipas", "vape", "rokok", "obd", "tifoid", "aedes", "hfmd", "tibi", "covid", "mja", "pbt", "masjid", "surau"}
         matched_kws: List[str] = []
         kw_score = 0.0
         for kw in sorted(scenario.get("keywords", []), key=len, reverse=True):
@@ -1916,7 +1933,7 @@ class UIPAdvisorService:
                 matched_kws.append(kw_low)
                 if " " in kw_low:
                     kw_score += 3.2
-                elif len(kw_low) > 5:
+                elif len(kw_low) > 5 or kw_low in high_signal_short:
                     kw_score += 2.2
                 else:
                     kw_score += 1.2
@@ -2102,13 +2119,21 @@ class UIPAdvisorService:
                 neg in comp_low
                 for neg in ("tidak boleh kompaun", "tidak boleh dikompaun", "tiada kompaun", "tidak disyorkan kompaun")
             )
-            obd_ctx = f"{q_low} {str(primary.get('seksyen_kesalahan') or '').lower()} {str(result.get('tajuk_nasihat') or '').lower()}"
-            has_obd_minor = any(
-                k in obd_ctx
-                for k in ("pelajar", "budak", "murid", "obd", "bawah 18", "bawah umur", "remaja", "17(1)", "13(3)", "13(1)", "kanak-kanak", "15 tahun", "16 tahun", "17 tahun")
-            ) and not any(
-                adult_only in obd_ctx
-                for adult_only in ("dewasa merokok", "orang dewasa", "pengusaha taska", "pemilik taska")
+            obd_ctx = (
+                f"{q_low} "
+                f"{str(primary.get('seksyen_kesalahan') or '').lower()} "
+                f"{str(result.get('tajuk_nasihat') or '').lower()}"
+            )
+            has_obd_minor = (
+                sc_id not in ("ak852_obd_kerja_jual_rokok", "ak281_lesen_pbt_vs_fosim")
+                and any(
+                    k in obd_ctx
+                    for k in ("pelajar", "budak", "murid", "obd", "bawah 18", "bawah umur", "remaja", "17(1)", "13(3)", "13(1)", "kanak-kanak", "15 tahun", "16 tahun", "17 tahun")
+                )
+                and not any(
+                    adult_only in obd_ctx
+                    for adult_only in ("dewasa merokok", "orang dewasa", "pengusaha taska", "pemilik taska", "kedai keluarga", "pengawal keselamatan")
+                )
             )
             peringatan_611 = (
                 "Peringatan Akta Kanak-Kanak 2001 [Akta 611]: Kes ini melibatkan kanak-kanak / pelajar bawah 18 tahun (OBD). "
@@ -2140,6 +2165,7 @@ class UIPAdvisorService:
         rag_hits: List[Any],
         offence_doc_ids: Optional[set[str]] = None,
         candidate_offences: Optional[List[Dict[str, Any]]] = None,
+        strict_safe_fallback: bool = False,
     ) -> Dict[str, Any]:
         """Templat rujukan berasaskan RAG statutori apabila soalan di luar templat teras (sekat Seksyen 2 — Tafsiran)."""
         q_low = (question or "").lower()
@@ -2179,6 +2205,44 @@ class UIPAdvisorService:
             )
         charge_hits = offence_hits[:2]
         top_hit = (charge_hits[0] if charge_hits else (clean_hits[0] if clean_hits else None))
+
+        if strict_safe_fallback:
+            akta_label = (
+                akta_hint
+                if akta_hint and akta_hint != "Semua"
+                else (top_hit.akta_code if top_hit else "Rujukan Akta KKM")
+            )
+            return {
+                "id": "rag_custom_query",
+                "akta_utama": akta_label,
+                "tajuk": f"Mod Rujukan Asas — Analisis AI Tidak Tersedia ({akta_label})",
+                "ringkasan_keputusan": (
+                    "Analisis AI tidak dapat dijalankan buat sementara waktu. Sila rujuk petikan teks asal akta di bawah atau tekan 'Cuba Semula AI' selepas sambungan pulih."
+                ),
+                "keputusan_tindakan": (
+                    "Rujukan Asas Sahaja (Analisis AI Tidak Tersedia) — Sahkan seksyen dan fakta melalui Teks Asal Akta atau UIP JKN sebelum mengambil tindakan penguatkuasaan."
+                ),
+                "sesuai_buka_ip": False,
+                "alasan_keputusan": (
+                    "Sistem tidak mencadangkan pertuduhan automatik kerana soalan ini memerlukan penaakulan AI penuh terhadap konteks fakta yang khusus. "
+                    "Petikan akta terdekat dipaparkan untuk semakan manual sementara perkhidmatan AI pulih."
+                ),
+                "cadangan_pertuduhan": [],
+                "sop_lapangan": [
+                    "Semak teks asal akta berkaitan di bahagian rujukan di bawah dan sahkan bidang kuasa (KKM vs PBT/PDRM/agensi lain).",
+                    "Rujuk Pegawai Penyiasat / UIP JKN atau tekan 'Cuba Semula AI' sebaik perkhidmatan AI kembali aktif.",
+                ],
+                "eksibit_wajib": [
+                    "Rekod fakta pemeriksaan lokasi dan gambar foto bertarikh (+ Sijil S.90A(2)) sementara pengesahan perundangan dibuat.",
+                ],
+                "perangkap_kesilapan": [
+                    "JANGAN keluarkan kompaun atau membuka Kertas Siasatan tanpa mengesahkan seksyen tepat daripada teks asal Warta atau UIP JKN.",
+                ],
+                "templat_ringkas": (
+                    f"Rujukan asas bagi situasi: {question.strip()[:220]}."
+                ),
+                "is_fallback_response": True,
+            }
 
         # Utamakan `grounding["candidate_offences"]` jika tersedia dan tidak bercanggah dengan pertanyaan prosedur
         charges_list: List[Dict[str, str]] = []
@@ -2474,12 +2538,35 @@ class UIPAdvisorService:
                 pre_exact_qa = self.db.find_similar_answered_question(
                     question=question,
                     akta_hint=akta_hint,
-                    min_score=0.98,
+                    min_score=1.0,
+                    exact_only=True,
                 )
+            except TypeError:
+                pre_exact_qa = None
             except Exception:
                 pre_exact_qa = None
 
-        # Penghala Pintar gemini-decision-1 (~200ms, 3 keputusan serentak: akta_utama, is_followup, need_deep_ai)
+        pre_fuzzy_candidate: Optional[Dict[str, Any]] = None
+        if (
+            not effective_scenario_click
+            and not force_ai
+            and not scenario_id
+            and not conversation_history
+            and pre_exact_qa is None
+            and self.db is not None
+            and len((question or "").strip()) >= 8
+        ):
+            try:
+                qa_pre_thresh = 0.92 if (use_ai or force_ai) else 0.85
+                pre_fuzzy_candidate = self.db.find_similar_answered_question(
+                    question=question,
+                    akta_hint=akta_hint,
+                    min_score=qa_pre_thresh,
+                )
+            except Exception:
+                pre_fuzzy_candidate = None
+
+        # Penghala Pintar gemini-decision-1 (~200ms, 3-4 keputusan serentak termasuk pengesahan semantik Q&A)
         if pre_exact_qa and isinstance(pre_exact_qa.get("answer"), dict):
             route_info = {
                 "akta_utama": str(pre_exact_qa.get("akta_group") or pre_exact_qa["answer"].get("akta_disyorkan") or "Akta Lain"),
@@ -2489,6 +2576,8 @@ class UIPAdvisorService:
                 "is_followup_score": 0.01,
                 "need_deep_ai": False,
                 "need_deep_ai_score": 0.01,
+                "is_same_legal_question": True,
+                "is_same_legal_question_score": 1.0,
                 "model_used": "padanan-tepat-qa",
                 "used_cloud_decision": False,
             }
@@ -2501,16 +2590,37 @@ class UIPAdvisorService:
                 "is_followup_score": 0.01,
                 "need_deep_ai": bool(use_ai or force_ai) and not effective_scenario_click,
                 "need_deep_ai_score": 0.99 if ((use_ai or force_ai) and not effective_scenario_click) else 0.01,
+                "is_same_legal_question": False,
+                "is_same_legal_question_score": 0.0,
                 "model_used": "templat-senario-terpilih",
                 "used_cloud_decision": False,
             }
         else:
+            cand_q_txt = (
+                str(pre_fuzzy_candidate.get("question") or "")
+                if isinstance(pre_fuzzy_candidate, dict)
+                else None
+            )
+            cand_ans_txt = (
+                str((pre_fuzzy_candidate.get("answer") or {}).get("keputusan_tindakan") or "")
+                if isinstance(pre_fuzzy_candidate, dict)
+                else None
+            )
             try:
-                route_info = self.router.route_advisor_query(
-                    question=question,
-                    conversation_history=conversation_history,
-                    akta_hint=akta_hint,
-                )
+                try:
+                    route_info = self.router.route_advisor_query(
+                        question=question,
+                        conversation_history=conversation_history,
+                        akta_hint=akta_hint,
+                        candidate_qa_question=cand_q_txt,
+                        candidate_qa_answer_summary=cand_ans_txt,
+                    )
+                except TypeError:
+                    route_info = self.router.route_advisor_query(
+                        question=question,
+                        conversation_history=conversation_history,
+                        akta_hint=akta_hint,
+                    )
             except Exception as _route_exc:
                 logger.warning("route_advisor_query fallback ke tempatan: %s", _route_exc)
                 route_info = {
@@ -2521,6 +2631,8 @@ class UIPAdvisorService:
                     "is_followup_score": 0.60 if conversation_history else 0.01,
                     "need_deep_ai": False,
                     "need_deep_ai_score": 0.25,
+                    "is_same_legal_question": False,
+                    "is_same_legal_question_score": 0.0,
                     "model_used": "penghala-tempatan-uip",
                     "used_cloud_decision": False,
                 }
@@ -2718,7 +2830,7 @@ class UIPAdvisorService:
         has_live_ai = bool(self.router._genai_client is not None)
         qa_min_score = 0.92 if ai_requested else 0.85
 
-        # 1. Semak Koleksi Soalan & Jawapan Pakar dahulu (ambang ketat >=92% untuk AI-First; ditapis mengikut akta_utama)
+        # 1. Semak Koleksi Soalan & Jawapan Pakar dahulu (ambang ketat >=92% untuk AI-First; pengesahan semantik fail-closed)
         if (
             not effective_scenario_click
             and not force_ai
@@ -2728,15 +2840,20 @@ class UIPAdvisorService:
             and len((question or "").strip()) >= 8
         ):
             try:
-                matched_qa = (
-                    pre_exact_qa
-                    if pre_exact_qa is not None
-                    else self.db.find_similar_answered_question(
+                if pre_exact_qa is not None:
+                    matched_qa = pre_exact_qa
+                elif pre_fuzzy_candidate is not None and (
+                    effective_akta_hint in ("", "Semua")
+                    or effective_akta_hint.lower() == str(pre_fuzzy_candidate.get("akta_group") or "").lower()
+                    or effective_akta_hint.lower() in str(pre_fuzzy_candidate.get("akta_disyorkan") or "").lower()
+                ):
+                    matched_qa = pre_fuzzy_candidate
+                else:
+                    matched_qa = self.db.find_similar_answered_question(
                         question=question,
                         akta_hint=effective_akta_hint,
                         min_score=qa_min_score,
                     )
-                )
             except TypeError:
                 matched_qa = self.db.find_similar_answered_question(
                     question=question,
@@ -2745,6 +2862,23 @@ class UIPAdvisorService:
             except Exception as exc:
                 logger.warning("Carian Koleksi Q&A Pakar gagal (non-fatal): %s", exc)
                 matched_qa = None
+
+            if matched_qa is not None:
+                sim_val = float(matched_qa.get("similarity") or (float(matched_qa.get("similarity_percent") or 0) / 100.0))
+                is_exact_match = sim_val >= 0.9999
+                if not is_exact_match and route_info.get("used_cloud_decision"):
+                    if not bool(route_info.get("is_same_legal_question")):
+                        logger.info(
+                            "Calon kabur Koleksi Q&A (%s, %.2f) ditolak oleh gerbang semantik Decisions API.",
+                            matched_qa.get("id"),
+                            sim_val,
+                        )
+                        matched_qa = None
+                elif not is_exact_match and not route_info.get("used_cloud_decision"):
+                    # Luar talian: jika AI langsung tidak aktif (ujian offline), benarkan hanya skor sangat tinggi (>= 0.85 tanpa konflik fakta)
+                    # atau tolak jika pemutus litar AI terbuka / padanan terlalu rendah.
+                    if sim_val < qa_min_score:
+                        matched_qa = None
 
             if matched_qa and isinstance(matched_qa.get("answer"), dict):
                 ans = dict(matched_qa["answer"])
@@ -3036,8 +3170,9 @@ class UIPAdvisorService:
                     logger.warning("Penghala SOP Peringkat 1 gagal, guna deterministik: %s", _r_exc)
                     return sop_brain.route_question_deterministic(safe_question_for_llm), "deterministic"
 
-            # Selarikan 3 sumber utama (Pustaka Statut AGC, Agent Search BKKM/PUU, & Penghala SOP KKM 2024)
-            with ThreadPoolExecutor(max_workers=3) as pool:
+            # Selarikan 3 sumber utama tanpa menyekat `__exit__` sekiranya satu panggilan perlahan
+            pool = ThreadPoolExecutor(max_workers=3)
+            try:
                 fut_statutes = pool.submit(_fetch_statutes)
                 fut_agent = pool.submit(_fetch_agent_search)
                 fut_sop = pool.submit(_fetch_sop_route)
@@ -3058,6 +3193,8 @@ class UIPAdvisorService:
                     logger.warning("Penghala SOP tamat masa/gagal (non-fatal): %s", _fut_sop_exc)
                     sop_route = sop_brain.route_question_deterministic(safe_question_for_llm) if sop_brain is not None else None
                     sop_route_mode = "deterministic"
+            finally:
+                pool.shutdown(wait=False, cancel_futures=True)
         else:
             rag_hits = self.router.rag_store.search_statutes(
                 query=rag_query,
@@ -3072,6 +3209,7 @@ class UIPAdvisorService:
                 rag_hits,
                 offence_doc_ids=offence_doc_ids,
                 candidate_offences=grounding.get("candidate_offences") or [],
+                strict_safe_fallback=bool(ai_requested),
             )
 
         # Pastikan pautan wajib Akta Induk <-> Akta Pindaan (AMENDMENT_COMPANIONS) sentiasa aktif apabila Akta 342 / Akta 281 disyorkan
@@ -3544,19 +3682,21 @@ class UIPAdvisorService:
                         logger.warning("Semakan AI gagal validasi akta: %s", ai_val.get("warning_banner"))
                         result["ai_attempted"] = True
                         result["ai_succeeded"] = False
+                        result["is_fallback_response"] = True
                         result["fallback_reason"] = (
                             "Cadangan AI tidak sepadan dengan rujukan teks rasmi akta. "
-                            "Sistem memaparkan jawapan mengikut Panduan Akta Rasmi bagi memastikan ketepatan undang-undang."
+                            "Sistem memaparkan rujukan asas sahaja bagi memastikan ketepatan undang-undang."
                         )
                         # Sahkan semula jawapan rujukan tempatan (fallback) yang benar-benar dipulangkan kepada pengguna
                         result["legal_validation"] = None
                 else:
                     err_detail = self.router._last_ai_error or (
-                        "Bantuan AI sedang tergendala buat sementara waktu. Jawapan dipaparkan mengikut Panduan Akta Rasmi."
+                        "Bantuan AI sedang tergendala buat sementara waktu. Jawapan dipaparkan sebagai rujukan asas sahaja."
                     )
                     logger.warning("Tanya Pakar fallback ke enjin tempatan: %s", err_detail)
                     result["ai_attempted"] = True
                     result["ai_succeeded"] = False
+                    result["is_fallback_response"] = True
                     result["fallback_reason"] = err_detail
 
         # PENYELARASAN PASCA-JAWAPAN: Selaraskan `element_evaluations` dan `statutory_citations`
@@ -3594,9 +3734,9 @@ class UIPAdvisorService:
             sop_route_mode=sop_route_mode,
         )
 
-        # Agent Search (BKKM/PUU + CheckGrounding): jalan untuk Semakan Mendalam AI ATAU eskalasi automatik kes baharu;
-        # LANGKAU pada laluan pantas luar talian atau from_qa_collection
-        if should_run_cloud_pipeline and not result.get("from_qa_collection"):
+        # Agent Search (BKKM/PUU + CheckGrounding): jalan untuk jawapan AI sebenar (`ai_succeeded=True`) sahaja;
+        # LANGKAU pada laluan pantas luar talian, fallback gagal AI, atau from_qa_collection
+        if should_run_cloud_pipeline and result.get("ai_succeeded") and not result.get("from_qa_collection"):
             try:
                 from backend.rag.agent_search_client import get_agent_search_client
 
@@ -3626,6 +3766,52 @@ class UIPAdvisorService:
                         for c in citations_dict[:8]
                         if str(c.get("text") or "").strip()
                     ]
+                    if safe_question_for_llm:
+                        grounding_facts.append(
+                            {
+                                "fact_text": f"Fakta kes pertanyaan pegawai: {safe_question_for_llm[:600]}",
+                                "attributes": {
+                                    "source": "Fakta Kes PPKP",
+                                    "doc_id": "question_facts",
+                                },
+                            }
+                        )
+                    for cand_off in (grounding.get("candidate_offences") or [])[:4]:
+                        if not isinstance(cand_off, dict):
+                            continue
+                        comp_d = cand_off.get("compound_info") or {}
+                        pen_d = cand_off.get("penalty_first_offence") or {}
+                        cand_fact = (
+                            f"{cand_off.get('canonical_akta_code', '')} {cand_off.get('offence_section', '')}: "
+                            f"{cand_off.get('offence_title', '')}. "
+                            f"Hukuman ({cand_off.get('penalty_section', '')}): {pen_d.get('verbatim_penalty', '')}. "
+                            f"Status kompaun: {comp_d.get('compound_amount_or_limit', '')}"
+                        ).strip()
+                        if cand_fact:
+                            grounding_facts.append(
+                                {
+                                    "fact_text": cand_fact,
+                                    "attributes": {
+                                        "source": f"Matriks {cand_off.get('offence_id', '')}".strip(),
+                                        "doc_id": str(cand_off.get("offence_id") or ""),
+                                    },
+                                }
+                            )
+                    if prefetched_agent_summary:
+                        grounding_facts.append(
+                            {
+                                "fact_text": prefetched_agent_summary[:1200],
+                                "attributes": {"source": "Ringkasan Agent Search KKM", "doc_id": "agent_summary"},
+                            }
+                        )
+                    for adir in (grounding.get("amendment_directives") or [])[:4]:
+                        if str(adir or "").strip():
+                            grounding_facts.append(
+                                {
+                                    "fact_text": str(adir).strip(),
+                                    "attributes": {"source": "Arahan Pindaan Terkini", "doc_id": "amendment_dir"},
+                                }
+                            )
                     for bh in bkkm_hits:
                         if bh.snippet:
                             grounding_facts.append(
@@ -3638,41 +3824,64 @@ class UIPAdvisorService:
                                     },
                                 }
                             )
-                    # Sertakan petikan teks SOP KKM 2024 yang dipilih supaya semakan fakta tidak jatuh rendah palsu
-                    for sop_idx, sop_ref in enumerate((result.get("sop_references") or [])[:3]):
+                    # Sertakan kandungan langkah kerja SOP KKM 2024 TANPA YAML frontmatter supaya semakan fakta tepat
+                    for sop_ref in (result.get("sop_references") or [])[:3]:
                         if not isinstance(sop_ref, dict) or sop_brain is None:
                             continue
                         sid_ref = str(sop_ref.get("sop_id") or "").strip()
                         if not sid_ref:
                             continue
+                        sop_body_parts: List[str] = []
                         try:
-                            sop_txt = sop_brain.load_full_sops([sid_ref], max_sops=1).strip()
+                            sop_detail = sop_brain.get_sop_markdown(sid_ref) or {}
+                            structured_sop = sop_detail.get("structured")
+                            if isinstance(structured_sop, dict):
+                                if structured_sop.get("punca_kuasa"):
+                                    sop_body_parts.append(f"Punca Kuasa: {structured_sop.get('punca_kuasa')}")
+                                langkah_items = structured_sop.get("langkah_kerja") or structured_sop.get("prosedur") or []
+                                if isinstance(langkah_items, list):
+                                    for st_it in langkah_items[:8]:
+                                        sop_body_parts.append(
+                                            json.dumps(st_it, ensure_ascii=False)
+                                            if isinstance(st_it, dict)
+                                            else str(st_it)
+                                        )
+                            if not sop_body_parts:
+                                cleaned_md = str(sop_detail.get("cleaned_markdown") or "").strip()
+                                if not cleaned_md:
+                                    raw_md = sop_brain.load_full_sops([sid_ref], max_sops=1).strip()
+                                    cleaned_md = re.sub(r"^---\s*\n.*?\n---\s*\n?", "", raw_md, flags=re.DOTALL).strip()
+                                if cleaned_md:
+                                    sop_body_parts.append(cleaned_md)
                         except Exception:
-                            sop_txt = ""
-                        if sop_txt:
+                            sop_body_parts = []
+                        sop_clean_fact = "\n".join(p for p in sop_body_parts if p).strip()
+                        if sop_clean_fact:
                             grounding_facts.append(
                                 {
-                                    "fact_text": sop_txt[:900],
+                                    "fact_text": sop_clean_fact[:1800],
                                     "attributes": {
                                         "source": f"SOP KKM {sid_ref}",
                                         "doc_id": sid_ref,
                                     },
                                 }
                             )
-                    answer_summary = "\n".join(
-                        str(part).strip()
-                        for part in (
-                            result.get("ringkasan_keputusan"),
-                            result.get("keputusan_tindakan"),
-                            result.get("alasan_keputusan"),
-                        )
-                        if str(part or "").strip()
-                    )
+
+                    # Elak pengulangan 3x ringkasan+keputusan+alasan & normalisasi RM500.00 -> RM500 sebelum dihantar ke NLI CheckGrounding
+                    kep_txt = str(result.get("keputusan_tindakan") or "").strip()
+                    als_txt = str(result.get("alasan_keputusan") or "").strip()
+                    summary_parts: List[str] = []
+                    if kep_txt:
+                        summary_parts.append(kep_txt)
+                    if als_txt and als_txt.lower() not in kep_txt.lower():
+                        summary_parts.append(als_txt)
+                    answer_summary = re.sub(r"\bRM\s*(\d[\d,]*)\.00\b", r"RM\1", "\n".join(summary_parts))
                     if grounding_facts and answer_summary:
                         grounding_res = agent_search.check_grounding(
                             answer_candidate=answer_summary,
                             facts=grounding_facts,
                             threshold=settings.agent_search_grounding_threshold,
+                            citation_threshold=0.50,
                             context_label="Tanya Pakar UIP",
                         )
                         result["agent_search_grounding"] = grounding_res.to_dict()

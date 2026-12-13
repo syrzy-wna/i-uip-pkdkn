@@ -1224,7 +1224,7 @@ DEFAULT_MASTER_OFFENCES_MATRIX: List[Dict[str, Any]] = [
             "is_compoundable": False,
             "compound_authority_section": None,
             "compound_regulation_ref": None,
-            "compound_amount_or_limit": "TIDAK BOLEH DIKOMPAUN — Pendakwaan Terus Mahkamah Majistret (Sanksi TPR S.32A)",
+            "compound_amount_or_limit": "TIDAK BOLEH DIKOMPAUN — Pendakwaan Terus Mahkamah Sesyen (Seksyen 63/64 Akta Mahkamah Rendah 1948 [Akta 92]; Sanksi TPR S.32A)",
             "max_compound_rm": None,
             "payment_days": None,
             "notice_section": None,
@@ -1695,6 +1695,59 @@ DEFAULT_MASTER_OFFENCES_MATRIX: List[Dict[str, Any]] = [
         "verified_status": "DRAFT_PENDING_REVIEW",
     },
     {
+        "offence_id": "PPKM_2009_P37_1",
+        "statute_id": "PPKM_2009",
+        "offence_section": "Peraturan 37(1)(b) PPKM 2009",
+        "read_together_with": ["P.U. (A) 95/2009"],
+        "offence_title": "Gagal melindungi makanan daripada pencemaran (makanan masak/siap dimakan dibiar terdedah tanpa penutup sehingga dihurungi lalat/serangga perosak)",
+        "target_offender": "PENGENDALI_ATAU_PEMILIK_PREMIS",
+        "mandatory_elements": [
+            {
+                "element_no": 1,
+                "description": "Makanan yang dijual/disediakan untuk jualan dibiarkan terdedah tanpa perlindungan yang sesuai.",
+                "must_prove": "Gambar foto jarak jauh & dekat makanan terdedah bersama lalat/serangga tanpa bekas bertutup + Sijil S.90A(2).",
+            },
+            {
+                "element_no": 2,
+                "description": "Keadaan pendedahan itu mendedahkan makanan kepada risiko pencemaran atau dihurungi serangga/habuk.",
+                "must_prove": "Gambar foto laluan lalat/serangga serta keterangan pemerhatian PPKP dalam diari pemeriksaan.",
+            },
+        ],
+        "explicit_exclusions_and_traps": [
+            "Bezakan kesalahan makanan terdedah (Peraturan 37 PPKM 2009 — boleh kompaun S.32B/S.33) dengan makanan mengandungi benda asing/bangkai serangga yang telah dijual (Seksyen 13A Akta 281 — IP Mahkamah).",
+        ],
+        "penalty_section": "Peraturan 37(2) PPKM 2009 [P.U. (A) 95/2009]",
+        "penalty_first_offence": {
+            "max_fine_rm": 10000,
+            "max_jail_months": 24,
+            "other_orders": None,
+            "verbatim_penalty": "Didenda tidak melebihi sepuluh ribu ringgit (RM10,000.00) atau dipenjarakan selama tempoh tidak melebihi dua (2) tahun.",
+        },
+        "penalty_subsequent_offence": None,
+        "compound_info": {
+            "is_compoundable": True,
+            "compound_authority_section": "Seksyen 33 Akta Makanan 1983",
+            "compound_regulation_ref": "Jadual Keempat PPKM 2009 [P.U. (A) 95/2009]",
+            "compound_amount_or_limit": "Boleh dikompaun melalui Notis Seksyen 32B Akta 281 (dengan keizinan bertulis Pendakwa Raya S.33(1)) — tempoh 14 hari",
+            "max_compound_rm": 5000,
+            "payment_days": 14,
+            "notice_section": "Seksyen 32B Akta Makanan 1983",
+        },
+        "special_legal_requirements": ["Notis Seksyen 32B & Keizinan Bertulis Pendakwa Raya Seksyen 33(1) Akta Makanan 1983"],
+        "mandatory_exhibits": [
+            "Gambar foto makanan masak terdedah bersama lalat/serangga + Sijil S.90A(2)",
+            "Salinan Notis Seksyen 32B bertandatangan terima",
+        ],
+        "charge_sheet_template_bm": (
+            "Bahawa kamu, pada [TARIKH], jam lebih kurang [MASA], bertempat di [TEMPAT_KEJADIAN], "
+            "di dalam Daerah [DAERAH], di dalam Negeri [NEGERI], telah didapati membiarkan makanan siap dimakan terdedah tanpa perlindungan yang sesuai sehingga dihurungi lalat "
+            "dan terdedah kepada pencemaran; dan oleh yang demikian kamu telah melakukan suatu kesalahan di bawah Peraturan 37(1)(b) Peraturan-Peraturan Kebersihan Makanan 2009 [P.U. (A) 95/2009] "
+            "yang boleh dihukum di bawah Peraturan 37(2) Peraturan yang sama."
+        ),
+        "source_section_doc_ids": ["PPKM_2009__P37", "AKTA_281__S32B", "AKTA_281__S33"],
+        "verified_status": "DRAFT_PENDING_REVIEW",
+    },
+    {
         "offence_id": "PPM_1985_P14_9",
         "statute_id": "PPM_1985",
         "offence_section": "Peraturan 14(9)(b) [Luput] / Peraturan 14(9)(a) [Ubah Tarikh] / Peraturan 14(7) [Tiada Tarikh] PPM 1985",
@@ -1804,7 +1857,7 @@ DEFAULT_MASTER_OFFENCES_MATRIX: List[Dict[str, Any]] = [
         "special_legal_requirements": [
             "Sijil Perakuan Pengecaman Spesies Entomologi (nombor lak botol wajib sepadan 100%)",
             "Sijil Seksyen 90A(2) Akta Keterangan 1950",
-            "Izin Bertulis Pendakwa Raya",
+            "Izin Bertulis Pendakwa Raya (wajib untuk pendakwaan Mahkamah di bawah Seksyen 22A; kompaun Seksyen 25(1) tidak memerlukan izin bertulis PP)",
         ],
         "mandatory_exhibits": [
             "Botol spesimen larva berlak KKM + Borang Kutipan Larva bertandatangan penghuni",
@@ -4103,9 +4156,17 @@ def infer_domain_statute_ids(question: str, akta_hint: str = "Semua") -> Optiona
     def _has_any(terms: Tuple[str, ...]) -> bool:
         return any(re.search(rf"(?<!\w){re.escape(t)}(?!\w)", q_low) for t in terms)
 
+    has_adult_school_role = bool(
+        re.search(
+            r"\b(?:pengawal\s+keselamatan|guru|cikgu|ustaz|ustazah|pengetua|staf|kakitangan|"
+            r"pekerja\s+am|tukang\s+masak|pengusaha\s+kantin|orang\s+dewasa|dewasa)\b",
+            q_low,
+            re.I,
+        )
+    )
     has_minor_signal = _has_any((
-        "pelajar", "murid", "budak", "sekolah", "obd", "bawah 18", "bawah umur", "kanak-kanak", "remaja",
-    ))
+        "pelajar", "murid", "budak", "obd", "bawah 18", "bawah umur", "kanak-kanak", "remaja",
+    )) or (_has_any(("sekolah",)) and not has_adult_school_role)
     has_evidence_signal = _has_any((
         "90a", "90b", "90c", "114a", "73aa", "akta 56", "akta keterangan", "evidence act",
         "keterangan digital", "cetakan komputer", "gambar digital", "media sosial",
@@ -4435,6 +4496,46 @@ def evaluate_offence_elements_against_facts(
     elif off_id == "AKTA_154_S13_1" and is_aedes_no_larva_trap:
         blocked_action = True
         trap_triggered = "Tiada larva/pupa spesies pembawa penyakit yang disahkan atau lokasi di luar kawalan pemunya (S.13(1)/S.22(1) Akta 154) — kompaun S.25 tidak boleh dikeluarkan."
+    elif off_id == "AKTA_852_S17_1" and re.search(
+        r"\b(?:juruwang|pekerja\s+kedai|bekerja\s+menjual|membantu\s+menjual|staf\s+kaunter)\b",
+        q_low,
+        re.I,
+    ) and not _has_active_smoking_action(q_low):
+        blocked_action = True
+        trap_triggered = (
+            "Seksyen 17(1) Akta 852 hanya terpakai jika OBD merokok, mengunyah atau menggunakan produk tembakau/vape — "
+            "OBD bekerja sebagai juruwang menjual kepada pembeli bukan kesalahan S.17(1); semak kesalahan pameran terbuka S.10(1) / Akta 350 terhadap majikan."
+        )
+    elif off_id == "AKTA_852_S16_2" and re.search(
+        r"\b(?:luar\s+(?:pagar|garisan)\s*3\s*meter|lebih\s+3\s*meter|melebihi\s+3\s*meter)\b",
+        q_low,
+        re.I,
+    ):
+        blocked_action = True
+        trap_triggered = (
+            "Kawasan luar pagar/garisan melebihi 3 meter daripada sempadan atau garisan bangunan kawasan larangan "
+            "(Perenggan 1(b) P.U. (A) 257/2024) BUKAN kawasan larangan merokok di bawah Seksyen 16(2) Akta 852."
+        )
+    elif off_id == "AKTA_852_S10_1" and re.search(
+        r"\b(?:kedai\s+khas|kedai\s+khusus|specialty\s+shop)\b",
+        q_low,
+        re.I,
+    ) and not re.search(r"\b(?:iklan|promosi|tajaan|luar\s+kedai|online|bawah\s+18)\b", q_low, re.I):
+        blocked_action = True
+        trap_triggered = (
+            "Pengecualian Kedai Khas di bawah Peraturan 6(2)/(3) P.U. (A) 260/2024: pameran di dalam kedai khas yang tidak kelihatan dari luar premis "
+            "dan melarang masuk OBD adalah dibenarkan, tertakluk kepada larangan pengiklanan/promosi Seksyen 7 dan 9 Akta 852."
+        )
+    elif off_id in ("AKTA_281_S13A_2", "AKTA_281_S13B_1") and re.search(
+        r"\b(?:waranti\s+bertulis|seksyen\s+30|pembelaan\s+waranti)\b",
+        q_low,
+        re.I,
+    ) and not re.search(r"\b(?:pengilang|pengimport|pemborong|buka\s+bungkusan)\b", q_low, re.I):
+        blocked_action = True
+        trap_triggered = (
+            "Pembelaan Waranti Statutori (Seksyen 30–32 Akta Makanan 1983): peniaga runcit yang menjual makanan dalam bungkusan asal pengilang tidak dibuka "
+            "dengan waranti bertulis serta memberi notis bertulis di bawah Seksyen 31 mempunyai pembelaan sah — teruskan tindakan terhadap pengilang/pengimport."
+        )
 
     has_active_smoking_fact = _has_active_smoking_action(q_low)
     has_signage_missing = bool(
@@ -4451,8 +4552,9 @@ def evaluate_offence_elements_against_facts(
         re.search(
             r"\b(?:restoran|tempat\s+makan|kedai\s+makan|cafetaria|kafeteria|cafe|kafe|kantin|kopitiam|gerai|warung|medan\s+selera|"
             r"universiti|university|kolej|kampus|ipt|ipta|ipts|institusi\s+pendidikan|sekolah|tadika|taska|"
+            r"masjid|surau|rumah\s+ibadat|dewan\s+orang\s+ramai|pondok\s+pengawal|kompleks\s+kerajaan|pejabat\s+kerajaan|bangunan\s+kerajaan|"
             r"mall|kompleks\s+membeli-belah|pusat\s+beli-belah|pusat\s+membeli-belah|parking\s+bertingkat|parkir\s+bertingkat|"
-            r"hospital|klinik|lif|tandas\s+awam|dobi|stesen\s+minyak|lapangan\s+terbang|kenderaan\s+awam|bas\s+sekolah|"
+            r"hospital|klinik|lif|tandas\s+awam|dobi|stesen\s+minyak|lapangan\s+terbang|kenderaan\s+awam|bas\s+sekolah|hentian\s+rehat|r&r|taman\s+awam|hentian\s+pengangkutan|"
             r"kedai\s+berhawa\s+dingin|bangunan\s+tempat\s+kerja|stadium|perpustakaan|kompleks\s+sukan)\b",
             q_low,
             re.I,
@@ -4876,10 +4978,10 @@ def _build_valid_sections_index(
 
     # Pastikan seksyen teras yang sah mengikut pindaan terkini sentiasa terindeks bagi akta induk & rujukan silang
     for k_act, extras in (
-        ("AKTA_852", {"3", "7", "9", "10", "13", "15", "16", "17", "18", "24", "25", "30", "31", "35", "36", "43", "47", "48", "49", "51"}),
+        ("AKTA_852", {"3", "7", "9", "10", "13", "15", "16", "17", "18", "24", "25", "30", "31", "35", "36", "41", "43", "47", "48", "49", "51"}),
         ("AKTA_281", {"3", "4", "5", "6", "11", "13", "13A", "13B", "13C", "14", "15", "16", "17", "19", "20", "32A", "32B", "33", "33A"}),
         ("AKTA_154", {"4", "5", "8", "13", "20", "21", "22", "22A", "23", "23A", "24", "25"}),
-        ("AKTA_342", {"3", "10", "11", "12", "14", "14A", "15", "18", "21A", "22", "22A", "23", "24", "24A", "25"}),
+        ("AKTA_342", {"3", "10", "11", "12", "14", "14A", "15", "15A", "18", "21A", "21B", "21C", "22", "22A", "23", "24", "24A", "25"}),
         ("AKTA_56", {"73AA", "90A", "90B", "90C", "114A"}),
         (
             "AKTA_593",
@@ -5395,9 +5497,9 @@ def validate_legal_output(
                     penalty_mismatches.append(
                         f"Had kompaun Seksyen 25 Akta 342 (Akta A1742) ialah maksimum RM{limit:,.0f} (nilai RM{val:,.2f} melebihi had)."
                     )
-                elif abs(val - 1000.0) < 0.01 and any(k in ctx_both for k in ("maksimum", "paling tinggi", "had kompaun")):
+                elif abs(val - 1000.0) < 0.01 and any(k in ctx_both for k in ("maksimum", "paling tinggi", "had kompaun", "denda maksimum", "24(a)")):
                     penalty_mismatches.append(
-                        "Had kompaun lama RM1,000 di bawah Akta 342 asal telah dipinda oleh Akta A1742 (mulai 1 Mei 2025) kepada maksimum RM5,000 (individu) / RM50,000 (pertubuhan perbadanan)."
+                        "Had kompaun/penalti lama RM1,000 di bawah Akta 342 asal telah dipinda oleh Akta A1742 (mulai 1 Mei 2025): had kompaun S.25 ialah maksimum RM5,000 (individu) / RM50,000 (pertubuhan perbadanan) dan denda am S.24(a) dipinda kepada RM100,000."
                     )
             except ValueError:
                 pass
@@ -5405,8 +5507,11 @@ def validate_legal_output(
     # Semak kesilapan menawarkan kompaun bagi kesalahan TIDAK BOLEH KOMPAUN (termasuk Kanun Keseksaan Akta 574, Akta Polis 344 & S.4(4) Akta 281)
     ak852_compoundable_re = re.compile(r"\b(?:13\(3\)|16\(2\)|17\(1\)|18\(1\))(?=\W|$)", re.I)
     ak342_compoundable_re = re.compile(r"\b(?:10\(2\)|11\(5\)|21a\(3\)|22\([bcd]\))(?=\W|$)", re.I)
-    ak281_non_comp_re = re.compile(r"\b(?:seksyen|s\.)\s*(?:4\(4\)|11(?:\(\d+\))?|13(?:\(1\))?|13a(?:\(\d+\))?|13b(?:\(\d+\))?|13c(?:\(\d+\))?|14|15|16|17)(?=\W|$)", re.I)
-    ak154_non_comp_re = re.compile(r"\b(?:seksyen|s\.)\s*(?:8\(8\)|20|21)(?=\W|$)", re.I)
+    ak281_non_comp_re = re.compile(
+        r"\b(?:seksyen|s\.)\s*(?:4\(3\)|4\(4\)|4\(6\)|4\(12\)|10\(6\)|11(?:\(\d+\))?|13(?:\(1\))?|13a(?:\(\d+\))?|13b(?:\(\d+\))?|13c(?:\(\d+\))?|14|15|16|17|27|30\(2\)|32\(1\))(?=\W|$)",
+        re.I,
+    )
+    ak154_non_comp_re = re.compile(r"\b(?:seksyen|s\.)\s*(?:7|8\(8\)|10\(2\)|14\(3\)|19\(2\)|20|21)(?=\W|$)", re.I)
 
     for c in resp_dict.get("cadangan_pertuduhan") or []:
         if not isinstance(c, dict):
@@ -6760,10 +6865,18 @@ class ClosedBookLegalLibrary:
         allowed_sids = infer_domain_statute_ids(q_norm or q_raw, akta_hint)
         support_sids = {"AKTA_593", "AKTA_574", "AKTA_344", "AKTA_388", "AKTA_92", "AKTA_56", "AKTA_611"}
         is_passive_vape = is_passive_vape_possession_question(q_norm or q_raw)
+        has_adult_school_role = bool(
+            re.search(
+                r"\b(?:pengawal\s+keselamatan|guru|cikgu|ustaz|ustazah|pengetua|staf|kakitangan|"
+                r"pekerja\s+am|tukang\s+masak|pengusaha\s+kantin|orang\s+dewasa|dewasa)\b",
+                q_low,
+                re.I,
+            )
+        )
         has_minor_signal = any(
             re.search(rf"(?<!\w){re.escape(k)}(?!\w)", q_low)
-            for k in ("pelajar", "murid", "budak", "sekolah", "obd", "bawah 18", "bawah umur", "kanak-kanak")
-        )
+            for k in ("pelajar", "murid", "budak", "obd", "bawah 18", "bawah umur", "kanak-kanak", "remaja")
+        ) or (bool(re.search(r"(?<!\w)sekolah(?!\w)", q_low)) and not has_adult_school_role)
         has_signage_duty = _has_signage_or_premise_smoking_duty_signal(q_norm or q_raw)
         has_active_smoker = _has_active_smoking_action(q_norm or q_raw)
 
@@ -6849,6 +6962,10 @@ class ClosedBookLegalLibrary:
                 if oid == "AKTA_852_PERATURAN_TANDA_2024_PERATURAN_2":
                     # Seksyen 18(1)(a) Akta 852 ialah punca kuasa pertuduhan/kompaun utama, bukan Peraturan 2 secara bersendirian
                     score *= 0.65
+                if oid.startswith("AKTA_852_PERATURAN_JUALAN_2024") and not bool(
+                    re.search(r"\b(?:jual|menjual|penjualan|pamer|senarai\s+harga|kabinet|pembungkusan|kedai\s+khas|260/2024)\b", q_low)
+                ):
+                    score *= 0.25
 
                 # Bonus padanan nombor seksyen tepat (cth: "18(1)", "16(2)", "13b", "8(8)", "186", "465")
                 # Gunakan (?!\w) bukannya \b supaya seksyen berakhir dengan ')' seperti 18(1) sentiasa padan
@@ -6863,7 +6980,7 @@ class ClosedBookLegalLibrary:
                 if oid == "AKTA_852_S18_1" and has_signage_duty:
                     score += 9.5
                 if oid == "AKTA_852_S17_1" and has_minor_signal and (
-                    has_active_smoker or bool(re.search(r"(?<!\w)(?:vape|rokok|pod|17\(1\))(?!\w)", q_low))
+                    has_active_smoker or bool(re.search(r"(?<!\w)(?:mengunyah|menggunakan|17\(1\))(?!\w)", q_low))
                 ):
                     score += 8.0
                 if oid == "AKTA_852_S13_1" and has_minor_signal and bool(
@@ -6881,6 +6998,7 @@ class ClosedBookLegalLibrary:
                         and bool(
                             re.search(
                                 r"\b(?:restoran|tempat\s+makan|mall|kompleks|pusat\s+beli|pusat\s+membeli|"
+                                r"masjid|surau|rumah\s+ibadat|dewan\s+orang\s+ramai|pondok\s+pengawal|pejabat\s+kerajaan|kompleks\s+kerajaan|"
                                 r"parking|parkir|letak\s+kereta|kereta|kenderaan\s+awam|bas\s+sekolah|"
                                 r"hospital|klinik|lif|tandas\s+awam|dobi|lapangan\s+terbang|stesen\s+minyak|"
                                 r"bangunan|tempat\s+kerja|taman\s+awam|r&r|stadium|perpustakaan|kafe|cafe|cafetaria|kafeteria)\b",
@@ -6903,10 +7021,18 @@ class ClosedBookLegalLibrary:
                     re.search(r"\b(?:tampal|pamer|dinding|phone|telefon|sah\s+berdaftar|memang\s+berdaftar)\b", q_low)
                 ):
                     score += 7.5
+                if oid == "PPKM_2009_P30_1" and bool(re.search(r"\b(?:slpm|latihan\s+pengendali|kursus\s+pengendali|sijil\s+lpm)\b", q_low)):
+                    score += 6.0
+                if oid == "PPKM_2009_P3_1" and bool(re.search(r"\b(?:tidak\s+berdaftar|belum\s+daftar|fosim|pendaftaran\s+premis)\b", q_low)) and not bool(
+                    re.search(r"\b(?:tampal|pamer\s+sijil|lesen\s+pbt)\b", q_low)
+                ):
+                    score += 6.5
                 if oid == "PPKM_2009_P31_1" and bool(re.search(r"\b(?:tifoid|typhoid|antitifoid|suntikan)\b", q_low)):
                     score += 6.0
                 if oid == "PPKM_2009_P32_1" and bool(re.search(r"\b(?:apron|penutup\s+kepala|pakaian\s+pengendali|kasut)\b", q_low)):
                     score += 6.0
+                if oid == "PPKM_2009_P37_1" and bool(re.search(r"\b(?:terdedah|lalat|diinggapi\s+lalat|dihurungi\s+lalat|tidak\s+ditutup|makanan\s+masak|siap\s+dimakan)\b", q_low)):
+                    score += 8.0
                 if oid == "AKTA_281_S13A_2" and bool(re.search(r"\b(?:bangkai\s+lipas|benda\s+asing|jirim\s+asing|paku|kaca|dawai|busuk|reput|13a)\b", q_low)):
                     score += 8.5
                 if oid == "AKTA_281_S13B_1" and bool(re.search(r"\b(?:diaduk|bahan\s+tambah|piawaian\s+makanan|13b)\b", q_low)):

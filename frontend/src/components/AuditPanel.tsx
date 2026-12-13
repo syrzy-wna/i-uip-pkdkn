@@ -91,6 +91,7 @@ export default function AuditPanel({
     initialSubView === "privacy" ? "privacy" : initialSubView === "folder" ? "folder" : "issues"
   );
   const [expandedCode, setExpandedCode] = useState<string | null>(null);
+  const [expandedCitations, setExpandedCitations] = useState<Record<number, boolean>>({});
   const [modalSopCode, setModalSopCode] = useState<string | null>(null);
 
   useEffect(() => {
@@ -163,7 +164,7 @@ export default function AuditPanel({
                 20 Semakan Pra-TPR Belum Dijalankan
               </h3>
               <p className="mx-auto max-w-lg text-sm leading-relaxed text-slate-600">
-                Sistem akan mengesan salah seksyen (cth. S.38, S.44, Akta 514), percanggahan tarikh, kekurangan Sijil 90A dan rantaian jagaan ekshibit sebelum fail dihantar kepada TPR.
+                Sistem akan mengesan salah seksyen (cth. S.38, S.44, Akta 514), percanggahan tarikh, kekurangan Sijil 90A dan rantaian jagaan eksibit sebelum fail dihantar kepada TPR.
               </p>
             </div>
 
@@ -335,7 +336,7 @@ export default function AuditPanel({
 
             {report.sop_audit_pra_tpr.ulasan_pra_tpr && (
               <details className="rounded-lg border border-indigo-200 bg-white px-3 py-2">
-                <summary className="cursor-pointer font-extrabold text-indigo-950">
+                <summary className="flex min-h-[44px] cursor-pointer items-center font-extrabold text-indigo-950">
                   Lihat Ulasan Penuh Semakan Pra-TPR (SOP KKM 2024)
                 </summary>
                 <div className="mt-2">
@@ -352,23 +353,41 @@ export default function AuditPanel({
 
         {safeStatutes.length > 0 && (
           <details className="rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-xs">
-            <summary className="cursor-pointer font-extrabold text-[#0f2744]">
+            <summary className="flex min-h-[44px] cursor-pointer items-center font-extrabold text-[#0f2744]">
               Rujukan Seksyen Akta Berkaitan ({safeStatutes.length})
             </summary>
             <div className="mt-2 space-y-2">
-              {safeStatutes.map((cit, cIdx) => (
-                <div
-                  key={`${cit.akta_code}-${cit.section}-${cIdx}`}
-                  className="rounded-lg border border-slate-200 bg-white p-2.5"
-                >
-                  <div className="font-bold text-[#0f2744]">
-                    {cit.akta_code} • {cit.section}
+              {safeStatutes.map((cit, cIdx) => {
+                const isCitOpen = Boolean(expandedCitations[cIdx]);
+                return (
+                  <div
+                    key={`${cit.akta_code}-${cit.section}-${cIdx}`}
+                    className="rounded-lg border border-slate-200 bg-white p-2.5"
+                  >
+                    <div className="font-bold text-[#0f2744]">
+                      {cit.akta_code} • {cit.section}
+                    </div>
+                    <p
+                      className={`mt-0.5 whitespace-pre-line leading-relaxed text-slate-700 ${
+                        isCitOpen ? "" : "line-clamp-4"
+                      }`}
+                    >
+                      {cit.text}
+                    </p>
+                    {cit.text && cit.text.length > 220 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setExpandedCitations((prev) => ({ ...prev, [cIdx]: !prev[cIdx] }))
+                        }
+                        className="mt-1 inline-flex min-h-[32px] items-center text-[11px] font-bold text-[#0f2744] hover:underline"
+                      >
+                        {isCitOpen ? "Ringkaskan" : "Baca Penuh"}
+                      </button>
+                    )}
                   </div>
-                  <p className="mt-0.5 line-clamp-4 whitespace-pre-line leading-relaxed text-slate-700">
-                    {cit.text}
-                  </p>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </details>
         )}

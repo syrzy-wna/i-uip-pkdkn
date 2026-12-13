@@ -245,10 +245,10 @@ export function validateLegalOutput(
     if ((st.total_sections_indexed || 0) === 0) {
       const sidHit =
         Boolean(st.statute_id) &&
-        new RegExp(`(?<!\\w)${escapeRe(st.statute_id.toLowerCase())}(?!\\w)`).test(targetActStr);
+        new RegExp(`(?:^|[^a-z0-9_])${escapeRe(st.statute_id.toLowerCase())}(?:$|[^a-z0-9_])`).test(targetActStr);
       const actHit =
         Boolean(st.act_number_or_pu) &&
-        new RegExp(`(?<!\\w)${escapeRe(st.act_number_or_pu.toLowerCase())}(?!\\w)`).test(targetActStr);
+        new RegExp(`(?:^|[^a-z0-9_])${escapeRe(st.act_number_or_pu.toLowerCase())}(?:$|[^a-z0-9_])`).test(targetActStr);
       if (sidHit || actHit) {
         unindexedStatutes.push(`${st.statute_id} (${st.official_title_bm})`);
       }

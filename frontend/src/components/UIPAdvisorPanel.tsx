@@ -186,7 +186,7 @@ export default function UIPAdvisorPanel({
 
   const consultSeqRef = useRef(0);
   const consultInFlightRef = useRef(false);
-  const initialPreloadDoneRef = useRef(false);
+  const answeredStaleRef = useRef(false);
   const [loadingStepIdx, setLoadingStepIdx] = useState(0);
   const [loadingScenarioPreset, setLoadingScenarioPreset] = useState(false);
   const [modalSopCode, setModalSopCode] = useState<string | null>(null);
@@ -222,6 +222,7 @@ export default function UIPAdvisorPanel({
     try {
       const data = await fetchAdvisorAnsweredQuestions({ authToken, limit: 150 });
       setAnsweredData(data);
+      answeredStaleRef.current = false;
     } catch {
       setAnsweredError("Senarai soalan terdahulu gagal dimuatkan. Sila cuba semula.");
     } finally {
@@ -229,17 +230,8 @@ export default function UIPAdvisorPanel({
     }
   }, [authToken]);
 
-  // Pramuatan latar belakang sejurus Pakar & Akta dibuka supaya lencana Soalan Terdahulu terus tunjuk angka sebenar
   useEffect(() => {
-    if (!authToken || initialPreloadDoneRef.current) return;
-    initialPreloadDoneRef.current = true;
-    if (!answeredData && !answeredLoading) {
-      void loadAnsweredQuestions();
-    }
-  }, [authToken, answeredData, answeredLoading, loadAnsweredQuestions]);
-
-  useEffect(() => {
-    if (workspaceTab === "history" && !answeredData && !answeredLoading) {
+    if (workspaceTab === "history" && (!answeredData || answeredStaleRef.current) && !answeredLoading) {
       void loadAnsweredQuestions();
     }
   }, [workspaceTab, answeredData, answeredLoading, loadAnsweredQuestions]);
@@ -332,9 +324,7 @@ export default function UIPAdvisorPanel({
       setShowLibrary(false);
       setMobileQuestionExpanded(false);
       setSelectedAnsweredId(res.matched_collection_id || null);
-      if (answeredData || forceAi) {
-        void loadAnsweredQuestions();
-      }
+      answeredStaleRef.current = true;
       window.setTimeout(() => {
         resultRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
       }, 90);
@@ -1062,14 +1052,18 @@ export default function UIPAdvisorPanel({
                 </span>
                 <span
                   className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-bold ${
-                    result.from_qa_collection
-                      ? "border-teal-300 bg-teal-50 text-teal-900"
-                      : result.ai_succeeded
-                        ? "border-slate-300 bg-slate-100 text-slate-800"
-                        : "border-slate-200 bg-slate-50 text-slate-700"
+                    result.is_fallback_response
+                      ? "border-amber-300 bg-amber-50 text-amber-950"
+                      : result.from_qa_collection
+                        ? "border-teal-300 bg-teal-50 text-teal-900"
+                        : result.ai_succeeded
+                          ? "border-slate-300 bg-slate-100 text-slate-800"
+                          : "border-slate-200 bg-slate-50 text-slate-700"
                   }`}
                 >
-                  {result.from_qa_collection ? (
+                  {result.is_fallback_response ? (
+                    <AlertTriangle className="h-3.5 w-3.5 text-amber-700" />
+                  ) : result.from_qa_collection ? (
                     <History className="h-3.5 w-3.5" />
                   ) : result.ai_succeeded ? (
                     <Sparkles className="h-3.5 w-3.5" />
@@ -1078,7 +1072,7 @@ export default function UIPAdvisorPanel({
                   )}
                   {cleanEngineLabel}
                 </span>
-                {activeValidation && activeValidation.passed && (
+                {!result.is_fallback_response && activeValidation && activeValidation.passed && (
                   <span className="inline-flex items-center gap-1 rounded-full border border-emerald-300 bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-900">
                     <ShieldCheck className="h-3.5 w-3.5 text-emerald-700" />
                     <span>Disahkan ikut Warta &amp; SOP KKM</span>
@@ -1130,7 +1124,7 @@ export default function UIPAdvisorPanel({
                       resetThread: true,
                     });
                   }}
-                  title="Langkau cache Soalan Terdahulu, jana analisis AI baharu dan kemas kini rekod jika lebih tepat"
+                  title="Langkau rekod Soalan Terdahulu, jana analisis AI baharu dan kemas kini jawapan jika lebih tepat"
                   className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50/70 px-3 py-2 text-xs font-bold text-[#0f2744] transition hover:bg-indigo-100 disabled:opacity-50"
                 >
                   {deepLoading ? (
@@ -1184,11 +1178,38 @@ export default function UIPAdvisorPanel({
               <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-teal-200 bg-teal-50/70 px-3.5 py-2.5 text-xs text-teal-950">
                 <div className="flex min-w-0 flex-1 items-start gap-2">
                   <History className="mt-0.5 h-4 w-4 shrink-0 text-teal-700" />
-                  <div className="min-w-0">
-                    <span className="font-bold">Jawapan daripada soalan terdahulu yang serupa:</span>{" "}
-                    <span className="text-teal-900">&ldquo;{result.matched_collection_question}&rdquo;</span>
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-bold">Jawapan daripada soalan terdahulu yang serupa:</span>
+                      {typeof result.matched_collection_similarity === "number" && (
+                        <span className="rounded-full border border-teal-300 bg-white px-2 py-0.5 text-[11px] font-extrabold text-teal-900">
+                          {Math.round(result.matched_collection_similarity)}% padanan
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-teal-900">&ldquo;{result.matched_collection_question}&rdquo;</div>
                   </div>
                 </div>
+                <button
+                  type="button"
+                  disabled={loading || deepLoading}
+                  onClick={() => {
+                    const targetQ =
+                      lastSubmittedQuestion.trim() ||
+                      question.trim() ||
+                      result.matched_collection_question ||
+                      result.tajuk_nasihat;
+                    void handleConsult(targetQ, undefined, {
+                      isScenarioClick: false,
+                      forceAi: true,
+                      resetThread: true,
+                    });
+                  }}
+                  className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-lg border border-teal-300 bg-white px-3 py-1.5 text-xs font-bold text-teal-950 transition hover:bg-teal-100 disabled:opacity-50"
+                >
+                  <Sparkles className="h-3.5 w-3.5 text-indigo-700" />
+                  <span>Jawapan kurang tepat? Jana Analisis AI Baharu</span>
+                </button>
               </div>
             )}
 
@@ -1205,12 +1226,15 @@ export default function UIPAdvisorPanel({
                   type="button"
                   disabled={loading || deepLoading}
                   onClick={() => {
-                    const typed = question.trim();
-                    handleConsult(
-                      typed ? undefined : result.tajuk_nasihat,
-                      typed ? undefined : result.scenario_id,
-                      { isScenarioClick: false, forceAi: true }
-                    );
+                    const targetQ =
+                      lastSubmittedQuestion.trim() ||
+                      question.trim() ||
+                      result.tajuk_nasihat;
+                    void handleConsult(targetQ, undefined, {
+                      isScenarioClick: false,
+                      forceAi: true,
+                      resetThread: true,
+                    });
                   }}
                   className="inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-bold text-amber-900 hover:bg-amber-100 disabled:opacity-50"
                 >
@@ -1485,11 +1509,13 @@ export default function UIPAdvisorPanel({
                 {/* 1. KEPUTUSAN SEGERA (KAD HERO TERATAS UNTUK PPKP DI LAPANGAN) */}
                 <div
                   className={`rounded-2xl border border-slate-200 border-l-4 p-4 sm:p-5 ${
-                    !actCanCompound
-                      ? "border-l-slate-600 bg-slate-50/70"
-                      : result.sesuai_buka_ip
-                        ? "border-l-amber-500 bg-amber-50/40"
-                        : "border-l-emerald-600 bg-emerald-50/40"
+                    result.is_fallback_response
+                      ? "border-l-rose-500 bg-amber-50/60"
+                      : !actCanCompound
+                        ? "border-l-slate-600 bg-slate-50/70"
+                        : result.sesuai_buka_ip
+                          ? "border-l-amber-500 bg-amber-50/40"
+                          : "border-l-emerald-600 bg-emerald-50/40"
                   }`}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1498,18 +1524,22 @@ export default function UIPAdvisorPanel({
                     </div>
                     <span
                       className={`rounded-full px-3 py-0.5 text-xs font-extrabold ${
-                        !actCanCompound
-                          ? "bg-slate-200 text-slate-900"
-                          : punca.boleh_kompaun_flag
-                            ? "bg-emerald-100 text-emerald-900"
-                            : "bg-amber-100 text-amber-950"
+                        result.is_fallback_response
+                          ? "bg-amber-100 text-amber-950"
+                          : !actCanCompound
+                            ? "bg-slate-200 text-slate-900"
+                            : punca.boleh_kompaun_flag
+                              ? "bg-emerald-100 text-emerald-900"
+                              : "bg-amber-100 text-amber-950"
                       }`}
                     >
-                      {!actCanCompound
-                        ? "Rujuk PDRM / Panduan Akta"
-                        : punca.boleh_kompaun_flag
-                          ? "Boleh Kompaun"
-                          : "Buka Kertas Siasatan (IP)"}
+                      {result.is_fallback_response
+                        ? "Rujukan Awal (AI Tergendala)"
+                        : !actCanCompound
+                          ? "Rujuk PDRM / Panduan Akta"
+                          : punca.boleh_kompaun_flag
+                            ? "Boleh Kompaun"
+                            : "Buka Kertas Siasatan (IP)"}
                     </span>
                   </div>
                   <div className="mt-1.5 text-sm font-extrabold text-slate-900 sm:text-base">

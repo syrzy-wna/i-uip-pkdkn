@@ -263,6 +263,12 @@ const CORE_STATUTE_FILE_GUIDE = [
   },
 ];
 
+let _cachedLegalBundle: {
+  snapshot: LegalLibrarySnapshot;
+  coverage: LegalCoverageReport;
+  activeSops: ActiveSopSummary[];
+} | null = null;
+
 export default function LegalDirectoryPanel({
   authToken,
   isDevAdmin,
@@ -308,6 +314,22 @@ export default function LegalDirectoryPanel({
   useLockBodyScroll(mobileOffenceDrawerOpen || mobileSectionDrawerOpen);
 
   useEffect(() => {
+    if (typeof window === "undefined") return;
+    const mql = window.matchMedia("(min-width: 1024px)");
+    const onChange = (e: MediaQueryListEvent) => {
+      if (e.matches) {
+        setMobileOffenceDrawerOpen(false);
+        setMobileSectionDrawerOpen(false);
+      }
+    };
+    if (mql.addEventListener) {
+      mql.addEventListener("change", onChange);
+      return () => mql.removeEventListener("change", onChange);
+    }
+    return undefined;
+  }, []);
+
+  useEffect(() => {
     if (!mobileOffenceDrawerOpen && !mobileSectionDrawerOpen) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -345,7 +367,20 @@ export default function LegalDirectoryPanel({
     }, 4200);
   }, []);
 
-  const loadLegalLibrary = useCallback(async () => {
+  const loadLegalLibrary = useCallback(async (forceRefresh = false) => {
+    if (!forceRefresh && _cachedLegalBundle) {
+      setSnapshot(_cachedLegalBundle.snapshot);
+      setCoverage(_cachedLegalBundle.coverage);
+      if (_cachedLegalBundle.activeSops.length > 0) {
+        setActiveSops(_cachedLegalBundle.activeSops);
+      }
+      setOfflineMode(false);
+      setLoading(false);
+      if (!selectedOffenceIdRef.current && _cachedLegalBundle.snapshot.master_offences_matrix.length > 0) {
+        setSelectedOffenceId(_cachedLegalBundle.snapshot.master_offences_matrix[0].offence_id);
+      }
+      return;
+    }
     setLoading(true);
     setErrorMsg(null);
     try {
@@ -354,10 +389,12 @@ export default function LegalDirectoryPanel({
         fetchLegalRegistry(authToken),
         fetchActiveSops({ authToken }).catch(() => ({ total: 0, quarantined_deprecated_blocked: 5, sops: [] })),
       ]);
+      const nextSops = sopsResp.sops && sopsResp.sops.length > 0 ? sopsResp.sops : [];
+      _cachedLegalBundle = { snapshot: snap, coverage: reg, activeSops: nextSops };
       setSnapshot(snap);
       setCoverage(reg);
-      if (sopsResp.sops && sopsResp.sops.length > 0) {
-        setActiveSops(sopsResp.sops);
+      if (nextSops.length > 0) {
+        setActiveSops(nextSops);
       }
       setOfflineMode(false);
       if (typeof window !== "undefined") {

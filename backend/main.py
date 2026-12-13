@@ -82,10 +82,13 @@ def _check_rate_limit(bucket_key: str, max_requests: int, window_sec: float = 60
 def _client_ip(request: Optional[Request]) -> str:
     if request is None:
         return "local"
+    real_ip = (request.headers.get("x-real-ip") or "").strip()
+    if real_ip and real_ip != "127.0.0.1":
+        return real_ip
     xff = request.headers.get("x-forwarded-for") or ""
     if xff:
-        # Di belakang Cloud Run / Nginx reverse proxy, entri paling kanan yang ditambah proksi dipercayai tidak boleh dipalsukan klien
-        parts = [p.strip() for p in xff.split(",") if p.strip()]
+        # Abaikan entri loopback proksi tempatan (127.0.0.1) dan ambil IP pelanggan sebenar paling kanan yang dipercayai
+        parts = [p.strip() for p in xff.split(",") if p.strip() and p.strip() != "127.0.0.1"]
         if parts:
             return parts[-1]
     if request.client and request.client.host:
@@ -1637,8 +1640,7 @@ def consult_uip_advisor(
     from backend.core.database import is_qa_collection_eligible
 
     is_cacheable_qa = is_qa_collection_eligible(res)
-    background_tasks.add_task(
-        _archive_safely,
+    archive_kwargs = dict(
         category="ADVISOR_QA",
         action_type="TANYA_PAKAR_UIP" if is_cacheable_qa else "TANYA_PAKAR_UIP_NO_CACHE",
         endpoint="/api/advisor/consult",
@@ -1663,6 +1665,11 @@ def consult_uip_advisor(
         latency_ms=latency_ms,
         status_summary=str(res.get("keputusan_tindakan") or ""),
     )
+    if is_cacheable_qa:
+        # Simpan segerak ke pangkalan data supaya Cloud Run CPU throttling selepas respons tidak tercicir rekod Q&A baharu
+        _archive_safely(**archive_kwargs)
+    else:
+        background_tasks.add_task(_archive_safely, **archive_kwargs)
     return res
 
 
