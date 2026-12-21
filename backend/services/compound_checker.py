@@ -267,14 +267,15 @@ class CompoundNoticeChecker:
             ),
         })
 
-        # 4. No. SSM jika melibatkan syarikat / perniagaan
+        # 4. No. SSM jika melibatkan syarikat / perniagaan (terima juga jika No. SSM diisi dalam medan no_kp)
         perlu_ssm = any(w in low_premis for w in ("sdn", "bhd", "enterprise", "trading", "restoran", "kedai", "bistro", "mart", "kafe", "tapak bina", "construction"))
-        ok_ssm = self._is_valid_ssm(no_ssm) if perlu_ssm else True
+        effective_ssm = no_ssm if self._is_valid_ssm(no_ssm) else (no_kp if self._is_valid_ssm(no_kp) else "")
+        ok_ssm = bool(effective_ssm) if perlu_ssm else True
         checks.append({
             "code": "K04",
             "label": "No. Daftar SSM (Jika Premis Perniagaan / Syarikat)",
             "status": "LULUS" if ok_ssm else "SEMAK",
-            "note": f"No. SSM: {no_ssm or 'Kes individu (tidak wajib)'}" if ok_ssm else "Premis perniagaan dikesan — masukkan No. SSM yang sah (cth: 202101034892 atau SA0549123-M) daripada papan tanda lesen atau carian SSM.",
+            "note": f"No. SSM: {effective_ssm or 'Kes individu (tidak wajib)'}" if ok_ssm else "Premis perniagaan dikesan — masukkan No. SSM yang sah (cth: 202101034892 atau SA0549123-M) daripada papan tanda lesen atau carian SSM.",
         })
 
         # 5. Tarikh & Masa kesalahan tepat
@@ -347,8 +348,8 @@ class CompoundNoticeChecker:
                         f"Peringatan Akta 611: Penerima ialah Orang Belum Dewasa ({recipient_age} tahun). Maklumkan ibu bapa/penjaga dan elakkan dedahan identiti awam."
                     )
 
-        # Semak Seksyen Akta Makanan 1983 [Akta 281] tidak boleh kompaun walaupun pengguna turut menulis "PPKM"/"PPM"
-        if "281" in low_sec or "makanan 1983" in low_sec:
+        # Semak Seksyen Akta Makanan 1983 [Akta 281] tidak boleh kompaun walaupun tanpa tahun '1983' / nombor '281'
+        if "281" in low_sec or "akta makanan" in low_sec or "food act" in low_sec:
             if re.search(
                 r"(?<!\w)(?:seksyen|s\.?)\s*(?:4\(3\)|4\(4\)|4\(6\)|4\(12\)|10\(6\)|11(?:\([12]\))?|13(?:\(1\))?|13a(?:\([123]\))?|13b(?:\(\d+\))?|13c|14|15|16|17|27|30\(2\)|32\(1\))(?!\w)",
                 low_sec,
@@ -356,10 +357,28 @@ class CompoundNoticeChecker:
                 sec_errors.append(
                     "TIDAK BOLEH DIKOMPAUN: Seksyen 4(3)/(4)/(6)/(12), 10(6), 11, 13, 13A, 13B, 13C, 14–17, 27, 30(2) dan 32(1) Akta Makanan 1983 ialah kesalahan serius yang wajib dibuka Kertas Siasatan (IP) untuk pendakwaan terus ke Mahkamah."
                 )
-        if "ppkm" in low_sec and re.search(r"\b(?:peraturan|p\.?)\s*(?:1[2-9]|2[0-9])(?:\(\d+\))?(?!\w)", low_sec):
-            sec_warnings.append(
-                "Semakan Jadual Keempat PPKM 2009: Sila sahkan Peraturan 12–29 yang dipilih tersenarai dalam Jadual Keempat PPKM 2009 sebelum menawarkan kompaun S.32B/S.33."
-            )
+        # Allowlist tepat Jadual Keempat [Peraturan 58] PPKM 2009: Peraturan 3, 7, 8, 9, 10, 11, dan 30–56
+        if "ppkm" in low_sec:
+            ppkm_nums = [int(m) for m in re.findall(r"\b(?:peraturan|p\.?)\s*(\d+)(?:\(\d+\))?(?!\w)", low_sec)]
+            allowed_ppkm = {3, 7, 8, 9, 10, 11} | set(range(30, 57))
+            has_reg_11 = 11 in ppkm_nums
+            bad_standalone_4_6 = [n for n in ppkm_nums if n in (4, 5, 6)]
+            bad_other_non_sched = [n for n in ppkm_nums if n not in allowed_ppkm and n not in range(12, 30) and n not in (4, 5, 6)]
+            regs_12_29 = [n for n in ppkm_nums if 12 <= n <= 29]
+            if bad_standalone_4_6 or bad_other_non_sched:
+                bad_str = ", ".join(str(n) for n in sorted(set(bad_standalone_4_6 + bad_other_non_sched)))
+                sec_errors.append(
+                    f"TIDAK BOLEH DIKOMPAUN (LUAR JADUAL KEEMPAT PPKM 2009): Peraturan {bad_str} PPKM 2009 tidak tersenarai dalam Jadual Keempat [Peraturan 58] PPKM 2009 untuk dikompaun. Hanya Peraturan 3, 7, 8, 9, 10, 11 dan 30–56 boleh dikompaun."
+                )
+            elif regs_12_29 and not has_reg_11:
+                r_str = ", ".join(str(n) for n in sorted(set(regs_12_29)))
+                sec_errors.append(
+                    f"BUKAN KESALAHAN BERDIRI SENDIRI (JADUAL KEEMPAT PPKM 2009): Peraturan {r_str} PPKM 2009 tidak tersenarai secara bersendirian dalam Jadual Keempat — wajib dibaca bersama Peraturan 11(1)(a) PPKM 2009 bagi tuan punya/penghuni premis."
+                )
+            elif regs_12_29 and has_reg_11:
+                sec_warnings.append(
+                    "Pastikan Peraturan 11(1)(a) dinyatakan sebagai seksyen kesalahan utama dibaca bersama Peraturan 12–29 PPKM 2009."
+                )
 
         if "154" in low_sec:
             if any(re.search(rf"(?<![0-9a-z]){sec}(?![0-9a-z])", low_sec) for sec in (r"7(?!\w)", r"8\(8\)", r"10\(2\)", r"14\(3\)", r"19\(2\)", r"20(?!\w)", r"21(?!\w)")):

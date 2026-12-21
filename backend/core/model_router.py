@@ -495,28 +495,55 @@ class UIPModelRouter:
         return friendly_gemini_circuit_message("other")
 
     @staticmethod
+    def _is_gemini4_or_helium(model_name: str) -> bool:
+        low = (model_name or "").lower()
+        return low.startswith("gemini-4-") or "helium" in low
+
+    @staticmethod
+    def _resolve_thinking_level(
+        model_name: str,
+        prefer_flash: bool,
+        thinking_level: Optional[str] = None,
+    ) -> Optional[str]:
+        low_model = (model_name or "").lower()
+        supports_minimal = ("helium" in low_model) or ("flash-lite" in low_model)
+        if thinking_level:
+            norm = str(thinking_level).strip().lower()
+            if norm == "minimal" and not supports_minimal:
+                return "low"
+            if norm in ("minimal", "low", "medium", "high", "xhigh"):
+                return norm
+        if prefer_flash or any(k in low_model for k in ("helium", "hydrogen", "flash", "lite")):
+            return "low"
+        return None
+
+    @staticmethod
     def _build_generate_content_config(
         model_name: str,
         temperature: float,
         schema: Dict[str, Any],
         prefer_flash: bool,
         max_output_tokens: Optional[int] = None,
+        thinking_level: Optional[str] = None,
     ) -> Any:
         """Membina GenerateContentConfig dengan skema JSON tepat dan ThinkingConfig selamat."""
         cfg_kwargs: Dict[str, Any] = {
             "response_mime_type": "application/json",
             "response_json_schema": schema,
-            "temperature": temperature,
         }
+        # Gemini 4 & Gemini Helium mendeprecate temperature; kekalkan hanya untuk model bukan Gemini 4/Helium
+        if not UIPModelRouter._is_gemini4_or_helium(model_name):
+            cfg_kwargs["temperature"] = temperature
         if max_output_tokens is not None:
             cfg_kwargs["max_output_tokens"] = max_output_tokens
-        low_model = model_name.lower()
         thinking_cls = getattr(genai_types, "ThinkingConfig", None)
-        if thinking_cls is not None and (
-            prefer_flash
-            or any(k in low_model for k in ("hydrogen", "flash", "lite"))
-        ):
-            cfg_kwargs["thinking_config"] = thinking_cls(thinking_level="low")
+        resolved_level = UIPModelRouter._resolve_thinking_level(
+            model_name=model_name,
+            prefer_flash=prefer_flash,
+            thinking_level=thinking_level,
+        )
+        if thinking_cls is not None and resolved_level is not None:
+            cfg_kwargs["thinking_config"] = thinking_cls(thinking_level=resolved_level)
         return genai_types.GenerateContentConfig(**cfg_kwargs)
 
     @staticmethod
@@ -545,6 +572,7 @@ class UIPModelRouter:
         temperature: float,
         low_thinking: bool,
         attempt_errors: List[str],
+        thinking_level: Optional[str] = None,
     ) -> Optional[tuple[Dict[str, Any], str]]:
         client = self._genai_client
         if not client or not model_name:
@@ -560,10 +588,20 @@ class UIPModelRouter:
                 },
                 "store": False,
             }
-            gen_cfg: Dict[str, Any] = {"temperature": temperature}
-            if low_thinking:
+            gen_cfg: Dict[str, Any] = {}
+            if not self._is_gemini4_or_helium(model_name):
+                gen_cfg["temperature"] = temperature
+            resolved_level = self._resolve_thinking_level(
+                model_name=model_name,
+                prefer_flash=low_thinking,
+                thinking_level=thinking_level,
+            )
+            if resolved_level:
+                gen_cfg["thinking_level"] = resolved_level
+            elif low_thinking:
                 gen_cfg["thinking_level"] = "low"
-            inter_kwargs["generation_config"] = gen_cfg
+            if gen_cfg:
+                inter_kwargs["generation_config"] = gen_cfg
             interaction = client.interactions.create(**inter_kwargs)
             text = (getattr(interaction, "output_text", None) or "").strip()
             if text:
@@ -587,6 +625,7 @@ class UIPModelRouter:
         prefer_flash: bool,
         max_output_tokens: Optional[int],
         attempt_errors: List[str],
+        thinking_level: Optional[str] = None,
     ) -> Optional[tuple[Dict[str, Any], str]]:
         client = self._genai_client
         if client is None or genai_types is None or not model_name:
@@ -598,6 +637,7 @@ class UIPModelRouter:
                 schema=schema,
                 prefer_flash=prefer_flash,
                 max_output_tokens=max_output_tokens,
+                thinking_level=thinking_level,
             )
             resp = client.models.generate_content(
                 model=model_name,
@@ -618,6 +658,7 @@ class UIPModelRouter:
                             schema=schema,
                             prefer_flash=prefer_flash,
                             max_output_tokens=32768,
+                            thinking_level=thinking_level,
                         )
                         resp2 = client.models.generate_content(
                             model=model_name,
@@ -669,6 +710,7 @@ class UIPModelRouter:
         prefer_flash: bool = False,
         prefer_fast_gc: bool = False,
         max_output_tokens: Optional[int] = None,
+        thinking_level: Optional[str] = None,
     ) -> tuple[Optional[Dict[str, Any]], str]:
         """Menjana JSON berstruktur dengan laluan pantas (~15s), pemutus litar 402/401/403, atau fallback berhad yang tahan ralat."""
         if not self._genai_client:
@@ -700,14 +742,14 @@ class UIPModelRouter:
             gc_list: List[str] = []
             if model_candidates:
                 if prefer_flash:
-                    # Utamakan model pantas (hydrogen / flash / lite) daripada senarai pemanggil dahulu
+                    # Utamakan model pantas (helium / hydrogen / flash / lite) daripada senarai pemanggil dahulu
                     gc_list.extend(
                         m for m in model_candidates
-                        if m and any(k in m.lower() for k in ("hydrogen", "flash", "lite"))
+                        if m and any(k in m.lower() for k in ("helium", "hydrogen", "flash", "lite"))
                     )
                     gc_list.extend(
                         m for m in model_candidates
-                        if m and not any(k in m.lower() for k in ("hydrogen", "flash", "lite"))
+                        if m and not any(k in m.lower() for k in ("helium", "hydrogen", "flash", "lite"))
                     )
                 else:
                     gc_list.extend(m for m in model_candidates if m)
@@ -726,6 +768,7 @@ class UIPModelRouter:
                     prefer_flash=prefer_flash or idx > 0,
                     max_output_tokens=max_output_tokens,
                     attempt_errors=attempt_errors,
+                    thinking_level=thinking_level,
                 )
                 if res:
                     return res
@@ -741,6 +784,7 @@ class UIPModelRouter:
                 temperature=temperature,
                 low_thinking=True,
                 attempt_errors=attempt_errors,
+                thinking_level=thinking_level,
             )
             if res:
                 return res
@@ -757,6 +801,7 @@ class UIPModelRouter:
                     prefer_flash=True,
                     max_output_tokens=max_output_tokens,
                     attempt_errors=attempt_errors,
+                    thinking_level=thinking_level,
                 )
                 if res:
                     return res
@@ -776,8 +821,9 @@ class UIPModelRouter:
                 input_payload=input_payload,
                 schema=schema,
                 temperature=temperature,
-                low_thinking=False,
+                low_thinking=bool(prefer_flash),
                 attempt_errors=attempt_errors,
+                thinking_level=thinking_level,
             )
             if res:
                 return res
@@ -800,6 +846,7 @@ class UIPModelRouter:
                     prefer_flash=False,
                     max_output_tokens=max_output_tokens,
                     attempt_errors=attempt_errors,
+                    thinking_level=thinking_level,
                 )
                 if res:
                     return res
@@ -1194,7 +1241,6 @@ class UIPModelRouter:
                 model=settings.decision_model,
                 input=shared_input,
                 questions=questions_payload,
-                timeout=7.0,
             )
             answers = getattr(resp, "answers", None)
             if answers is None and isinstance(resp, dict):
@@ -1346,6 +1392,9 @@ class UIPModelRouter:
                 input_payload=[{"type": "text", "text": prompt}, media_block],
                 schema=_EvidenceSchema.model_json_schema(),
                 temperature=0.0,
+                prefer_flash=True,
+                prefer_fast_gc=True,
+                thinking_level="minimal",
             )
             if data:
                 raw = str(data.get("raw_text") or extracted_local_text or "")
@@ -1610,6 +1659,8 @@ class UIPModelRouter:
                 schema=_LegalDraftSchema.model_json_schema(),
                 temperature=0.0,
                 prefer_flash=True,
+                max_output_tokens=32768,
+                thinking_level="low",
             )
             if isinstance(ai_json, dict) and isinstance(ai_json.get("borang_114"), dict):
                 # Sahkan SEMUA artifak draf AI (Borang 114, Saman 111, Izin Mendakwa, Notis Kompaun, Fakta Kes, Kertas Cadangan IO) terhadap Pustaka Akta Verbatim AGC

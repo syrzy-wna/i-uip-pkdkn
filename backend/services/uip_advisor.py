@@ -35,7 +35,7 @@ UIP_SCENARIO_LIBRARY: List[Dict[str, Any]] = [
             "vape di kaunter", "rokok di kaunter", "kabinet rokok",
             "pod", "rokok elektronik", "260/2024",
         ],
-        "negative_keywords": ["hisap rokok", "merokok tepi jalan", "iklan papan"],
+        "negative_keywords": ["hisap rokok", "merokok tepi jalan", "iklan papan", "kabinet bertutup", "kabinet legap", "opaque"],
         "keputusan_tindakan": "SITA BARANG PAMERAN (S.35/S.36) & BUKA IP TERUS (S.10(1) TIDAK BOLEH KOMPAUN di bawah P.U.(A) 259/2024)",
         "sesuai_buka_ip": True,
         "alasan_keputusan": (
@@ -161,6 +161,7 @@ UIP_SCENARIO_LIBRARY: List[Dict[str, Any]] = [
             "seksyen 3", "s.3(1)", "seksyen 10", "s.10(1)", "260/2024", "262/2024",
             "mengimport", "mengilang", "mengedar", "pembungkusan", "amaran bergambar",
             "kedai runcit bapanya", "kedai bapanya", "jaga kedai", "membantu jual", "pekerja kaunter",
+            "dewasa", "orang dewasa", "lelaki dewasa", "wanita dewasa", "berumur 2", "berumur 3",
         ],
         "keputusan_tindakan": "PENJUAL: BUKA IP TERUS (S.13(1) Tidak Boleh Kompaun) | OBD MEMBELI/MEROKOK: KOMPAUN S.48(2) / KHIDMAT MASYARAKAT",
         "sesuai_buka_ip": True,
@@ -218,12 +219,12 @@ UIP_SCENARIO_LIBRARY: List[Dict[str, Any]] = [
             "pagar masjid", "rumah ibadat", "hospital", "klinik", "premis kerajaan",
             "taman awam", "r&r", "dobi", "seksyen 16", "257/2024",
         ],
-        "negative_keywords": ["tepi jalan", "budak sekolah", "pelajar merokok", "pelajar hisap", "murid", "najis tikus", "suntikan tifoid", "tiada tanda", "tanda larangan", "papan tanda", "kod qr", "258/2024"],
+        "negative_keywords": ["tepi jalan", "budak sekolah", "pelajar merokok", "pelajar hisap", "murid", "najis tikus", "suntikan tifoid", "tiada tanda", "tanda larangan", "papan tanda", "kod qr", "258/2024", "luar pagar", "melebihi 3 meter", "5 meter", "6 meter"],
         "incompatible_with": ["ak852_obd_merokok_tepi_jalan"],
         "keputusan_tindakan": "KOMPAUN DAHULU (Tawaran Kompaun S.48(2) & Notis S.47 — 30 Hari); BUKA IP HANYA JIKA GAGAL BAYAR",
         "sesuai_buka_ip": False,
         "alasan_keputusan": (
-            "Individu dewasa yang merokok di kawasan/bangunan larangan di bawah Jadual Pertama P.U.(A) 257/2024 — termasuk tempat makan (Bil. 22), "
+            "Individu dewasa yang merokok di kawasan/bangunan larangan di bawah Jadual Pertama P.U.(A) 257/2024 — termasuk tempat makan (Bil. 4), "
             "kawasan institusi pendidikan seperti pondok pengawal dalam sempadan pagar sekolah (Bil. 12, Perenggan 1(a)), serta bangunan atau tempat awam "
             "tujuan keagamaan seperti masjid/surau termasuk jarak 3 meter dari garisan bangunan (Bil. 19, Perenggan 1(b)) — melakukan kesalahan Seksyen 16(2) Akta 852 "
             "(BUKAN S.17(1) OBD). Kesalahan ini boleh dikompaun RM250 di bawah Seksyen 48(2) [P.U.(A) 259/2024] berserta Notis S.47 (tempoh 30 hari). "
@@ -335,7 +336,7 @@ UIP_SCENARIO_LIBRARY: List[Dict[str, Any]] = [
             "kenderaan awam", "bas sekolah", "stesen minyak", "tandas awam", "lif",
             "kedai berhawa dingin", "bangunan dobi", "bangunan tempat kerja",
         ],
-        "negative_keywords": ["pelajar", "murid", "budak sekolah", "najis tikus", "suntikan tifoid"],
+        "negative_keywords": ["pelajar", "murid", "budak sekolah", "najis tikus", "suntikan tifoid", "parkir terbuka", "letak kereta terbuka", "open air", "r&r"],
         "incompatible_with": ["ak852_obd_merokok_tepi_jalan"],
         "status_kesalahan": "ADA_KESALAHAN",
         "ringkasan_keputusan": (
@@ -1144,20 +1145,19 @@ UIP_SCENARIO_LIBRARY: List[Dict[str, Any]] = [
             "seksyen 353",
             "seksyen 506",
             "seksyen 183",
-            "kanun keseksaan",
             "penal code",
             "akta 574",
             "halang tugas",
             "menghalang tugas",
         ],
-        "negative_keywords": ["fogging", "semburan kabus", "aedes", "denggi", "akta 154", "halang polis", "pegawai polis"],
+        "negative_keywords": ["fogging", "semburan kabus", "aedes", "denggi", "akta 154", "halang polis", "pegawai polis", "akta 281", "dapur restoran", "premis makanan", "pemeriksaan restoran", "akta 342"],
         "incompatible_with": ["ak154_halang_fogging_ingkar_s8"],
         "keputusan_tindakan": "Rujuk PDRM Segera (Laporan Polis S.107 KTJ) — Kesalahan Kanun Keseksaan [Akta 574] (Tidak Boleh Dikompaun oleh PPKP)",
         "sesuai_buka_ip": False,
         "alasan_keputusan": (
             "PPKP yang bertindak secara sah dengan Kad Kuasa KKM disifatkan sebagai penjawat awam dalam pengertian Seksyen 21 Kanun Keseksaan [Akta 574] "
             "(melalui S.24(3) Akta 852, S.3 Akta 281, S.4 Akta 154 dan S.3(2) Akta 342). "
-            "Khusus bagi Akta 852 (2024), TIDAK wujud seksyen halangan tersendiri — justeru halangan fizikal/kunci pintu dirujuk ke Seksyen 186 Akta 574 (Kesalahan Boleh Tangkap / Seizable), "
+            "Khusus bagi Akta 852 (2024), tiada seksyen halangan am seperti Akta 281/154/342 (walaupun ada kesalahan khusus: S.27(3) enggan beri sampel, S.31(3) enggan henti/buka pengangkut, dan S.32(7) pecah/ganggu lak sitaan) — justeru halangan fizikal/kunci pintu dirujuk ke Seksyen 186 Akta 574 (Kesalahan Boleh Tangkap / Seizable), "
             "rampas balik barang sitaan ke Seksyen 183 Akta 574 (Tidak Boleh Tangkap / Non-Seizable, perlukan Perintah Untuk Menyiasat (OTI) S.108(2) KTJ), ugutan terhadap PPKP ke Seksyen 189 atau Seksyen 506 (ugutan bunuh/cedera/senjata, Kesalahan Boleh Tangkap / Seizable), "
             "dan serangan/kekerasan fizikal (tolak/pukul/ludah) ke Seksyen 353 Akta 574 (Kesalahan Boleh Tangkap / Seizable). "
             "PENTING: PPKP TIADA kuasa menyiasat, mengkompaun atau mendakwa di bawah Akta 574 — WAJIB buat Laporan Polis di bawah Seksyen 107 KTJ [Akta 593] untuk siasatan PDRM & pendakwaan TPR, "
@@ -1426,7 +1426,7 @@ UIP_SCENARIO_LIBRARY: List[Dict[str, Any]] = [
     {
         "id": "ak388_tafsiran_had_masa_serahan_pemansuhan",
         "akta_utama": "Akta 388",
-        "tajuk": "Akta Tafsiran 1948 dan 1967 [Akta 388]: Kiraan 10 Hari Bersih (S.54), Pos Berdaftar (S.12), Kesan Pemansuhan (S.30), Batal Perintah (S.47) & Hukuman Berganda (S.59)",
+        "tajuk": "Akta Tafsiran 1948 dan 1967 [Akta 388]: Kiraan 10 Hari Bersih (S.54), Pos Berdaftar (S.12), Kesan Pemansuhan (S.30), Kuasa Batal/Pinda Perintah (S.40(1)/S.37/S.22) & Hukuman Berganda (S.59)",
         "keywords": [
             "akta tafsiran",
             "akta tafsiran 1948",
@@ -1445,7 +1445,8 @@ UIP_SCENARIO_LIBRARY: List[Dict[str, Any]] = [
             "kesan pemansuhan",
             "seksyen 30 akta 388",
             "seksyen 17a",
-            "seksyen 47 akta 388",
+            "seksyen 40 akta 388",
+            "seksyen 37 akta 388",
             "batal perintah awal",
             "ubah perintah",
             "seksyen 59 akta 388",
@@ -1465,14 +1466,14 @@ UIP_SCENARIO_LIBRARY: List[Dict[str, Any]] = [
             "bagi '10 hari bersih' (clear days — S.20(ii) Akta 281 & S.399 KTJ), KEDUA-DUA hari serahan DAN hari perbicaraan dikecualikan (serah sekurang-kurangnya 11–12 hari sebelum bicara!).\n"
             "• S.12 (Serahan Melalui Pos): Pos berdaftar (A.R. Berdaftar) ke alamat terakhir diketahui disifatkan diterima dalam perjalanan biasa pos kecuali dibuktikan sebaliknya.\n"
             "• S.30 (Kesan Pemansuhan): Pemansuhan PPKHT 2004 pada 1 Okt 2024 TIDAK menjejaskan siasatan/kompaun/pendakwaan bagi kesalahan yang dilakukan SEBELUM 1 Okt 2024.\n"
-            "• S.47 (Kuasa Membatal/Meminda Perintah): Kuasa mengeluarkan perintah (cth: Perintah Tutup Premis S.11 Akta 281 / S.18(1)(d) Akta 342) secara automatik termasuk kuasa membatalkan atau memendekkan perintah itu lebih awal apabila premis telah bersih/selamat.\n"
+            "• S.40(1) / S.37 / S.22 (Kuasa Tersirat & Pelaksanaan Kuasa): Kuasa tersirat di bawah S.40(1) dan pelaksanaan kuasa dari semasa ke semasa di bawah S.37 (serta S.22 bagi meminda/membatalkan perundangan subsidiari) membolehkan pembatalan atau pemendekan perintah penutupan premis apabila premis telah bersih/selamat. (Nota: S.47 Akta 388 ialah kuasa pelantikan/pemecatan pegawai, bukan kuasa pembatalan perintah.)\n"
             "• S.17A (Pendekatan Tujuan / Purposive) & S.3 ('person' merangkumi pertubuhan perbadanan/syarikat; 'month' ialah bulan kalendar Gregorian).\n"
             "• S.59 (Tiada Hukuman Berganda): Jika satu perbuatan menjadi kesalahan di bawah dua akta, pesalah boleh didakwa di bawah salah satu tetapi TIDAK boleh dihukum dua kali bagi perbuatan sama."
         ),
         "cadangan_pertuduhan": [
             {
                 "perihal": "Kaedah Tafsiran Statutori, Kiraan Had Masa, Serahan Pos, Pemansuhan & Larangan Hukuman Berganda",
-                "seksyen_kesalahan": "Seksyen 2, 3, 12, 17A, 30, 40, 47, 54 & 59 Akta Tafsiran 1948 dan 1967 [Akta 388]",
+                "seksyen_kesalahan": "Seksyen 2, 3, 12, 17A, 22, 30, 37, 40(1), 54 & 59 Akta Tafsiran 1948 dan 1967 [Akta 388]",
                 "seksyen_hukuman": "Akta Tafsiran (bukan seksyen kesalahan — terpakai merentasi semua Akta KKM)",
                 "hukuman_maksimum": "Kegagalan mematuhi kiraan 10 hari bersih (S.54) atau tarikh luput 150 hari (S.19(2) Akta 281) boleh menyebabkan saman/sijil ditolak mahkamah",
                 "boleh_kompaun": "TIDAK BERKENAAN (Akta Tafsiran Statutori)",
@@ -1482,22 +1483,23 @@ UIP_SCENARIO_LIBRARY: List[Dict[str, Any]] = [
             "Kiraan 10 Hari Bersih (S.54 Akta 388): Untuk serahan Sijil Juruanalisis (S.20(ii) Akta 281 / S.399 KTJ), jangan kira hari serahan DAN hari bicara — serah selewat-lewatnya 12 hari kalendar sebelum tarikh bicara sebagai langkah selamat.",
             "Tempoh Kompaun & Hari Kelepasan (S.54(1)(b)): Jika hari ke-14 atau ke-30 tempoh bayaran kompaun jatuh pada hari Ahad/Jumaat (ikut negeri) atau cuti umum, beri laluan bayaran sehingga hari bekerja berikutnya.",
             "Serahan Notis Pos Berdaftar (S.12): Jika serahan tangan gagal selepas usaha munasabah, guna Pos A.R. Berdaftar ke alamat berdaftar SSM/MyKad dan simpan resit pengeposan + kad akuan terima (A.R.).",
-            "Buka Semula Premis Lebih Awal (S.47): Apabila premis yang ditutup di bawah S.11 Akta 281 / S.18(1)(d) Akta 342 lulus pemeriksaan semula, keluarkan Notis Pembatalan Perintah Penutupan secara bertulis berdasarkan kuasa S.47 Akta 388.",
+            "Buka Semula Premis Lebih Awal (S.40(1) / S.37): Apabila premis yang ditutup di bawah S.11 Akta 281 / S.18(1)(d) Akta 342 lulus pemeriksaan semula, keluarkan Notis Pembatalan Perintah Penutupan secara bertulis berdasarkan kuasa tersirat S.40(1) dan pelaksanaan kuasa dari semasa ke semasa S.37 Akta 388.",
             "Kes Lama Pra-1 Okt 2024 (S.30): Siasatan dan pendakwaan kes PPKHT 2004 yang berlaku sebelum 1 Oktober 2024 kekal sah diteruskan di bawah Seksyen 30 Akta 388.",
         ],
         "eksibit_wajib": [
             "Bukti serahan bertarikh (akuan terima serahan tangan atau resit Pos A.R. Berdaftar S.12 Akta 388)",
             "Kalendar kiraan tarikh serahan vs tarikh perbicaraan (mematuhi 10 hari bersih S.54 Akta 388 & had 150 hari S.19(2) Akta 281)",
-            "Notis Pembatalan / Pindaan Perintah bertulis (jika membuka semula premis awal di bawah S.47 Akta 388)",
+            "Notis Pembatalan / Pindaan Perintah bertulis (jika membuka semula premis awal di bawah kuasa S.40(1)/S.37 Akta 388)",
         ],
         "perangkap_kesilapan": [
             "JANGAN anggap Akta Tafsiran 1948 dan Akta 388 sebagai dua akta berasingan — kedua-duanya telah disatukan dalam Akta Tafsiran 1948 dan 1967 [Akta 388].",
+            "JANGAN petik Seksyen 47 Akta 388 untuk membatalkan perintah penutupan premis — Seksyen 47 ialah kuasa pelantikan/pemecatan pegawai; rujuk Seksyen 40(1), Seksyen 37 atau Seksyen 22.",
             "JANGAN kira '10 hari bersih' dengan memasukkan hari serahan atau hari bicara — di bawah S.54(1)(a) & prinsip clear days, kedua-duanya dikecualikan.",
             "JANGAN lupa semak Seksyen 59 Akta 388 apabila mendakwa kesalahan bertindih antara dua akta (cth: Akta 342 vs Akta 574).",
         ],
         "templat_ringkas": (
             "Rujukan Akta Tafsiran 1948 dan 1967 [Akta 388]: Kiraan tempoh masa & 10 hari bersih mematuhi S.54, serahan pos berdaftar mematuhi S.12, "
-            "pembatalan awal perintah mematuhi S.47, kes pra-pemansuhan terpelihara di bawah S.30, dan larangan hukuman berganda tertakluk kepada S.59 Akta 388."
+            "pembatalan/pindaan awal perintah merujuk kuasa S.40(1)/S.37 (serta S.22 bagi perundangan subsidiari), kes pra-pemansuhan terpelihara di bawah S.30, dan larangan hukuman berganda tertakluk kepada S.59 Akta 388."
         ),
     },
     {
@@ -2008,7 +2010,7 @@ class UIPAdvisorService:
         if "344" in low or "polis" in low:
             return "Permohonan Bantuan & Iringan Polis Operasi Kesihatan Awam (S.20(3)(c) Akta Polis 1967 [Akta 344]) — Kuasa polis & S.90 adalah bidang kuasa PDRM sahaja"
         if "388" in low or "tafsiran" in low:
-            return "Kaedah Tafsiran & Pengiraan Masa Statutori (S.3, S.12, S.17A, S.30, S.40, S.47, S.54 & S.59 Akta Tafsiran 1948 dan 1967 [Akta 388])"
+            return "Kaedah Tafsiran & Pengiraan Masa Statutori (S.3, S.12, S.17A, S.22, S.30, S.37, S.40(1), S.54 & S.59 Akta Tafsiran 1948 dan 1967 [Akta 388])"
         if re.search(r"\b(?:akta|act)\s*92\b", low) or "mahkamah rendah" in low:
             return "Bidang Kuasa Mahkamah Majistret (S.85/87/88) & Mahkamah Sesyen (S.63/64) di bawah Akta Mahkamah Rendah 1948 [Akta 92]"
         if re.search(r"\b(?:akta|act)\s*56\b", low) or "keterangan" in low:
@@ -3502,10 +3504,10 @@ class UIPAdvisorService:
                     "7) RUJUKAN SILANG AKTA LAIN (LEX SPECIALIS & BATASAN KUASA PPKP vs PDRM): "
                     "Sentiasa semak Akta KKM spesifik dahulu (Akta 852, 281, 154, 342). "
                     "Apabila kesalahan/prosedur TIADA dalam akta spesifik tersebut, rujuk akta sokongan rasmi yang dibekalkan dalam <STATUT_TERKINI_DISAHKAN>: "
-                    "(a) Kanun Keseksaan [Akta 574] bagi halangan (S.186 — khususnya Akta 852 yang tiada seksyen halangan sendiri), tentangan sitaan (S.183), ugutan (S.189/S.506), serangan (S.353), penyamaran PPKP (S.170), pemalsuan sijil/dokumen (S.465/468/471), maklumat/aduan palsu (S.177/182), penipuan (S.420) — WAJIB nyatakan PPKP TIADA kuasa kompaun/siasat Akta 574 dan WAJIB buat Laporan Polis S.107 KTJ (dan S.108(2) OTI jika Non-Seizable); "
+                    "(a) Kanun Keseksaan [Akta 574] bagi halangan (S.186 — khususnya bagi Akta 852 yang tiada seksyen halangan am selain S.27(3)/S.31(3)/S.32(7)), tentangan sitaan (S.183), ugutan (S.189/S.506), serangan (S.353), penyamaran PPKP (S.170), pemalsuan sijil/dokumen (S.465/468/471), maklumat/aduan palsu (S.177/182), penipuan (S.420) — WAJIB nyatakan PPKP TIADA kuasa kompaun/siasat Akta 574 dan WAJIB buat Laporan Polis S.107 KTJ (dan S.108(2) OTI jika Non-Seizable); "
                     "(b) Kanun Tatacara Jenayah [Akta 593] bagi tatacara siasatan, rakaman S.112, diari S.119, waran geledah S.54/56/62, penzahiran S.51A, laporan kimia S.399 & pelupusan barang kes S.407/407A; "
                     "(c) Akta Polis 1967 [Akta 344] bagi permohonan bantuan/iringan polis operasi kebersihan & kuarantin (S.20(3)(c)) — tegaskan S.90 hanya untuk halangan terhadap pegawai polis, bukan PPKP; "
-                    "(d) Akta Tafsiran 1948 dan 1967 [Akta 388] (SATU akta bersepadu) bagi kiraan 10 hari bersih & cuti umum (S.54), serahan pos berdaftar (S.12), kesan pemansuhan PPKHT 2004 (S.30), pembatalan awal perintah (S.47), pendekatan tujuan (S.17A) & larangan hukuman berganda (S.59); "
+                    "(d) Akta Tafsiran 1948 dan 1967 [Akta 388] (SATU akta bersepadu) bagi kiraan 10 hari bersih & cuti umum (S.54), serahan pos berdaftar (S.12), kesan pemansuhan PPKHT 2004 (S.30), kuasa batal/pinda perintah melalui S.40(1)/S.37/S.22 (BUKAN S.47 yang hanya pelantikan/pemecatan pegawai), pendekatan tujuan (S.17A) & larangan hukuman berganda (S.59); "
                     "(e) Akta Mahkamah Rendah 1948 [Akta 92] bagi bidang kuasa & had hukuman Mahkamah Majistret (S.85/87/88) vs Mahkamah Sesyen (S.63/64) — nyatakan jurang Akta 281 yang tiada klausa non-obstante berbanding S.43 Akta 852, S.23A Akta 154 & S.24A Akta 342.\n"
                     "8) WAJIB isi `nota_pindaan` dengan label `[NOTA PINDAAN]` jika teks SOP (15 Feb 2024) bercanggah dengan Akta 852 atau pindaan akta terkini; dan isi `jawapan_4_lapisan_sop` secara padat mengikut 4 Lapisan Bukti (1. Penilaian Awal, 2. Punca Kuasa & Seksyen, 3. Tatacara & Kod SOP + Muka Surat PDF, 4. Borang/Lampiran Wajib & Rujukan Silang).\n"
                     f"{deep_mode_instruction}\n"
@@ -3531,7 +3533,7 @@ class UIPAdvisorService:
                         settings.standard_fallback_model,
                     ]
                 )
-                # Guardrail Wajib: KEKALKAN temperature=0.0 untuk semua panggilan Tanya Pakar UIP
+                # Guardrail Wajib: thinking_level terkawal & max_output_tokens=32768 bagi Gemini Helium / Gemini 4
                 ai_json, used_model = self.router._call_gemini_structured_json(
                     model_candidates=model_candidates,
                     input_payload=base_closed_book_prompt,
@@ -3539,7 +3541,8 @@ class UIPAdvisorService:
                     temperature=0.0,
                     prefer_flash=not force_ai,
                     prefer_fast_gc=True,
-                    max_output_tokens=16384,
+                    max_output_tokens=32768,
+                    thinking_level="medium" if force_ai else "low",
                 )
 
                 def _clean_ai_text(val: Any, fallback: str = "") -> str:
@@ -3645,7 +3648,8 @@ class UIPAdvisorService:
                             temperature=0.0,
                             prefer_flash=True,
                             prefer_fast_gc=True,
-                            max_output_tokens=16384,
+                            max_output_tokens=32768,
+                            thinking_level="low",
                         )
                         if retry_json:
                             candidate_patch = _build_ai_patch(retry_json)

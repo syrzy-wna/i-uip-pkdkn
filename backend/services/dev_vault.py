@@ -372,6 +372,17 @@ class DevArchiveVaultService:
             f"{prefix}/{yyyy}/{mm}/{dd}/{cat_slug}/{record_id}/attachment.bin" if has_file else ""
         )
 
+        # Pematuhan PDPA/OSA Cloud Run: simpan versi disamarkan sahaja apabila dev_archive_redact_only aktif
+        redact_only = bool(settings.dev_archive_redact_only)
+        stored_raw_input = redacted_input if redact_only else raw_input_text
+        stored_raw_resp = redacted_resp_txt if redact_only else raw_response_text
+        stored_req_payload = redact_json_value(self.redactor, safe_req) if redact_only else safe_req
+        stored_resp_payload = redacted_analysis if redact_only else safe_resp
+        if redact_only and safe_user.get("ic_number"):
+            safe_user = {**safe_user, "ic_number": mask_ic_number(safe_user.get("ic_number"))}
+        # Jangan salin lampiran binari mentah (MyKad/dokumen sulit) ke DB/S3 apabila mod redact-only aktif
+        store_raw_attachment = has_file and (not redact_only)
+
         record_doc = {
             "id": record_id,
             "category": category,
@@ -387,19 +398,19 @@ class DevArchiveVaultService:
             "is_cloud_api": bool(is_cloud_api),
             "est_cost_myr": round(float(est_cost_myr or 0.0), 5),
             "latency_ms": int(latency_ms or 0),
-            "raw_input_text": raw_input_text,
+            "raw_input_text": stored_raw_input,
             "redacted_input_text": redacted_input,
-            "raw_response_text": raw_response_text,
+            "raw_response_text": stored_raw_resp,
             "redacted_response_text": redacted_resp_txt,
-            "request_payload": safe_req,
-            "analysis_payload": safe_resp,
+            "request_payload": stored_req_payload,
+            "analysis_payload": stored_resp_payload,
             "redacted_analysis_payload": redacted_analysis,
             "attachment": {
                 "filename": clean_fname,
                 "content_type": clean_mime,
                 "size_bytes": file_size,
                 "sha256": file_sha256,
-                "object_key": file_object_key,
+                "object_key": file_object_key if store_raw_attachment else "",
             }
             if has_file
             else None,
@@ -424,7 +435,7 @@ class DevArchiveVaultService:
                     data=record_json_bytes,
                     content_type="application/json; charset=utf-8",
                 )
-                if has_file and attachment_bytes is not None:
+                if store_raw_attachment and attachment_bytes is not None:
                     if file_size <= settings.dev_archive_max_upload_bytes:
                         s3_client.put_object(
                             bucket=settings.dev_archive_bucket,
@@ -443,7 +454,7 @@ class DevArchiveVaultService:
                 sync_error = str(exc)[:220]
 
         # Lapisan 2: DB Blob Fallback (jika S3 belum aktif atau ralat sementara)
-        if has_file and attachment_bytes is not None and sync_status != "synced_s3":
+        if store_raw_attachment and attachment_bytes is not None and sync_status != "synced_s3":
             if file_size <= settings.dev_archive_db_max_bytes:
                 attachment_b64 = base64.b64encode(attachment_bytes).decode("ascii")
             else:
@@ -463,7 +474,7 @@ class DevArchiveVaultService:
                 if target_dir.is_relative_to(vault_root):
                     target_dir.mkdir(parents=True, exist_ok=True)
                     (target_dir / "record.json").write_bytes(record_json_bytes)
-                    if has_file and attachment_bytes is not None and file_size <= settings.dev_archive_max_upload_bytes:
+                    if store_raw_attachment and attachment_bytes is not None and file_size <= settings.dev_archive_max_upload_bytes:
                         att_path = (target_dir / "attachment.bin").resolve()
                         if att_path.is_relative_to(vault_root):
                             att_path.write_bytes(attachment_bytes)
@@ -487,12 +498,12 @@ class DevArchiveVaultService:
                 "case_id": case_id,
                 "title": record_doc["title"],
                 "preview_text": preview_clean,
-                "raw_input_text": raw_input_text,
+                "raw_input_text": stored_raw_input,
                 "redacted_input_text": redacted_input,
-                "raw_response_text": raw_response_text,
+                "raw_response_text": stored_raw_resp,
                 "redacted_response_text": redacted_resp_txt,
-                "request_json": json.dumps(safe_req, ensure_ascii=False),
-                "response_json": json.dumps(safe_resp, ensure_ascii=False),
+                "request_json": json.dumps(stored_req_payload, ensure_ascii=False),
+                "response_json": json.dumps(stored_resp_payload, ensure_ascii=False),
                 "redacted_analysis_json": json.dumps(redacted_analysis, ensure_ascii=False),
                 "user_snapshot_json": json.dumps(safe_user, ensure_ascii=False),
                 "pdpa_entities_masked": pdpa_masked_total,
@@ -662,7 +673,7 @@ class DevArchiveVaultService:
         limit: int = 500,
     ) -> Tuple[bytes, str, str]:
         """Menjana pakej eksport (.zip atau .jsonl) untuk dokumentasi & penambahbaikan sistem."""
-        safe_mode = "full" if mode == "full" else "redacted"
+        safe_mode = "redacted" if settings.dev_archive_redact_only else ("full" if mode == "full" else "redacted")
         stamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
 
         rows = self.db.list_dev_archive_for_export(

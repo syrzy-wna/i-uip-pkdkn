@@ -35381,12 +35381,12 @@
     },
     {
       "id": "qa-pw-c9fce96d29d7",
-      "question": "Apakah seksyen kesalahan, unsur pembuktian wajib, hukuman dan status kompaun bagi kesalahan penjual: menjual atau memberikan produk tembakau, bahan merokok atau produk pengganti tembakau kepada orang belum dewasa (obd < 18 tahun) di bawah Seksyen 13(1) Akta 852?",
+      "question": "Apakah seksyen kesalahan, unsur pembuktian wajib, hukuman dan status kompaun bagi kesalahan penjual: menjual produk tembakau, bahan merokok atau produk pengganti tembakau kepada orang belum dewasa (obd < 18 tahun) di bawah Seksyen 13(1) Akta 852?",
       "akta_group": "Akta 852",
       "akta_disyorkan": "Akta 852",
-      "tajuk_nasihat": "Akta 852 — Seksyen 13(1): Penjual: Menjual atau memberikan produk tembakau, bahan merokok atau produk pengganti tembakau kepada Orang Belum Dewasa (OBD < 18 tahun)",
+      "tajuk_nasihat": "Akta 852 — Seksyen 13(1): Penjual: Menjual produk tembakau, bahan merokok atau produk pengganti tembakau kepada Orang Belum Dewasa (OBD < 18 tahun)",
       "keputusan_tindakan": "BUKA KERTAS SIASATAN (IP) TERUS (Seksyen 13(1) Akta 852 — Tidak Boleh Kompaun)",
-      "alasan_ringkas": "Kesalahan Penjual: Menjual atau memberikan produk tembakau, bahan merokok atau produk pengganti tembakau kepada Orang Belum Dewasa (OBD < 18 tahun) di bawah Seksyen 13(1) Akta 852 (dibaca...",
+      "alasan_ringkas": "Kesalahan Penjual: Menjual produk tembakau, bahan merokok atau produk pengganti tembakau kepada Orang Belum Dewasa (OBD < 18 tahun) di bawah Seksyen 13(1) Akta 852 (dibaca...",
       "seksyen_utama": "Seksyen 13(1) Akta 852 (dibaca bersama Seksyen 49 Akta 852 (jika pertubuhan perbadanan))",
       "sesuai_buka_ip": true,
       "is_ai_answered": true,
@@ -35398,21 +35398,21 @@
       "last_asked_at": "2026-12-02T17:16:03.726100+00:00",
       "source_dataset": "master_offences_matrix",
       "grounding_score": 0.7301,
-      "agent_search_summary": "Berdasarkan peruntukan di bawah Akta Kawalan Produk Merokok Demi Kesihatan Awam 2024 (Akta 852), berikut adalah perincian mengenai kesalahan menjual atau memberikan produk tembakau, bahan merokok atau produk pengganti tembakau kepada orang belum dewasa (OBD):\n\n### 1. Seksyen Kesalahan\nKesalahan ini dilarang di bawah **Seksyen 13(1) Akta 852** yang memperuntukkan bahawa tiada seorang pun boleh menjual apa-apa produk tembakau, bahan merokok atau produk pengganti tembakau, atau mengadakan apa-apa perkhidmatan untuk merokok, kepada orang belum dewasa. [1]\n\n### 2. Unsur Pembuktian Wajib\nBerdasarkan takrifan dan peruntukan dalam Akta 852, unsur-unsur yang wajib dibuktikan bagi kesalahan ini adalah:\n*   **Tindakan Menjual:** Berlakunya aktiviti \"menjual\" atau \"penjualan\" yang merangkumi barter/pertukaran, menawarkan/mencuba untuk menjual, menyebabkan/membenarkan untuk dijual, mendedahkan bagi penjualan, menghantar/mengedar/menyampaikan bagi penjualan, membekalkan untuk upah, atau memiliki barangan tersebut bagi tujuan jualan (termasuk jualan elektronik). [5]\n*   **Jenis Produk:** Produk yang dijual mestilah merupakan **produk tembakau, bahan merokok** (apa-apa bahan/gabungan bahan untuk merokok termasuk nikotin, propylene glycol, glycerol dan triethylene glycol), atau **produk pengganti tembakau**. [1, 5]\n*   **Penerima ialah Orang Belum Dewasa (OBD):** Penerima atau pembeli produk tersebut mestilah seorang individu yang berumur **di bawah lapan belas (18) tahun**. [1, 5]\n\n### 3. Hukuman\nPenalti atau hukuman bagi kesalahan di bawah Seksyen 13(1) adalah berbeza mengikut status pelaku (individu atau pertubuhan perbadanan) seperti yang dinyatakan dalam **Seksyen 13(2)**: [1]\n\n*   **Sekiranya pelaku BUKAN suatu pertubuhan perbadanan (Individu/Penjual biasa):**\n    *   **Kesalahan pertama:** Denda tidak melebihi RM20,000 atau dipenjarakan selama tempoh tidak melebihi 1 tahun, atau kedua-duanya sekali. [1]\n    *   **Kesalahan kedua atau berikutnya:** Denda tidak melebihi RM30,000 atau dipenjarakan selama tempoh tidak melebihi 2 tahun, atau kedua-duanya sekali. [1]\n\n*   **Sekiranya pelaku ADALAH suatu pertubuhan perbadanan:**\n    *   **Kesalahan pertama:** Denda tidak kurang daripada RM20,000 dan tidak melebihi RM100,000 atau dipenjarakan selama tempoh tidak melebihi 2 tahun, atau kedua-duanya sekali. [1]\n    *   **Kesalahan kedua atau berikutnya:** Denda tidak kurang daripada RM50,000 dan tidak melebihi RM300,000 atau dipenjarakan selama tempoh tidak melebihi 3 tahun, atau kedua-duanya sekali. [1]\n\n### 4. Status Kompaun\n*(Nota: Berdasarkan dokumen sumber yang diberikan, tiada sebarang maklumat atau peruntukan khusus mengenai kuasa, kadar, atau status kebolehan kompaun bagi kesalahan di bawah Seksyen 13(1) ini). [1, 2, 3, 4, 5]*",
+      "agent_search_summary": "Berdasarkan peruntukan di bawah Akta Kawalan Produk Merokok Demi Kesihatan Awam 2024 (Akta 852), berikut adalah perincian mengenai kesalahan menjual produk tembakau, bahan merokok atau produk pengganti tembakau kepada orang belum dewasa (OBD):\n\n### 1. Seksyen Kesalahan\nKesalahan ini dilarang di bawah **Seksyen 13(1) Akta 852** yang memperuntukkan bahawa tiada seorang pun boleh menjual apa-apa produk tembakau, bahan merokok atau produk pengganti tembakau, atau mengadakan apa-apa perkhidmatan untuk merokok, kepada orang belum dewasa. [1]\n\n### 2. Unsur Pembuktian Wajib\nBerdasarkan takrifan dan peruntukan dalam Akta 852, unsur-unsur yang wajib dibuktikan bagi kesalahan ini adalah:\n*   **Tindakan Menjual:** Berlakunya aktiviti \"menjual\" atau \"penjualan\" yang merangkumi barter/pertukaran, menawarkan/mencuba untuk menjual, menyebabkan/membenarkan untuk dijual, mendedahkan bagi penjualan, menghantar/mengedar/menyampaikan bagi penjualan, membekalkan untuk upah, atau memiliki barangan tersebut bagi tujuan jualan (termasuk jualan elektronik). [5]\n*   **Jenis Produk:** Produk yang dijual mestilah merupakan **produk tembakau, bahan merokok** (apa-apa bahan/gabungan bahan untuk merokok termasuk nikotin, propylene glycol, glycerol dan triethylene glycol), atau **produk pengganti tembakau**. [1, 5]\n*   **Penerima ialah Orang Belum Dewasa (OBD):** Penerima atau pembeli produk tersebut mestilah seorang individu yang berumur **di bawah lapan belas (18) tahun**. [1, 5]\n\n### 3. Hukuman\nPenalti atau hukuman bagi kesalahan di bawah Seksyen 13(1) adalah berbeza mengikut status pelaku (individu atau pertubuhan perbadanan) seperti yang dinyatakan dalam **Seksyen 13(2)**: [1]\n\n*   **Sekiranya pelaku BUKAN suatu pertubuhan perbadanan (Individu/Penjual biasa):**\n    *   **Kesalahan pertama:** Denda tidak melebihi RM20,000 atau dipenjarakan selama tempoh tidak melebihi 1 tahun, atau kedua-duanya sekali. [1]\n    *   **Kesalahan kedua atau berikutnya:** Denda tidak melebihi RM30,000 atau dipenjarakan selama tempoh tidak melebihi 2 tahun, atau kedua-duanya sekali. [1]\n\n*   **Sekiranya pelaku ADALAH suatu pertubuhan perbadanan:**\n    *   **Kesalahan pertama:** Denda tidak kurang daripada RM20,000 dan tidak melebihi RM100,000 atau dipenjarakan selama tempoh tidak melebihi 2 tahun, atau kedua-duanya sekali. [1]\n    *   **Kesalahan kedua atau berikutnya:** Denda tidak kurang daripada RM50,000 dan tidak melebihi RM300,000 atau dipenjarakan selama tempoh tidak melebihi 3 tahun, atau kedua-duanya sekali. [1]\n\n### 4. Status Kompaun\n*(Nota: Berdasarkan dokumen sumber yang diberikan, tiada sebarang maklumat atau peruntukan khusus mengenai kuasa, kadar, atau status kebolehan kompaun bagi kesalahan di bawah Seksyen 13(1) ini). [1, 2, 3, 4, 5]*",
       "answer": {
         "scenario_id": "MATRIX_AKTA_852_S13_1",
         "status_kesalahan": "ADA_KESALAHAN",
         "akta_disyorkan": "Akta 852",
-        "tajuk_nasihat": "Akta 852 — Seksyen 13(1): Penjual: Menjual atau memberikan produk tembakau, bahan merokok atau produk pengganti tembakau kepada Orang Belum Dewasa (OBD < 18 tahun)",
+        "tajuk_nasihat": "Akta 852 — Seksyen 13(1): Penjual: Menjual produk tembakau, bahan merokok atau produk pengganti tembakau kepada Orang Belum Dewasa (OBD < 18 tahun)",
         "ringkasan_keputusan": "BUKA KERTAS SIASATAN (IP) TERUS (Seksyen 13(1) Akta 852 — Tidak Boleh Kompaun)",
         "keputusan_tindakan": "BUKA KERTAS SIASATAN (IP) TERUS (Seksyen 13(1) Akta 852 — Tidak Boleh Kompaun)",
         "sesuai_buka_ip": true,
-        "alasan_keputusan": "Kesalahan Penjual: Menjual atau memberikan produk tembakau, bahan merokok atau produk pengganti tembakau kepada Orang Belum Dewasa (OBD < 18 tahun) di bawah Seksyen 13(1) Akta 852 (dibaca bersama Seksyen 49 Akta 852 (jika pertubuhan perbadanan)). Penalti di bawah Seksyen 13(2)(a) [Bukan Pertubuhan Perbadanan] / Seksyen 13(2)(b) [Pertubuhan Perbadanan] Akta 852: Bukan Pertubuhan Perbadanan: Denda tidak melebihi RM20,000 atau penjara tidak melebihi 1 tahun | Pertubuhan Perbadanan: Denda RM20,000 hingga RM100,000 atau penjara tidak melebihi 2 tahun. Status kompaun: TIDAK — WAJIB BUKA IP (TIDAK BOLEH KOMPAUN (S.13(1) tiada dalam Jadual Pertama P.U.(A) 259/2024) — Wajib Buka IP Terus untuk pendakwaan mahkamah). Keperluan khas: Bukti rasmi umur OBD < 18 tahun (MyKad / Sijil Lahir / JPN); Borang Senarai Benda Disita Seksyen 36 Akta 852.",
+        "alasan_keputusan": "Kesalahan Penjual: Menjual produk tembakau, bahan merokok atau produk pengganti tembakau kepada Orang Belum Dewasa (OBD < 18 tahun) di bawah Seksyen 13(1) Akta 852 (dibaca bersama Seksyen 49 Akta 852 (jika pertubuhan perbadanan)). Penalti di bawah Seksyen 13(2)(a) [Bukan Pertubuhan Perbadanan] / Seksyen 13(2)(b) [Pertubuhan Perbadanan] Akta 852: Bukan Pertubuhan Perbadanan: Denda tidak melebihi RM20,000 atau penjara tidak melebihi 1 tahun | Pertubuhan Perbadanan: Denda RM20,000 hingga RM100,000 atau penjara tidak melebihi 2 tahun. Status kompaun: TIDAK — WAJIB BUKA IP (TIDAK BOLEH KOMPAUN (S.13(1) tiada dalam Jadual Pertama P.U.(A) 259/2024) — Wajib Buka IP Terus untuk pendakwaan mahkamah). Keperluan khas: Bukti rasmi umur OBD < 18 tahun (MyKad / Sijil Lahir / JPN); Borang Senarai Benda Disita Seksyen 36 Akta 852.",
         "sebab_tidak_menyalahi": "",
         "langkah_susulan_ppkp": [],
         "cadangan_pertuduhan": [
           {
-            "perihal": "Penjual: Menjual atau memberikan produk tembakau, bahan merokok atau produk pengganti tembakau kepada Orang Belum Dewasa (OBD < 18 tahun)",
+            "perihal": "Penjual: Menjual produk tembakau, bahan merokok atau produk pengganti tembakau kepada Orang Belum Dewasa (OBD < 18 tahun)",
             "seksyen_kesalahan": "Seksyen 13(1) Akta 852 (dibaca bersama Seksyen 49 Akta 852 (jika pertubuhan perbadanan))",
             "seksyen_hukuman": "Seksyen 13(2)(a) [Bukan Pertubuhan Perbadanan] / Seksyen 13(2)(b) [Pertubuhan Perbadanan] Akta 852 Akta 852",
             "hukuman_maksimum": "Bukan Pertubuhan Perbadanan: Denda tidak melebihi RM20,000 atau penjara tidak melebihi 1 tahun | Pertubuhan Perbadanan: Denda RM20,000 hingga RM100,000 atau penjara tidak melebihi 2 tahun.",
@@ -35420,7 +35420,7 @@
           }
         ],
         "sop_lapangan": [
-          "Unsur 1: OKT menjual atau memberikan apa-apa produk tembakau, bahan merokok atau produk pengganti tembakau. (Bukti: Saksi transaksi jualan (PPKP atau rakaman S.112 OBD), resit bayaran/QR, atau rakaman CCTV + produk yang disita melalui Borang S.36.)",
+          "Unsur 1: OKT menjual apa-apa produk tembakau, bahan merokok atau produk pengganti tembakau. (Bukti: Saksi transaksi jualan (PPKP atau rakaman S.112 OBD), resit bayaran/QR, atau rakaman CCTV + produk yang disita melalui Borang S.36.)",
           "Unsur 2: Penerima/pembeli produk tersebut ialah seorang Orang Belum Dewasa (berumur di bawah 18 tahun pada tarikh kejadian). (Bukti: Salinan MyKad / Sijil Kelahiran / Pengesahan JPN pembeli yang membuktikan tarikh lahir belum mencapai umur 18 tahun pada tarikh kejadian.)"
         ],
         "eksibit_wajib": [
@@ -35448,7 +35448,7 @@
             "akta_code": "Akta 852",
             "akta_title": "Akta 852",
             "section": "Seksyen 13(1) Akta 852 (dibaca bersama Seksyen 49 Akta 852 (jika pertubuhan perbadanan))",
-            "text": "Seksyen 13(1) Akta 852 (dibaca bersama Seksyen 49 Akta 852 (jika pertubuhan perbadanan)): Penjual: Menjual atau memberikan produk tembakau, bahan merokok atau produk pengganti tembakau kepada Orang Belum Dewasa (OBD < 18 tahun). Penalti (Seksyen 13(2)(a) [Bukan Pertubuhan Perbadanan] / Seksyen 13(2)(b) [Pertubuhan Perbadanan] Akta 852): Bukan Pertubuhan Perbadanan: Denda tidak melebihi RM20,000 atau penjara tidak melebihi 1 tahun | Pertubuhan Perbadanan: Denda RM20,000 hingga RM100,000 atau penjara tidak melebihi 2 tahun.. Kompaun: TIDAK — WAJIB BUKA IP (TIDAK BOLEH KOMPAUN (S.13(1) tiada dalam Jadual Pertama P.U.(A) 259/2024) — Wajib Buka IP Terus untuk pendakwaan mahkamah).",
+            "text": "Seksyen 13(1) Akta 852 (dibaca bersama Seksyen 49 Akta 852 (jika pertubuhan perbadanan)): Penjual: Menjual produk tembakau, bahan merokok atau produk pengganti tembakau kepada Orang Belum Dewasa (OBD < 18 tahun). Penalti (Seksyen 13(2)(a) [Bukan Pertubuhan Perbadanan] / Seksyen 13(2)(b) [Pertubuhan Perbadanan] Akta 852): Bukan Pertubuhan Perbadanan: Denda tidak melebihi RM20,000 atau penjara tidak melebihi 1 tahun | Pertubuhan Perbadanan: Denda RM20,000 hingga RM100,000 atau penjara tidak melebihi 2 tahun.. Kompaun: TIDAK — WAJIB BUKA IP (TIDAK BOLEH KOMPAUN (S.13(1) tiada dalam Jadual Pertama P.U.(A) 259/2024) — Wajib Buka IP Terus untuk pendakwaan mahkamah).",
             "score": 0.7301,
             "verbatim": false
           },
@@ -35458,7 +35458,7 @@
             "akta_code": "Akta 852",
             "akta_title": "Akta 852",
             "section": "Seksyen 13(1) Akta 852 (dibaca bersama Seksyen 49 Akta 852 (jika pertubuhan perbadanan))",
-            "text": "Unsur 1: OKT menjual atau memberikan apa-apa produk tembakau, bahan merokok atau produk pengganti tembakau. (Bukti: Saksi transaksi jualan (PPKP atau rakaman S.112 OBD), resit bayaran/QR, atau rakaman CCTV + produk yang disita melalui Borang S.36.)",
+            "text": "Unsur 1: OKT menjual apa-apa produk tembakau, bahan merokok atau produk pengganti tembakau. (Bukti: Saksi transaksi jualan (PPKP atau rakaman S.112 OBD), resit bayaran/QR, atau rakaman CCTV + produk yang disita melalui Borang S.36.)",
             "score": 0.7301,
             "verbatim": false
           },
@@ -35540,7 +35540,7 @@
             }
           }
         ],
-        "agent_search_summary": "Berdasarkan peruntukan di bawah Akta Kawalan Produk Merokok Demi Kesihatan Awam 2024 (Akta 852), berikut adalah perincian mengenai kesalahan menjual atau memberikan produk tembakau, bahan merokok atau produk pengganti tembakau kepada orang belum dewasa (OBD):\n\n### 1. Seksyen Kesalahan\nKesalahan ini dilarang di bawah **Seksyen 13(1) Akta 852** yang memperuntukkan bahawa tiada seorang pun boleh menjual apa-apa produk tembakau, bahan merokok atau produk pengganti tembakau, atau mengadakan apa-apa perkhidmatan untuk merokok, kepada orang belum dewasa. [1]\n\n### 2. Unsur Pembuktian Wajib\nBerdasarkan takrifan dan peruntukan dalam Akta 852, unsur-unsur yang wajib dibuktikan bagi kesalahan ini adalah:\n*   **Tindakan Menjual:** Berlakunya aktiviti \"menjual\" atau \"penjualan\" yang merangkumi barter/pertukaran, menawarkan/mencuba untuk menjual, menyebabkan/membenarkan untuk dijual, mendedahkan bagi penjualan, menghantar/mengedar/menyampaikan bagi penjualan, membekalkan untuk upah, atau memiliki barangan tersebut bagi tujuan jualan (termasuk jualan elektronik). [5]\n*   **Jenis Produk:** Produk yang dijual mestilah merupakan **produk tembakau, bahan merokok** (apa-apa bahan/gabungan bahan untuk merokok termasuk nikotin, propylene glycol, glycerol dan triethylene glycol), atau **produk pengganti tembakau**. [1, 5]\n*   **Penerima ialah Orang Belum Dewasa (OBD):** Penerima atau pembeli produk tersebut mestilah seorang individu yang berumur **di bawah lapan belas (18) tahun**. [1, 5]\n\n### 3. Hukuman\nPenalti atau hukuman bagi kesalahan di bawah Seksyen 13(1) adalah berbeza mengikut status pelaku (individu atau pertubuhan perbadanan) seperti yang dinyatakan dalam **Seksyen 13(2)**: [1]\n\n*   **Sekiranya pelaku BUKAN suatu pertubuhan perbadanan (Individu/Penjual biasa):**\n    *   **Kesalahan pertama:** Denda tidak melebihi RM20,000 atau dipenjarakan selama tempoh tidak melebihi 1 tahun, atau kedua-duanya sekali. [1]\n    *   **Kesalahan kedua atau berikutnya:** Denda tidak melebihi RM30,000 atau dipenjarakan selama tempoh tidak melebihi 2 tahun, atau kedua-duanya sekali. [1]\n\n*   **Sekiranya pelaku ADALAH suatu pertubuhan perbadanan:**\n    *   **Kesalahan pertama:** Denda tidak kurang daripada RM20,000 dan tidak melebihi RM100,000 atau dipenjarakan selama tempoh tidak melebihi 2 tahun, atau kedua-duanya sekali. [1]\n    *   **Kesalahan kedua atau berikutnya:** Denda tidak kurang daripada RM50,000 dan tidak melebihi RM300,000 atau dipenjarakan selama tempoh tidak melebihi 3 tahun, atau kedua-duanya sekali. [1]\n\n### 4. Status Kompaun\n*(Nota: Berdasarkan dokumen sumber yang diberikan, tiada sebarang maklumat atau peruntukan khusus mengenai kuasa, kadar, atau status kebolehan kompaun bagi kesalahan di bawah Seksyen 13(1) ini). [1, 2, 3, 4, 5]*",
+        "agent_search_summary": "Berdasarkan peruntukan di bawah Akta Kawalan Produk Merokok Demi Kesihatan Awam 2024 (Akta 852), berikut adalah perincian mengenai kesalahan menjual produk tembakau, bahan merokok atau produk pengganti tembakau kepada orang belum dewasa (OBD):\n\n### 1. Seksyen Kesalahan\nKesalahan ini dilarang di bawah **Seksyen 13(1) Akta 852** yang memperuntukkan bahawa tiada seorang pun boleh menjual apa-apa produk tembakau, bahan merokok atau produk pengganti tembakau, atau mengadakan apa-apa perkhidmatan untuk merokok, kepada orang belum dewasa. [1]\n\n### 2. Unsur Pembuktian Wajib\nBerdasarkan takrifan dan peruntukan dalam Akta 852, unsur-unsur yang wajib dibuktikan bagi kesalahan ini adalah:\n*   **Tindakan Menjual:** Berlakunya aktiviti \"menjual\" atau \"penjualan\" yang merangkumi barter/pertukaran, menawarkan/mencuba untuk menjual, menyebabkan/membenarkan untuk dijual, mendedahkan bagi penjualan, menghantar/mengedar/menyampaikan bagi penjualan, membekalkan untuk upah, atau memiliki barangan tersebut bagi tujuan jualan (termasuk jualan elektronik). [5]\n*   **Jenis Produk:** Produk yang dijual mestilah merupakan **produk tembakau, bahan merokok** (apa-apa bahan/gabungan bahan untuk merokok termasuk nikotin, propylene glycol, glycerol dan triethylene glycol), atau **produk pengganti tembakau**. [1, 5]\n*   **Penerima ialah Orang Belum Dewasa (OBD):** Penerima atau pembeli produk tersebut mestilah seorang individu yang berumur **di bawah lapan belas (18) tahun**. [1, 5]\n\n### 3. Hukuman\nPenalti atau hukuman bagi kesalahan di bawah Seksyen 13(1) adalah berbeza mengikut status pelaku (individu atau pertubuhan perbadanan) seperti yang dinyatakan dalam **Seksyen 13(2)**: [1]\n\n*   **Sekiranya pelaku BUKAN suatu pertubuhan perbadanan (Individu/Penjual biasa):**\n    *   **Kesalahan pertama:** Denda tidak melebihi RM20,000 atau dipenjarakan selama tempoh tidak melebihi 1 tahun, atau kedua-duanya sekali. [1]\n    *   **Kesalahan kedua atau berikutnya:** Denda tidak melebihi RM30,000 atau dipenjarakan selama tempoh tidak melebihi 2 tahun, atau kedua-duanya sekali. [1]\n\n*   **Sekiranya pelaku ADALAH suatu pertubuhan perbadanan:**\n    *   **Kesalahan pertama:** Denda tidak kurang daripada RM20,000 dan tidak melebihi RM100,000 atau dipenjarakan selama tempoh tidak melebihi 2 tahun, atau kedua-duanya sekali. [1]\n    *   **Kesalahan kedua atau berikutnya:** Denda tidak kurang daripada RM50,000 dan tidak melebihi RM300,000 atau dipenjarakan selama tempoh tidak melebihi 3 tahun, atau kedua-duanya sekali. [1]\n\n### 4. Status Kompaun\n*(Nota: Berdasarkan dokumen sumber yang diberikan, tiada sebarang maklumat atau peruntukan khusus mengenai kuasa, kadar, atau status kebolehan kompaun bagi kesalahan di bawah Seksyen 13(1) ini). [1, 2, 3, 4, 5]*",
         "agent_search_grounding": {
           "enabled": true,
           "fallback_used": false,
@@ -35550,7 +35550,7 @@
           "status": "LULUS",
           "claims": [
             {
-              "claim_text": "Berdasarkan peruntukan di bawah Akta Kawalan Produk Merokok Demi Kesihatan Awam 2024 (Akta 852), berikut adalah perincian mengenai kesalahan menjual atau memberikan produk tembakau, bahan merokok atau produk pengganti tembakau kepada orang belum dewasa (OBD):",
+              "claim_text": "Berdasarkan peruntukan di bawah Akta Kawalan Produk Merokok Demi Kesihatan Awam 2024 (Akta 852), berikut adalah perincian mengenai kesalahan menjual produk tembakau, bahan merokok atau produk pengganti tembakau kepada orang belum dewasa (OBD):",
               "supported": true,
               "citation_indices": [],
               "start_pos": 0,
@@ -61468,7 +61468,7 @@
       "akta_disyorkan": "Akta 852",
       "tajuk_nasihat": "Pameran Produk Dalam Kedai Khas (Specialty Shop) — Pengecualian Peraturan 6 P.U. (A) 260/2024",
       "keputusan_tindakan": "TIADA KESALAHAN PAMERAN S.10(1) — Terkecuali Di Bawah Peraturan 6 P.U. (A) 260/2024 (Semak Iklan S.7 & Tanda Amaran)",
-      "alasan_ringkas": "TIDAK melakukan kesalahan pameran terbuka Seksyen 10(1) jika premis memenuhi sepenuhnya kriteria 'kedai khas' di bawah Peraturan 6(2)/(3) P.U. (A) 260/2024, iaitu produk tidak boleh dilihat dari luar kedai khas dan hanya menjual produk tembakau/pengganti tembakau kepada orang dewasa sahaja (OBD dilarang masuk). Namun begitu, pemilik kedai khas masih tertakluk kepada larangan iklan/promosi/tajaan (Seksyen 7 dan 9 Akta 852), larangan jualan kepada OBD (Seksyen 13(1)), keperluan pendaftaran produk (Seksyen 3), serta pameran papan tanda amaran jualan di kaunter (Peraturan 7 P.U. (A) 260/2024).",
+      "alasan_ringkas": "TIDAK melakukan kesalahan pameran terbuka Seksyen 10(1) jika premis memenuhi sepenuhnya kriteria 'kedai khas' di bawah Peraturan 6(2) P.U. (A) 260/2024, iaitu produk tidak boleh dilihat dari luar kedai khas dan hanya menjual produk tembakau/pengganti tembakau kepada orang dewasa sahaja (OBD dilarang masuk). Namun begitu, pemilik kedai khas masih tertakluk kepada larangan iklan/promosi/tajaan (Seksyen 7 dan 9 Akta 852), larangan jualan kepada OBD (Seksyen 13(1)), keperluan pendaftaran produk (Seksyen 3), serta pameran papan tanda amaran jualan di kaunter (Peraturan 7 P.U. (A) 260/2024).",
       "seksyen_utama": "Seksyen 10(1) Akta 852 & Peraturan 6 P.U. (A) 260/2024",
       "sesuai_buka_ip": false,
       "is_ai_answered": true,
@@ -61480,14 +61480,14 @@
       "last_asked_at": "2026-12-13T12:04:21.755794+00:00",
       "source_dataset": "curated_field_qa_v2",
       "grounding_score": 0.92,
-      "agent_search_summary": "TIDAK melakukan kesalahan pameran terbuka Seksyen 10(1) jika premis memenuhi sepenuhnya kriteria 'kedai khas' di bawah Peraturan 6(2)/(3) P.U. (A) 260/2024, iaitu produk tidak boleh dilihat dari luar kedai khas dan hanya menjual produk tembakau/pengganti tembakau kepada orang dewasa sahaja (OBD dilarang masuk). Namun begitu, pemilik kedai khas masih tertakluk kepada larangan iklan/promosi/tajaan (Seksyen 7 dan 9 Akta 852), larangan jualan kepada OBD (Seksyen 13(1)), keperluan pendaftaran produk (Seksyen 3), serta pameran papan tanda amaran jualan di kaunter (Peraturan 7 P.U. (A) 260/2024).",
+      "agent_search_summary": "TIDAK melakukan kesalahan pameran terbuka Seksyen 10(1) jika premis memenuhi sepenuhnya kriteria 'kedai khas' di bawah Peraturan 6(2) P.U. (A) 260/2024, iaitu produk tidak boleh dilihat dari luar kedai khas dan hanya menjual produk tembakau/pengganti tembakau kepada orang dewasa sahaja (OBD dilarang masuk). Namun begitu, pemilik kedai khas masih tertakluk kepada larangan iklan/promosi/tajaan (Seksyen 7 dan 9 Akta 852), larangan jualan kepada OBD (Seksyen 13(1)), keperluan pendaftaran produk (Seksyen 3), serta pameran papan tanda amaran jualan di kaunter (Peraturan 7 P.U. (A) 260/2024).",
       "answer": {
         "scenario_id": "curated_field_qa_v2",
         "akta_disyorkan": "Akta 852",
         "tajuk_nasihat": "Pameran Produk Dalam Kedai Khas (Specialty Shop) — Pengecualian Peraturan 6 P.U. (A) 260/2024",
         "keputusan_tindakan": "TIADA KESALAHAN PAMERAN S.10(1) — Terkecuali Di Bawah Peraturan 6 P.U. (A) 260/2024 (Semak Iklan S.7 & Tanda Amaran)",
         "ringkasan_keputusan": "TIADA KESALAHAN PAMERAN S.10(1) — Terkecuali Di Bawah Peraturan 6 P.U. (A) 260/2024 (Semak Iklan S.7 & Tanda Amaran)",
-        "alasan_keputusan": "TIDAK melakukan kesalahan pameran terbuka Seksyen 10(1) jika premis memenuhi sepenuhnya kriteria 'kedai khas' di bawah Peraturan 6(2)/(3) P.U. (A) 260/2024, iaitu produk tidak boleh dilihat dari luar kedai khas dan hanya menjual produk tembakau/pengganti tembakau kepada orang dewasa sahaja (OBD dilarang masuk). Namun begitu, pemilik kedai khas masih tertakluk kepada larangan iklan/promosi/tajaan (Seksyen 7 dan 9 Akta 852), larangan jualan kepada OBD (Seksyen 13(1)), keperluan pendaftaran produk (Seksyen 3), serta pameran papan tanda amaran jualan di kaunter (Peraturan 7 P.U. (A) 260/2024).",
+        "alasan_keputusan": "TIDAK melakukan kesalahan pameran terbuka Seksyen 10(1) jika premis memenuhi sepenuhnya kriteria 'kedai khas' di bawah Peraturan 6(2) P.U. (A) 260/2024, iaitu produk tidak boleh dilihat dari luar kedai khas dan hanya menjual produk tembakau/pengganti tembakau kepada orang dewasa sahaja (OBD dilarang masuk). Namun begitu, pemilik kedai khas masih tertakluk kepada larangan iklan/promosi/tajaan (Seksyen 7 dan 9 Akta 852), larangan jualan kepada OBD (Seksyen 13(1)), keperluan pendaftaran produk (Seksyen 3), serta pameran papan tanda amaran jualan di kaunter (Peraturan 7 P.U. (A) 260/2024).",
         "sesuai_buka_ip": false,
         "punca_kuasa": {
           "akta": "Akta 852",
@@ -62551,7 +62551,7 @@
       "akta_disyorkan": "Akta 342",
       "tajuk_nasihat": "Pesakit Tibi Smear Positif Cicir Rawatan / Lari Wad — S.15(1) & S.22(b) Akta 342",
       "keputusan_tindakan": "BUKA KERTAS SIASATAN (IP) TERUS — Seksyen 22(b) Akta 342 (Hukuman Pindaan Akta A1742, Dapatkan Waran/TPR)",
-      "alasan_ringkas": "WAJIB membuka Kertas Siasatan (IP) terus di bawah Seksyen 22(b) Akta Pencegahan dan Pengawalan Penyakit Berjangkit 1988 [Akta 342] kerana mengingkari perintah/arahan sah pegawai diberi kuasa di bawah Seksyen 15(1) Akta 342 (TBIS 20C & Notis Arahan Rawatan P4, TBIS 10D). Mengikut dasar UIP/TBIS KKM demi mencegah penularan tibi rintang ubat, kes pesakit Tibi cicir rawatan lazimnya dibawa terus ke mahkamah tanpa tawaran kompaun. Di bawah pindaan Akta A1742 (berkuat kuasa 1 Mei 2025), denda am Seksyen 24(a) ialah maksimum RM100,000 atau penjara 7 tahun (bukan lagi RM1,000 lama).",
+      "alasan_ringkas": "WAJIB membuka Kertas Siasatan (IP) terus di bawah Seksyen 22(b) Akta Pencegahan dan Pengawalan Penyakit Berjangkit 1988 [Akta 342] kerana mengingkari perintah/arahan sah pegawai diberi kuasa di bawah Seksyen 15(1) Akta 342 (TBIS 20C & Notis Arahan Rawatan P4, TBIS 10D). Mengikut dasar UIP/TBIS KKM demi mencegah penularan tibi rintang ubat, kes pesakit Tibi cicir rawatan lazimnya dibawa terus ke mahkamah tanpa tawaran kompaun. Di bawah pindaan Akta A1742 (berkuat kuasa 1 Mei 2025), penalti Seksyen 24(a) (individu) ialah maksimum RM10,000 atau penjara maksimum 2 tahun atau kedua-duanya; Seksyen 24(b) (pertubuhan perbadanan) ialah maksimum RM100,000.",
       "seksyen_utama": "Seksyen 22(b) dibaca bersama Seksyen 15(1) Akta 342 [APPPB 1988]",
       "sesuai_buka_ip": true,
       "is_ai_answered": true,
@@ -62563,20 +62563,20 @@
       "last_asked_at": "2026-12-13T12:04:21.758671+00:00",
       "source_dataset": "curated_field_qa_v2",
       "grounding_score": 0.92,
-      "agent_search_summary": "WAJIB membuka Kertas Siasatan (IP) terus di bawah Seksyen 22(b) Akta Pencegahan dan Pengawalan Penyakit Berjangkit 1988 [Akta 342] kerana mengingkari perintah/arahan sah pegawai diberi kuasa di bawah Seksyen 15(1) Akta 342 (TBIS 20C & Notis Arahan Rawatan P4, TBIS 10D). Mengikut dasar UIP/TBIS KKM demi mencegah penularan tibi rintang ubat, kes pesakit Tibi cicir rawatan lazimnya dibawa terus ke mahkamah tanpa tawaran kompaun. Di bawah pindaan Akta A1742 (berkuat kuasa 1 Mei 2025), denda am Seksyen 24(a) ialah maksimum RM100,000 atau penjara 7 tahun (bukan lagi RM1,000 lama).",
+      "agent_search_summary": "WAJIB membuka Kertas Siasatan (IP) terus di bawah Seksyen 22(b) Akta Pencegahan dan Pengawalan Penyakit Berjangkit 1988 [Akta 342] kerana mengingkari perintah/arahan sah pegawai diberi kuasa di bawah Seksyen 15(1) Akta 342 (TBIS 20C & Notis Arahan Rawatan P4, TBIS 10D). Mengikut dasar UIP/TBIS KKM demi mencegah penularan tibi rintang ubat, kes pesakit Tibi cicir rawatan lazimnya dibawa terus ke mahkamah tanpa tawaran kompaun. Di bawah pindaan Akta A1742 (berkuat kuasa 1 Mei 2025), penalti Seksyen 24(a) (individu) ialah maksimum RM10,000 atau penjara maksimum 2 tahun atau kedua-duanya; Seksyen 24(b) (pertubuhan perbadanan) ialah maksimum RM100,000.",
       "answer": {
         "scenario_id": "curated_field_qa_v2",
         "akta_disyorkan": "Akta 342",
         "tajuk_nasihat": "Pesakit Tibi Smear Positif Cicir Rawatan / Lari Wad — S.15(1) & S.22(b) Akta 342",
         "keputusan_tindakan": "BUKA KERTAS SIASATAN (IP) TERUS — Seksyen 22(b) Akta 342 (Hukuman Pindaan Akta A1742, Dapatkan Waran/TPR)",
         "ringkasan_keputusan": "BUKA KERTAS SIASATAN (IP) TERUS — Seksyen 22(b) Akta 342 (Hukuman Pindaan Akta A1742, Dapatkan Waran/TPR)",
-        "alasan_keputusan": "WAJIB membuka Kertas Siasatan (IP) terus di bawah Seksyen 22(b) Akta Pencegahan dan Pengawalan Penyakit Berjangkit 1988 [Akta 342] kerana mengingkari perintah/arahan sah pegawai diberi kuasa di bawah Seksyen 15(1) Akta 342 (TBIS 20C & Notis Arahan Rawatan P4, TBIS 10D). Mengikut dasar UIP/TBIS KKM demi mencegah penularan tibi rintang ubat, kes pesakit Tibi cicir rawatan lazimnya dibawa terus ke mahkamah tanpa tawaran kompaun. Di bawah pindaan Akta A1742 (berkuat kuasa 1 Mei 2025), denda am Seksyen 24(a) ialah maksimum RM100,000 atau penjara 7 tahun (bukan lagi RM1,000 lama).",
+        "alasan_keputusan": "WAJIB membuka Kertas Siasatan (IP) terus di bawah Seksyen 22(b) Akta Pencegahan dan Pengawalan Penyakit Berjangkit 1988 [Akta 342] kerana mengingkari perintah/arahan sah pegawai diberi kuasa di bawah Seksyen 15(1) Akta 342 (TBIS 20C & Notis Arahan Rawatan P4, TBIS 10D). Mengikut dasar UIP/TBIS KKM demi mencegah penularan tibi rintang ubat, kes pesakit Tibi cicir rawatan lazimnya dibawa terus ke mahkamah tanpa tawaran kompaun. Di bawah pindaan Akta A1742 (berkuat kuasa 1 Mei 2025), penalti Seksyen 24(a) (individu) ialah maksimum RM10,000 atau penjara maksimum 2 tahun atau kedua-duanya; Seksyen 24(b) (pertubuhan perbadanan) ialah maksimum RM100,000.",
         "sesuai_buka_ip": true,
         "punca_kuasa": {
           "akta": "Akta 342",
           "seksyen_kesalahan": "Seksyen 22(b) dibaca bersama Seksyen 15(1) Akta 342 [APPPB 1988]",
           "seksyen_hukuman": "Seksyen 24(a) Akta 342 (Pindaan Akta A1742)",
-          "had_hukuman": "Denda tidak melebihi RM100,000 atau penjara tidak melebihi 7 tahun atau kedua-duanya",
+          "had_hukuman": "Individu [S.24(a)]: Denda tidak melebihi RM10,000 atau penjara tidak melebihi 2 tahun atau kedua-duanya | Pertubuhan Perbadanan [S.24(b)]: Denda tidak melebihi RM100,000",
           "status_kompaun": "Buka IP Terus demi keselamatan awam (jika dikompaun S.25 Akta 342 mengikut P.U. (A) 139/2025: maks RM5,000 individu, izin PP)",
           "boleh_kompaun_flag": false,
           "rujukan_sop": "UIP-APPPB-06-20 (PINDAAN 2024)"
@@ -62586,7 +62586,7 @@
             "akta": "Akta 342",
             "seksyen_kesalahan": "Seksyen 22(b) dibaca bersama Seksyen 15(1) Akta 342 [APPPB 1988]",
             "seksyen_hukuman": "Seksyen 24(a) Akta 342 (Pindaan Akta A1742)",
-            "hukuman_maksimum": "Denda tidak melebihi RM100,000 atau penjara tidak melebihi 7 tahun atau kedua-duanya",
+            "hukuman_maksimum": "Individu [S.24(a)]: Denda tidak melebihi RM10,000 atau penjara tidak melebihi 2 tahun atau kedua-duanya | Pertubuhan Perbadanan [S.24(b)]: Denda tidak melebihi RM100,000",
             "boleh_kompaun": "Buka IP Terus demi keselamatan awam (jika dikompaun S.25 Akta 342 mengikut P.U. (A) 139/2025: maks RM5,000 individu, izin PP)"
           }
         ],
@@ -62708,7 +62708,7 @@
           "akta": "Akta 342",
           "seksyen_kesalahan": "Seksyen 22(c), 22(d) & Seksyen 25 Akta 342 [Pindaan Akta A1742 & Jadual P.U. (A) 139/2025]",
           "seksyen_hukuman": "Seksyen 24(a) Akta 342",
-          "had_hukuman": "Denda RM100,000 / penjara 7 tahun | Kompaun S.25: maks RM5,000 (individu/ROB) atau RM50,000 (perbadanan)",
+          "had_hukuman": "Individu [S.24(a)]: Denda maks RM10,000 / penjara maks 2 tahun | Pertubuhan Perbadanan [S.24(b)]: Denda maks RM100,000 | Kompaun S.25: maks RM5,000 (individu/ROB) atau RM50,000 (perbadanan)",
           "status_kompaun": "Boleh kompaun Akta 342 [P.U. (A) 139/2025] — 14 hari (had RM5,000 untuk individu/ROB kod 03)",
           "boleh_kompaun_flag": true,
           "rujukan_sop": "UIP-APPPB-06-20 (PINDAAN 2024)"
@@ -62718,7 +62718,7 @@
             "akta": "Akta 342",
             "seksyen_kesalahan": "Seksyen 22(c), 22(d) & Seksyen 25 Akta 342 [Pindaan Akta A1742 & Jadual P.U. (A) 139/2025]",
             "seksyen_hukuman": "Seksyen 24(a) Akta 342",
-            "hukuman_maksimum": "Denda RM100,000 / penjara 7 tahun | Kompaun S.25: maks RM5,000 (individu/ROB) atau RM50,000 (perbadanan)",
+            "hukuman_maksimum": "Individu [S.24(a)]: Denda maks RM10,000 / penjara maks 2 tahun | Pertubuhan Perbadanan [S.24(b)]: Denda maks RM100,000 | Kompaun S.25: maks RM5,000 (individu/ROB) atau RM50,000 (perbadanan)",
             "boleh_kompaun": "Boleh kompaun Akta 342 [P.U. (A) 139/2025] — 14 hari (had RM5,000 untuk individu/ROB kod 03)"
           }
         ],
@@ -63313,7 +63313,7 @@
       "akta_disyorkan": "Akta 342",
       "tajuk_nasihat": "Taska Ingkar Perintah Tutup HFMD S.18(1)(d) — Kesalahan Seksyen 22(b) Akta 342",
       "keputusan_tindakan": "BUKA KERTAS SIASATAN (IP) TERUS — Seksyen 22(b) Akta 342 (Hukuman Pindaan Akta A1742)",
-      "alasan_ringkas": "WAJIB membuka Kertas Siasatan (IP) terus di bawah Seksyen 22(b) Akta 342 kerana mengingkari perintah sah penutupan premis Seksyen 18(1)(d). Di bawah pindaan Akta A1742, penalti S.24(a) ialah sehingga RM100,000 atau penjara 7 tahun. Dokumentasikan notis perintah tutup asal yang bertandatangan terima, gambar kanak-kanak masih hadir di taska bersama Sijil S.90A(2) serta rakaman S.112 ibu bapa.",
+      "alasan_ringkas": "WAJIB membuka Kertas Siasatan (IP) terus di bawah Seksyen 22(b) Akta 342 kerana mengingkari perintah sah penutupan premis Seksyen 18(1)(d). Di bawah pindaan Akta A1742, penalti S.24(a) (individu) ialah sehingga RM10,000 atau penjara sehingga 2 tahun atau kedua-duanya; S.24(b) (pertubuhan perbadanan) sehingga RM100,000. Dokumentasikan notis perintah tutup asal yang bertandatangan terima, gambar kanak-kanak masih hadir di taska bersama Sijil S.90A(2) serta rakaman S.112 ibu bapa.",
       "seksyen_utama": "Seksyen 22(b) dibaca bersama Seksyen 18(1)(d) Akta 342",
       "sesuai_buka_ip": true,
       "is_ai_answered": true,
@@ -63325,20 +63325,20 @@
       "last_asked_at": "2026-12-13T12:04:21.758851+00:00",
       "source_dataset": "curated_field_qa_v2",
       "grounding_score": 0.92,
-      "agent_search_summary": "WAJIB membuka Kertas Siasatan (IP) terus di bawah Seksyen 22(b) Akta 342 kerana mengingkari perintah sah penutupan premis Seksyen 18(1)(d). Di bawah pindaan Akta A1742, penalti S.24(a) ialah sehingga RM100,000 atau penjara 7 tahun. Dokumentasikan notis perintah tutup asal yang bertandatangan terima, gambar kanak-kanak masih hadir di taska bersama Sijil S.90A(2) serta rakaman S.112 ibu bapa.",
+      "agent_search_summary": "WAJIB membuka Kertas Siasatan (IP) terus di bawah Seksyen 22(b) Akta 342 kerana mengingkari perintah sah penutupan premis Seksyen 18(1)(d). Di bawah pindaan Akta A1742, penalti S.24(a) (individu) ialah sehingga RM10,000 atau penjara sehingga 2 tahun atau kedua-duanya; S.24(b) (pertubuhan perbadanan) sehingga RM100,000. Dokumentasikan notis perintah tutup asal yang bertandatangan terima, gambar kanak-kanak masih hadir di taska bersama Sijil S.90A(2) serta rakaman S.112 ibu bapa.",
       "answer": {
         "scenario_id": "curated_field_qa_v2",
         "akta_disyorkan": "Akta 342",
         "tajuk_nasihat": "Taska Ingkar Perintah Tutup HFMD S.18(1)(d) — Kesalahan Seksyen 22(b) Akta 342",
         "keputusan_tindakan": "BUKA KERTAS SIASATAN (IP) TERUS — Seksyen 22(b) Akta 342 (Hukuman Pindaan Akta A1742)",
         "ringkasan_keputusan": "BUKA KERTAS SIASATAN (IP) TERUS — Seksyen 22(b) Akta 342 (Hukuman Pindaan Akta A1742)",
-        "alasan_keputusan": "WAJIB membuka Kertas Siasatan (IP) terus di bawah Seksyen 22(b) Akta 342 kerana mengingkari perintah sah penutupan premis Seksyen 18(1)(d). Di bawah pindaan Akta A1742, penalti S.24(a) ialah sehingga RM100,000 atau penjara 7 tahun. Dokumentasikan notis perintah tutup asal yang bertandatangan terima, gambar kanak-kanak masih hadir di taska bersama Sijil S.90A(2) serta rakaman S.112 ibu bapa.",
+        "alasan_keputusan": "WAJIB membuka Kertas Siasatan (IP) terus di bawah Seksyen 22(b) Akta 342 kerana mengingkari perintah sah penutupan premis Seksyen 18(1)(d). Di bawah pindaan Akta A1742, penalti S.24(a) (individu) ialah sehingga RM10,000 atau penjara sehingga 2 tahun atau kedua-duanya; S.24(b) (pertubuhan perbadanan) sehingga RM100,000. Dokumentasikan notis perintah tutup asal yang bertandatangan terima, gambar kanak-kanak masih hadir di taska bersama Sijil S.90A(2) serta rakaman S.112 ibu bapa.",
         "sesuai_buka_ip": true,
         "punca_kuasa": {
           "akta": "Akta 342",
           "seksyen_kesalahan": "Seksyen 22(b) dibaca bersama Seksyen 18(1)(d) Akta 342",
           "seksyen_hukuman": "Seksyen 24(a) Akta 342 (Akta A1742)",
-          "had_hukuman": "Denda RM100,000 atau penjara 7 tahun atau kedua-duanya",
+          "had_hukuman": "Individu [S.24(a)]: Denda tidak melebihi RM10,000 atau penjara tidak melebihi 2 tahun atau kedua-duanya | Pertubuhan Perbadanan [S.24(b)]: Denda tidak melebihi RM100,000",
           "status_kompaun": "Buka IP Terus (atau kompaun S.25 Akta 342 mengikut P.U. (A) 139/2025 maks RM5,000 individu / RM50,000 syarikat dengan izin PP)",
           "boleh_kompaun_flag": false,
           "rujukan_sop": "UIP-APPPB-06-20 (PINDAAN 2024)"
@@ -63348,13 +63348,13 @@
             "akta": "Akta 342",
             "seksyen_kesalahan": "Seksyen 22(b) dibaca bersama Seksyen 18(1)(d) Akta 342",
             "seksyen_hukuman": "Seksyen 24(a) Akta 342 (Akta A1742)",
-            "hukuman_maksimum": "Denda RM100,000 atau penjara 7 tahun atau kedua-duanya",
+            "hukuman_maksimum": "Individu [S.24(a)]: Denda tidak melebihi RM10,000 atau penjara tidak melebihi 2 tahun atau kedua-duanya | Pertubuhan Perbadanan [S.24(b)]: Denda tidak melebihi RM100,000",
             "boleh_kompaun": "Buka IP Terus (atau kompaun S.25 Akta 342 mengikut P.U. (A) 139/2025 maks RM5,000 individu / RM50,000 syarikat dengan izin PP)"
           }
         ],
         "tindakan_ppkp": [
           "Sahkan fakta kejadian, identiti OKT/SSM dan dokumentasikan bukti bergambar di lokasi bersama Sijil Seksyen 90A(2).",
-          "WAJIB membuka Kertas Siasatan (IP) terus di bawah Seksyen 22(b) Akta 342 kerana mengingkari perintah sah penutupan premis Seksyen 18(1)(d). Di bawah pindaan Akta A1742, penalti S.24(a) ialah sehingga RM100,000 atau penja"
+          "WAJIB membuka Kertas Siasatan (IP) terus di bawah Seksyen 22(b) Akta 342 kerana mengingkari perintah sah penutupan premis Seksyen 18(1)(d). Di bawah pindaan Akta A1742, penalti S.24(a) individu sehingga RM10,000 / penjara 2 tahun; S.24(b) korporat sehingga RM100,000"
         ],
         "senarai_eksibit_wajib": [
           "Gambar foto bertarikh + Sijil S.90A(2)",
@@ -64145,7 +64145,7 @@
       "akta_disyorkan": "Akta 342",
       "tajuk_nasihat": "Ingkar Perintah Pengawasan / Kuarantin S.15(1) Akta 342 — S.22(b) & Kompaun S.25 Akta 342 [P.U. (A) 139/2025]",
       "keputusan_tindakan": "ADA KESALAHAN S.22(b) AKTA 342 — Boleh Kompaun S.25 (Maks RM5,000 Individu) atau Buka IP Terus",
-      "alasan_ringkas": "BOLEH diambil tindakan di bawah Seksyen 22(b) Akta 342 kerana melanggar perintah pegawai diberi kuasa di bawah Seksyen 15(1). Di bawah Jadual Pertama P.U. (A) 139/2025, S.22(b) boleh dikompaun sehingga maksimum RM5,000 (individu) atau RM50,000 (pertubuhan perbadanan) dalam tempoh 14 hari dengan keizinan bertulis PP; namun bagi kes berisiko tinggi (seperti tibi smear positif atau ancaman wabak) dasar UIP KKM mengesyorkan Buka IP Terus (penalti S.24(a) pindaan Akta A1742 maks RM100,000 / 7 tahun).",
+      "alasan_ringkas": "BOLEH diambil tindakan di bawah Seksyen 22(b) Akta 342 kerana melanggar perintah pegawai diberi kuasa di bawah Seksyen 15(1). Di bawah Jadual Pertama P.U. (A) 139/2025, S.22(b) boleh dikompaun sehingga maksimum RM5,000 (individu) atau RM50,000 (pertubuhan perbadanan) dalam tempoh 14 hari dengan keizinan bertulis PP; namun bagi kes berisiko tinggi (seperti tibi smear positif atau ancaman wabak) dasar UIP KKM mengesyorkan Buka IP Terus (penalti S.24(a) (individu) pindaan Akta A1742 maks RM10,000 atau penjara maks 2 tahun; S.24(b) (pertubuhan perbadanan) maks RM100,000).",
       "seksyen_utama": "Seksyen 22(b) dibaca bersama Seksyen 15(1) Akta 342",
       "sesuai_buka_ip": true,
       "is_ai_answered": true,
@@ -64157,20 +64157,20 @@
       "last_asked_at": "2026-12-13T12:04:21.759043+00:00",
       "source_dataset": "curated_field_qa_v2",
       "grounding_score": 0.92,
-      "agent_search_summary": "BOLEH diambil tindakan di bawah Seksyen 22(b) Akta 342 kerana melanggar perintah pegawai diberi kuasa di bawah Seksyen 15(1). Di bawah Jadual Pertama P.U. (A) 139/2025, S.22(b) boleh dikompaun sehingga maksimum RM5,000 (individu) atau RM50,000 (pertubuhan perbadanan) dalam tempoh 14 hari dengan keizinan bertulis PP; namun bagi kes berisiko tinggi (seperti tibi smear positif atau ancaman wabak) dasar UIP KKM mengesyorkan Buka IP Terus (penalti S.24(a) pindaan Akta A1742 maks RM100,000 / 7 tahun).",
+      "agent_search_summary": "BOLEH diambil tindakan di bawah Seksyen 22(b) Akta 342 kerana melanggar perintah pegawai diberi kuasa di bawah Seksyen 15(1). Di bawah Jadual Pertama P.U. (A) 139/2025, S.22(b) boleh dikompaun sehingga maksimum RM5,000 (individu) atau RM50,000 (pertubuhan perbadanan) dalam tempoh 14 hari dengan keizinan bertulis PP; namun bagi kes berisiko tinggi (seperti tibi smear positif atau ancaman wabak) dasar UIP KKM mengesyorkan Buka IP Terus (penalti S.24(a) (individu) pindaan Akta A1742 maks RM10,000 atau penjara maks 2 tahun; S.24(b) (pertubuhan perbadanan) maks RM100,000).",
       "answer": {
         "scenario_id": "curated_field_qa_v2",
         "akta_disyorkan": "Akta 342",
         "tajuk_nasihat": "Ingkar Perintah Pengawasan / Kuarantin S.15(1) Akta 342 — S.22(b) & Kompaun S.25 Akta 342 [P.U. (A) 139/2025]",
         "keputusan_tindakan": "ADA KESALAHAN S.22(b) AKTA 342 — Boleh Kompaun S.25 (Maks RM5,000 Individu) atau Buka IP Terus",
         "ringkasan_keputusan": "ADA KESALAHAN S.22(b) AKTA 342 — Boleh Kompaun S.25 (Maks RM5,000 Individu) atau Buka IP Terus",
-        "alasan_keputusan": "BOLEH diambil tindakan di bawah Seksyen 22(b) Akta 342 kerana melanggar perintah pegawai diberi kuasa di bawah Seksyen 15(1). Di bawah Jadual Pertama P.U. (A) 139/2025, S.22(b) boleh dikompaun sehingga maksimum RM5,000 (individu) atau RM50,000 (pertubuhan perbadanan) dalam tempoh 14 hari dengan keizinan bertulis PP; namun bagi kes berisiko tinggi (seperti tibi smear positif atau ancaman wabak) dasar UIP KKM mengesyorkan Buka IP Terus (penalti S.24(a) pindaan Akta A1742 maks RM100,000 / 7 tahun).",
+        "alasan_keputusan": "BOLEH diambil tindakan di bawah Seksyen 22(b) Akta 342 kerana melanggar perintah pegawai diberi kuasa di bawah Seksyen 15(1). Di bawah Jadual Pertama P.U. (A) 139/2025, S.22(b) boleh dikompaun sehingga maksimum RM5,000 (individu) atau RM50,000 (pertubuhan perbadanan) dalam tempoh 14 hari dengan keizinan bertulis PP; namun bagi kes berisiko tinggi (seperti tibi smear positif atau ancaman wabak) dasar UIP KKM mengesyorkan Buka IP Terus (penalti S.24(a) (individu) pindaan Akta A1742 maks RM10,000 atau penjara maks 2 tahun; S.24(b) (pertubuhan perbadanan) maks RM100,000).",
         "sesuai_buka_ip": true,
         "punca_kuasa": {
           "akta": "Akta 342",
           "seksyen_kesalahan": "Seksyen 22(b) dibaca bersama Seksyen 15(1) Akta 342",
           "seksyen_hukuman": "Seksyen 24(a) Akta 342 (Akta A1742)",
-          "had_hukuman": "Denda maks RM100,000 atau penjara 7 tahun",
+          "had_hukuman": "Individu [S.24(a)]: Denda maks RM10,000 atau penjara maks 2 tahun | Pertubuhan Perbadanan [S.24(b)]: Denda maks RM100,000",
           "status_kompaun": "Boleh kompaun Akta 342 [P.U. (A) 139/2025] maks RM5,000 individu (14 hari) — kes Tibi cicir buka IP terus",
           "boleh_kompaun_flag": true,
           "rujukan_sop": "UIP-APPPB-06-20 (PINDAAN 2024)"
@@ -64180,7 +64180,7 @@
             "akta": "Akta 342",
             "seksyen_kesalahan": "Seksyen 22(b) dibaca bersama Seksyen 15(1) Akta 342",
             "seksyen_hukuman": "Seksyen 24(a) Akta 342 (Akta A1742)",
-            "hukuman_maksimum": "Denda maks RM100,000 atau penjara 7 tahun",
+            "hukuman_maksimum": "Individu [S.24(a)]: Denda maks RM10,000 atau penjara maks 2 tahun | Pertubuhan Perbadanan [S.24(b)]: Denda maks RM100,000",
             "boleh_kompaun": "Boleh kompaun Akta 342 [P.U. (A) 139/2025] maks RM5,000 individu (14 hari) — kes Tibi cicir buka IP terus"
           }
         ],
@@ -64981,12 +64981,12 @@
     },
     {
       "id": "qa-pw-e51eafb12770",
-      "question": "Semasa operasi di lapangan, bagaimanakah cara penguatkuasaan, pembuktian dan status kompaun bagi kesalahan 'Penjual: Menjual atau memberikan produk tembakau, bahan merokok atau produk pengganti tembakau kepada Orang Belum Dewasa (OBD < 18 tahun)' di bawah Seksyen 13(1) Akta 852?",
+      "question": "Semasa operasi di lapangan, bagaimanakah cara penguatkuasaan, pembuktian dan status kompaun bagi kesalahan 'Penjual: Menjual produk tembakau, bahan merokok atau produk pengganti tembakau kepada Orang Belum Dewasa (OBD < 18 tahun)' di bawah Seksyen 13(1) Akta 852?",
       "akta_group": "Akta 852",
       "akta_disyorkan": "Akta 852",
-      "tajuk_nasihat": "Akta 852 — Seksyen 13(1): Penjual: Menjual atau memberikan produk tembakau, bahan merokok atau produk pengganti temb",
+      "tajuk_nasihat": "Akta 852 — Seksyen 13(1): Penjual: Menjual produk tembakau, bahan merokok atau produk pengganti temb",
       "keputusan_tindakan": "BUKA KERTAS SIASATAN (IP) TERUS — Seksyen 13(1) (Akta 852, Tidak Boleh Kompaun)",
-      "alasan_ringkas": "Bagi kesalahan 'Penjual: Menjual atau memberikan produk tembakau, bahan merokok atau produk pengganti tembakau kepada Orang Belum Dewasa (OBD < 18 tahun)' di bawah Seksyen 13(1) Akta 852, tindakan rasmi ialah: BUKA KERTAS SIASATAN (IP) TERUS — Seksyen 13(1) (Akta 852, Tidak Boleh Kompaun). Hukuman yang diperuntukkan di bawah Seksyen 13(2)(a) [Bukan Pertubuhan Perbadanan] / Seksyen 13(2)(b) [Pertubuhan Perbadanan] Akta 852: Bukan Pertubuhan Perbadanan: Denda tidak melebihi RM20,000 atau penjara tidak melebihi 1 tahun | Pertubuhan Perbadanan: Denda RM20,000 hingga RM100,000 atau penjara tidak melebihi 2 tahun.. Status kompaun: TIDAK BOLEH KOMPAUN (S.13(1) tiada dalam Jadual Pertama P.U.(A) 259/2024) — Wajib Buka IP Terus untuk pendakwaan mahkamah.",
+      "alasan_ringkas": "Bagi kesalahan 'Penjual: Menjual produk tembakau, bahan merokok atau produk pengganti tembakau kepada Orang Belum Dewasa (OBD < 18 tahun)' di bawah Seksyen 13(1) Akta 852, tindakan rasmi ialah: BUKA KERTAS SIASATAN (IP) TERUS — Seksyen 13(1) (Akta 852, Tidak Boleh Kompaun). Hukuman yang diperuntukkan di bawah Seksyen 13(2)(a) [Bukan Pertubuhan Perbadanan] / Seksyen 13(2)(b) [Pertubuhan Perbadanan] Akta 852: Bukan Pertubuhan Perbadanan: Denda tidak melebihi RM20,000 atau penjara tidak melebihi 1 tahun | Pertubuhan Perbadanan: Denda RM20,000 hingga RM100,000 atau penjara tidak melebihi 2 tahun.. Status kompaun: TIDAK BOLEH KOMPAUN (S.13(1) tiada dalam Jadual Pertama P.U.(A) 259/2024) — Wajib Buka IP Terus untuk pendakwaan mahkamah.",
       "seksyen_utama": "Seksyen 13(1)",
       "sesuai_buka_ip": true,
       "is_ai_answered": true,
@@ -64998,14 +64998,14 @@
       "last_asked_at": "2026-12-13T12:04:21.759857+00:00",
       "source_dataset": "master_offences_matrix_field",
       "grounding_score": 0.9,
-      "agent_search_summary": "Bagi kesalahan 'Penjual: Menjual atau memberikan produk tembakau, bahan merokok atau produk pengganti tembakau kepada Orang Belum Dewasa (OBD < 18 tahun)' di bawah Seksyen 13(1) Akta 852, tindakan rasmi ialah: BUKA KERTAS SIASATAN (IP) TERUS — Seksyen 13(1) (Akta 852, Tidak Boleh Kompaun). Hukuman yang diperuntukkan di bawah Seksyen 13(2)(a) [Bukan Pertubuhan Perbadanan] / Seksyen 13(2)(b) [Pertubuhan Perbadanan] Akta 852: Bukan Pertubuhan Perbadanan: Denda tidak melebihi RM20,000 atau penjara tidak melebihi 1 tahun | Pertubuhan Perbadanan: Denda RM20,000 hingga RM100,000 atau penjara tidak melebihi 2 tahun.. Status kompaun: TIDAK BOLEH KOMPAUN (S.13(1) tiada dalam Jadual Pertama P.U.(A) 259/2024) — Wajib Buka IP Terus untuk pendakwaan mahkamah.",
+      "agent_search_summary": "Bagi kesalahan 'Penjual: Menjual produk tembakau, bahan merokok atau produk pengganti tembakau kepada Orang Belum Dewasa (OBD < 18 tahun)' di bawah Seksyen 13(1) Akta 852, tindakan rasmi ialah: BUKA KERTAS SIASATAN (IP) TERUS — Seksyen 13(1) (Akta 852, Tidak Boleh Kompaun). Hukuman yang diperuntukkan di bawah Seksyen 13(2)(a) [Bukan Pertubuhan Perbadanan] / Seksyen 13(2)(b) [Pertubuhan Perbadanan] Akta 852: Bukan Pertubuhan Perbadanan: Denda tidak melebihi RM20,000 atau penjara tidak melebihi 1 tahun | Pertubuhan Perbadanan: Denda RM20,000 hingga RM100,000 atau penjara tidak melebihi 2 tahun.. Status kompaun: TIDAK BOLEH KOMPAUN (S.13(1) tiada dalam Jadual Pertama P.U.(A) 259/2024) — Wajib Buka IP Terus untuk pendakwaan mahkamah.",
       "answer": {
         "scenario_id": "master_offences_matrix_field",
         "akta_disyorkan": "Akta 852",
-        "tajuk_nasihat": "Akta 852 — Seksyen 13(1): Penjual: Menjual atau memberikan produk tembakau, bahan merokok atau produk pengganti temb",
+        "tajuk_nasihat": "Akta 852 — Seksyen 13(1): Penjual: Menjual produk tembakau, bahan merokok atau produk pengganti temb",
         "keputusan_tindakan": "BUKA KERTAS SIASATAN (IP) TERUS — Seksyen 13(1) (Akta 852, Tidak Boleh Kompaun)",
         "ringkasan_keputusan": "BUKA KERTAS SIASATAN (IP) TERUS — Seksyen 13(1) (Akta 852, Tidak Boleh Kompaun)",
-        "alasan_keputusan": "Bagi kesalahan 'Penjual: Menjual atau memberikan produk tembakau, bahan merokok atau produk pengganti tembakau kepada Orang Belum Dewasa (OBD < 18 tahun)' di bawah Seksyen 13(1) Akta 852, tindakan rasmi ialah: BUKA KERTAS SIASATAN (IP) TERUS — Seksyen 13(1) (Akta 852, Tidak Boleh Kompaun). Hukuman yang diperuntukkan di bawah Seksyen 13(2)(a) [Bukan Pertubuhan Perbadanan] / Seksyen 13(2)(b) [Pertubuhan Perbadanan] Akta 852: Bukan Pertubuhan Perbadanan: Denda tidak melebihi RM20,000 atau penjara tidak melebihi 1 tahun | Pertubuhan Perbadanan: Denda RM20,000 hingga RM100,000 atau penjara tidak melebihi 2 tahun.. Status kompaun: TIDAK BOLEH KOMPAUN (S.13(1) tiada dalam Jadual Pertama P.U.(A) 259/2024) — Wajib Buka IP Terus untuk pendakwaan mahkamah.",
+        "alasan_keputusan": "Bagi kesalahan 'Penjual: Menjual produk tembakau, bahan merokok atau produk pengganti tembakau kepada Orang Belum Dewasa (OBD < 18 tahun)' di bawah Seksyen 13(1) Akta 852, tindakan rasmi ialah: BUKA KERTAS SIASATAN (IP) TERUS — Seksyen 13(1) (Akta 852, Tidak Boleh Kompaun). Hukuman yang diperuntukkan di bawah Seksyen 13(2)(a) [Bukan Pertubuhan Perbadanan] / Seksyen 13(2)(b) [Pertubuhan Perbadanan] Akta 852: Bukan Pertubuhan Perbadanan: Denda tidak melebihi RM20,000 atau penjara tidak melebihi 1 tahun | Pertubuhan Perbadanan: Denda RM20,000 hingga RM100,000 atau penjara tidak melebihi 2 tahun.. Status kompaun: TIDAK BOLEH KOMPAUN (S.13(1) tiada dalam Jadual Pertama P.U.(A) 259/2024) — Wajib Buka IP Terus untuk pendakwaan mahkamah.",
         "sesuai_buka_ip": true,
         "punca_kuasa": {
           "akta": "Akta 852",
@@ -65230,7 +65230,7 @@
           "seksyen_hukuman": "Seksyen 17(2) Akta 852",
           "had_hukuman": "Didenda tidak melebihi lima ratus ringgit (RM500.00) atau diperintahkan untuk melaksanakan khidmat masyarakat.",
           "status_kompaun": "Kompaun RM50.00 (had maks 50% daripada RM500 = RM250) dengan keizinan bertulis Pendakwa Raya (Borang 1 & Borang 2 P.U.(A) 259/2024) — tempoh 30 hari dengan pemakluman ibu bapa/penjaga",
-          "boleh_kompaun_flag": false,
+          "boleh_kompaun_flag": true,
           "rujukan_sop": "SOP UIP KKM 2024"
         },
         "cadangan_pertuduhan": [
@@ -66091,7 +66091,7 @@
           "seksyen_hukuman": "Peraturan 397(2) Peraturan-Peraturan Makanan 1985",
           "had_hukuman": "Didenda tidak melebihi sepuluh ribu ringgit (RM10,000.00) atau dipenjarakan selama tempoh tidak melebihi dua (2) tahun.",
           "status_kompaun": "Sita stok di bawah S.4(1)(f) Akta 281 + Notis S.32B atau Buka IP (kes ubah tarikh P.14(9)(a) digalakkan Buka IP)",
-          "boleh_kompaun_flag": false,
+          "boleh_kompaun_flag": true,
           "rujukan_sop": "SOP UIP KKM 2024"
         },
         "cadangan_pertuduhan": [

@@ -352,8 +352,24 @@ export default function DraftDocxEditor({
   const safeEksibit = Array.isArray(draft.senarai_eksibit) ? draft.senarai_eksibit : [];
   const safeDiari = Array.isArray(draft.diari_siasatan) ? draft.diari_siasatan : [];
   const safeStatutes = Array.isArray(draft.statutory_citations) ? draft.statutory_citations : [];
+  const borang114 = draft.borang_114 || {
+    mahkamah: "",
+    no_kes: "",
+    nama_tertuduh: "",
+    no_kp_tertuduh: "",
+    alamat_tertuduh: "",
+    umur_jantina: "",
+    pekerjaan: "",
+    tarikh_kejadian: "",
+    masa_kejadian: "",
+    tempat_kejadian: "",
+    akta_dan_seksyen: "",
+    seksyen_hukuman: "",
+    hukuman_maksimum: "",
+    teks_pertuduhan: "",
+  };
   const sijil90a = draft.sijil_90a || {
-    nama_pembuat: "",
+    nama_pegawai: "",
     no_kp: "",
     jawatan: "",
     peranti_kamera: "",
@@ -590,7 +606,7 @@ export default function DraftDocxEditor({
                 </label>
                 <input
                   type="text"
-                  value={draft.borang_114.nama_tertuduh}
+                  value={borang114.nama_tertuduh || ""}
                   onChange={(e) => updateBorang114("nama_tertuduh", e.target.value)}
                   className={INPUT_CLASS}
                 />
@@ -601,7 +617,7 @@ export default function DraftDocxEditor({
                 </label>
                 <input
                   type="text"
-                  value={draft.borang_114.no_kp_tertuduh}
+                  value={borang114.no_kp_tertuduh || ""}
                   onChange={(e) => updateBorang114("no_kp_tertuduh", e.target.value)}
                   className={INPUT_CLASS}
                 />
@@ -612,7 +628,7 @@ export default function DraftDocxEditor({
                 </label>
                 <input
                   type="text"
-                  value={draft.borang_114.tarikh_kejadian}
+                  value={borang114.tarikh_kejadian || ""}
                   onChange={(e) => updateBorang114("tarikh_kejadian", e.target.value)}
                   className={INPUT_CLASS}
                 />
@@ -623,7 +639,7 @@ export default function DraftDocxEditor({
                 </label>
                 <input
                   type="text"
-                  value={draft.borang_114.masa_kejadian}
+                  value={borang114.masa_kejadian || ""}
                   onChange={(e) => updateBorang114("masa_kejadian", e.target.value)}
                   className={INPUT_CLASS}
                 />
@@ -634,7 +650,7 @@ export default function DraftDocxEditor({
                 </label>
                 <input
                   type="text"
-                  value={draft.borang_114.tempat_kejadian}
+                  value={borang114.tempat_kejadian || ""}
                   onChange={(e) => updateBorang114("tempat_kejadian", e.target.value)}
                   className={INPUT_CLASS}
                 />
@@ -645,7 +661,7 @@ export default function DraftDocxEditor({
                 </label>
                 <input
                   type="text"
-                  value={draft.borang_114.akta_dan_seksyen}
+                  value={borang114.akta_dan_seksyen || ""}
                   onChange={(e) => updateBorang114("akta_dan_seksyen", e.target.value)}
                   className={INPUT_CLASS}
                 />
@@ -656,7 +672,7 @@ export default function DraftDocxEditor({
                 </label>
                 <input
                   type="text"
-                  value={draft.borang_114.seksyen_hukuman}
+                  value={borang114.seksyen_hukuman || ""}
                   onChange={(e) => updateBorang114("seksyen_hukuman", e.target.value)}
                   className={INPUT_CLASS}
                 />
@@ -667,7 +683,7 @@ export default function DraftDocxEditor({
                 </label>
                 <input
                   type="text"
-                  value={draft.borang_114.hukuman_maksimum || ""}
+                  value={borang114.hukuman_maksimum || ""}
                   onChange={(e) => updateBorang114("hukuman_maksimum", e.target.value)}
                   className={INPUT_CLASS}
                 />
@@ -678,7 +694,7 @@ export default function DraftDocxEditor({
                 </label>
                 <textarea
                   rows={4}
-                  value={draft.borang_114.teks_pertuduhan}
+                  value={borang114.teks_pertuduhan || ""}
                   onChange={(e) => updateBorang114("teks_pertuduhan", e.target.value)}
                   className={TEXTAREA_CLASS}
                 />
@@ -687,7 +703,7 @@ export default function DraftDocxEditor({
                 <label className="text-xs font-semibold text-slate-700">Mahkamah Majistret</label>
                 <input
                   type="text"
-                  value={draft.borang_114.mahkamah}
+                  value={borang114.mahkamah || ""}
                   onChange={(e) => updateBorang114("mahkamah", e.target.value)}
                   className={INPUT_CLASS}
                 />
@@ -696,7 +712,7 @@ export default function DraftDocxEditor({
                 <label className="text-xs font-semibold text-slate-700">No. Kes / No. IP</label>
                 <input
                   type="text"
-                  value={draft.borang_114.no_kes}
+                  value={borang114.no_kes || ""}
                   onChange={(e) => updateBorang114("no_kes", e.target.value)}
                   className={INPUT_CLASS}
                 />
@@ -705,7 +721,7 @@ export default function DraftDocxEditor({
                 <label className="text-xs font-semibold text-slate-700">Alamat OKS</label>
                 <input
                   type="text"
-                  value={draft.borang_114.alamat_tertuduh}
+                  value={borang114.alamat_tertuduh || ""}
                   onChange={(e) => updateBorang114("alamat_tertuduh", e.target.value)}
                   className={INPUT_CLASS}
                 />
@@ -716,7 +732,7 @@ export default function DraftDocxEditor({
                 </label>
                 <input
                   type="text"
-                  value={draft.borang_114.umur_jantina || ""}
+                  value={borang114.umur_jantina || ""}
                   onChange={(e) => updateBorang114("umur_jantina", e.target.value)}
                   className={INPUT_CLASS}
                 />
@@ -727,7 +743,7 @@ export default function DraftDocxEditor({
                 </label>
                 <input
                   type="text"
-                  value={draft.borang_114.pekerjaan || ""}
+                  value={borang114.pekerjaan || ""}
                   onChange={(e) => updateBorang114("pekerjaan", e.target.value)}
                   className={INPUT_CLASS}
                 />
@@ -1099,12 +1115,12 @@ export default function DraftDocxEditor({
           >
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2">
               <h4 className="text-sm font-extrabold text-slate-900">
-                Senarai Saksi Pendakwaan ({draft.senarai_saksi.length} Orang)
+                Senarai Saksi Pendakwaan ({safeSaksi.length} Orang)
               </h4>
               <button
                 type="button"
                 onClick={addSaksiRow}
-                className="inline-flex min-h-[36px] items-center gap-1 rounded-lg bg-blue-50 px-3 py-1.5 text-xs font-bold text-blue-800 hover:bg-blue-100"
+                className="inline-flex min-h-[44px] items-center gap-1 rounded-lg bg-blue-50 px-3 py-1.5 text-xs font-bold text-blue-800 hover:bg-blue-100"
               >
                 <Plus className="h-3.5 w-3.5" /> Tambah Saksi
               </button>

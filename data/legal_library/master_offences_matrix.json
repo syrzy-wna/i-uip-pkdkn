@@ -273,12 +273,12 @@
     "read_together_with": [
       "Seksyen 49 Akta 852 (jika pertubuhan perbadanan)"
     ],
-    "offence_title": "Penjual: Menjual atau memberikan produk tembakau, bahan merokok atau produk pengganti tembakau kepada Orang Belum Dewasa (OBD < 18 tahun)",
+    "offence_title": "Penjual: Menjual produk tembakau, bahan merokok atau produk pengganti tembakau, atau mengadakan perkhidmatan merokok kepada Orang Belum Dewasa (OBD < 18 tahun)",
     "target_offender": "PENJUAL_PENGILANG",
     "mandatory_elements": [
       {
         "element_no": 1,
-        "description": "OKT menjual atau memberikan apa-apa produk tembakau, bahan merokok atau produk pengganti tembakau.",
+        "description": "OKT menjual apa-apa produk tembakau, bahan merokok atau produk pengganti tembakau, atau mengadakan apa-apa perkhidmatan untuk merokok.",
         "must_prove": "Saksi transaksi jualan (PPKP atau rakaman S.112 OBD), resit bayaran/QR, atau rakaman CCTV + produk yang disita melalui Borang S.36."
       },
       {
@@ -678,7 +678,7 @@
       "is_compoundable": false,
       "compound_authority_section": null,
       "compound_regulation_ref": null,
-      "compound_amount_or_limit": "TIDAK BOLEH DIKOMPAUN — Pendakwaan Terus Mahkamah Majistret (Sanksi TPR S.32A)",
+      "compound_amount_or_limit": "TIDAK BOLEH DIKOMPAUN — Pendakwaan Terus Mahkamah Sesyen (Seksyen 63/64 Akta Mahkamah Rendah 1948 [Akta 92]; Sanksi TPR S.32A)",
       "max_compound_rm": null,
       "payment_days": null,
       "notice_section": null
@@ -1178,6 +1178,62 @@
     "verified_status": "DRAFT_PENDING_REVIEW"
   },
   {
+    "offence_id": "PPKM_2009_P37_1",
+    "statute_id": "PPKM_2009",
+    "offence_section": "Peraturan 37(1)(b) PPKM 2009",
+    "read_together_with": [
+      "P.U. (A) 95/2009"
+    ],
+    "offence_title": "Gagal melindungi makanan daripada pencemaran (makanan masak/siap dimakan dibiar terdedah tanpa penutup sehingga dihurungi lalat/serangga perosak)",
+    "target_offender": "PENGENDALI_ATAU_PEMILIK_PREMIS",
+    "mandatory_elements": [
+      {
+        "element_no": 1,
+        "description": "Makanan yang dijual/disediakan untuk jualan dibiarkan terdedah tanpa perlindungan yang sesuai.",
+        "must_prove": "Gambar foto jarak jauh & dekat makanan terdedah bersama lalat/serangga tanpa bekas bertutup + Sijil S.90A(2)."
+      },
+      {
+        "element_no": 2,
+        "description": "Keadaan pendedahan itu mendedahkan makanan kepada risiko pencemaran atau dihurungi serangga/habuk.",
+        "must_prove": "Gambar foto laluan lalat/serangga serta keterangan pemerhatian PPKP dalam diari pemeriksaan."
+      }
+    ],
+    "explicit_exclusions_and_traps": [
+      "Bezakan kesalahan makanan terdedah (Peraturan 37 PPKM 2009 — boleh kompaun S.32B/S.33) dengan makanan mengandungi benda asing/bangkai serangga yang telah dijual (Seksyen 13A Akta 281 — IP Mahkamah)."
+    ],
+    "penalty_section": "Peraturan 37(2) PPKM 2009 [P.U. (A) 95/2009]",
+    "penalty_first_offence": {
+      "max_fine_rm": 10000,
+      "max_jail_months": 24,
+      "other_orders": null,
+      "verbatim_penalty": "Didenda tidak melebihi sepuluh ribu ringgit (RM10,000.00) atau dipenjarakan selama tempoh tidak melebihi dua (2) tahun."
+    },
+    "penalty_subsequent_offence": null,
+    "compound_info": {
+      "is_compoundable": true,
+      "compound_authority_section": "Seksyen 33 Akta Makanan 1983",
+      "compound_regulation_ref": "Jadual Keempat PPKM 2009 [P.U. (A) 95/2009]",
+      "compound_amount_or_limit": "Boleh dikompaun melalui Notis Seksyen 32B Akta 281 (dengan keizinan bertulis Pendakwa Raya S.33(1)) — tempoh 14 hari",
+      "max_compound_rm": 5000,
+      "payment_days": 14,
+      "notice_section": "Seksyen 32B Akta Makanan 1983"
+    },
+    "special_legal_requirements": [
+      "Notis Seksyen 32B & Keizinan Bertulis Pendakwa Raya Seksyen 33(1) Akta Makanan 1983"
+    ],
+    "mandatory_exhibits": [
+      "Gambar foto makanan masak terdedah bersama lalat/serangga + Sijil S.90A(2)",
+      "Salinan Notis Seksyen 32B bertandatangan terima"
+    ],
+    "charge_sheet_template_bm": "Bahawa kamu, pada [TARIKH], jam lebih kurang [MASA], bertempat di [TEMPAT_KEJADIAN], di dalam Daerah [DAERAH], di dalam Negeri [NEGERI], telah didapati membiarkan makanan siap dimakan terdedah tanpa perlindungan yang sesuai sehingga dihurungi lalat dan terdedah kepada pencemaran; dan oleh yang demikian kamu telah melakukan suatu kesalahan di bawah Peraturan 37(1)(b) Peraturan-Peraturan Kebersihan Makanan 2009 [P.U. (A) 95/2009] yang boleh dihukum di bawah Peraturan 37(2) Peraturan yang sama.",
+    "source_section_doc_ids": [
+      "PPKM_2009__P37",
+      "AKTA_281__S32B",
+      "AKTA_281__S33"
+    ],
+    "verified_status": "DRAFT_PENDING_REVIEW"
+  },
+  {
     "offence_id": "PPM_1985_P14_9",
     "statute_id": "PPM_1985",
     "offence_section": "Peraturan 14(9)(b) [Luput] / Peraturan 14(9)(a) [Ubah Tarikh] / Peraturan 14(7) [Tiada Tarikh] PPM 1985",
@@ -1294,7 +1350,7 @@
     "special_legal_requirements": [
       "Sijil Perakuan Pengecaman Spesies Entomologi (nombor lak botol wajib sepadan 100%)",
       "Sijil Seksyen 90A(2) Akta Keterangan 1950",
-      "Izin Bertulis Pendakwa Raya"
+      "Izin Bertulis Pendakwa Raya (wajib untuk pendakwaan Mahkamah di bawah Seksyen 22A; kompaun Seksyen 25(1) tidak memerlukan izin bertulis PP)"
     ],
     "mandatory_exhibits": [
       "Botol spesimen larva berlak KKM + Borang Kutipan Larva bertandatangan penghuni",
@@ -2047,7 +2103,7 @@
       }
     ],
     "explicit_exclusions_and_traps": [
-      "PRINSIP LEX SPECIALIS: Jika berlaku di bawah Akta 281 (S.4(6)) atau Akta 342 (S.22(c)), gunakan seksyen khusus Akta KKM terlebih dahulu. Jika berlaku di bawah Akta 852 (tiada seksyen maklumat palsu am) atau aduan palsu bagi memudaratkan premis lain (S.182 Akta 574), rujuk PDRM melalui Laporan Polis S.107 KTJ (Non-Seizable, perlukan OTI S.108(2) KTJ)."
+      "PRINSIP LEX SPECIALIS: Jika berlaku di bawah Akta 281 (S.4(6)) atau Akta 342 (S.22(d) — maklumat palsu; S.22(c) ialah enggan memberi maklumat), gunakan seksyen khusus Akta KKM terlebih dahulu. Jika berlaku di bawah Akta 852 (tiada seksyen maklumat palsu am) atau aduan palsu bagi memudaratkan premis lain (S.182 Akta 574), rujuk PDRM melalui Laporan Polis S.107 KTJ (Non-Seizable, perlukan OTI S.108(2) KTJ)."
     ],
     "penalty_section": "Seksyen 177 Kanun Keseksaan [Akta 574]",
     "penalty_first_offence": {
@@ -2066,7 +2122,7 @@
       "notice_section": "Laporan Polis Seksyen 107 KTJ [Akta 593]"
     },
     "special_legal_requirements": [
-      "Semak dahulu sama ada seksyen khusus Akta KKM terpakai (S.4(6) Akta 281 / S.22(c) Akta 342)",
+      "Semak dahulu sama ada seksyen khusus Akta KKM terpakai (S.4(6) Akta 281 / S.22(d) Akta 342)",
       "Bagi rujukan Akta 574 (S.177 / S.182), buat Laporan Polis S.107 KTJ dengan bukti kepalsuan maklumat"
     ],
     "mandatory_exhibits": [
@@ -4409,53 +4465,6 @@
     "charge_sheet_template_bm": "Bahawa kamu, pada [TARIKH], jam lebih kurang [MASA], bertempat di [TEMPAT_KEJADIAN], di dalam Daerah [DAERAH], di dalam Negeri [NEGERI], telah didapati melakukan kesalahan di bawah Peraturan 36 [PPKM_2009]; dan oleh yang demikian kamu boleh dihukum di bawah peruntukan penalti akta yang sama.",
     "source_section_doc_ids": [
       "PPKM_2009__P36"
-    ],
-    "verified_status": "DRAFT_PENDING_REVIEW"
-  },
-  {
-    "offence_id": "PPKM_2009_PERATURAN_37",
-    "statute_id": "PPKM_2009",
-    "offence_section": "Peraturan 37",
-    "read_together_with": [],
-    "offence_title": "Penyimpanan, pendedahan atau pameran makanan untuk dijual",
-    "target_offender": "PENGENDALI_MAKANAN",
-    "mandatory_elements": [
-      {
-        "element_no": 1,
-        "description": "Pematuhan intipati perbuatan di bawah Peraturan 37 (Penyimpanan, pendedahan atau pameran makanan untuk dijual).",
-        "must_prove": "Keterangan saksi PPKP, gambar foto bertarikh + Sijil S.90A(2) & barang kes berkaitan."
-      }
-    ],
-    "explicit_exclusions_and_traps": [
-      "Sahkan semua unsur dalam Peraturan 37 dipenuhi sebelum mengeluarkan notis atau membuka IP."
-    ],
-    "penalty_section": "Peraturan 37",
-    "penalty_first_offence": {
-      "max_fine_rm": 10000,
-      "max_jail_months": 24,
-      "other_orders": null,
-      "verbatim_penalty": "Penyimpanan, pendedahan atau pameran makanan untuk dijual\n37.  (1)  Pengendali makanan hendaklah tidak menyimpan, mendedahkan\natau mempamerkan untuk dijual mana-mana makanan sedia untuk makan\noleh manusia dalam mana-mana premis makanan melainkan jika makanan\nitu terlindung secuku"
-    },
-    "penalty_subsequent_offence": null,
-    "compound_info": {
-      "is_compoundable": true,
-      "compound_authority_section": "Peraturan 58 PPKM 2009 / Seksyen 33 Akta 281",
-      "compound_regulation_ref": "Jadual Keempat PPKM 2009",
-      "compound_amount_or_limit": "Boleh dikompaun mengikut jadual kompaun (dengan keizinan bertulis Pendakwa Raya)",
-      "max_compound_rm": 5000,
-      "payment_days": 14,
-      "notice_section": null
-    },
-    "special_legal_requirements": [
-      "Sijil Seksyen 90A(2) Akta Keterangan 1950"
-    ],
-    "mandatory_exhibits": [
-      "Gambar foto lokasi/kejadian berwarna bertarikh + Sijil Seksyen 90A(2)",
-      "Diari Siasatan (S.119 KTJ) & Rakaman Percakapan S.112 KTJ"
-    ],
-    "charge_sheet_template_bm": "Bahawa kamu, pada [TARIKH], jam lebih kurang [MASA], bertempat di [TEMPAT_KEJADIAN], di dalam Daerah [DAERAH], di dalam Negeri [NEGERI], telah didapati melakukan kesalahan di bawah Peraturan 37 [PPKM_2009]; dan oleh yang demikian kamu boleh dihukum di bawah peruntukan penalti akta yang sama.",
-    "source_section_doc_ids": [
-      "PPKM_2009__P37"
     ],
     "verified_status": "DRAFT_PENDING_REVIEW"
   },

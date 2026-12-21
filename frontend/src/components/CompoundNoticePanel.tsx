@@ -770,7 +770,7 @@ export default function CompoundNoticePanel({
                   </label>
                   <input
                     type="text"
-                    inputMode="decimal"
+                    inputMode="text"
                     value={notice.amaun_kompaun_rm}
                     onChange={(e) => updateField("amaun_kompaun_rm", e.target.value)}
                     placeholder="cth: RM 250.00"

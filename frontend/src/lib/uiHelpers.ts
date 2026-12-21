@@ -1,4 +1,4 @@
-import { useEffect, type RefObject } from "react";
+import { useEffect, useRef, type RefObject } from "react";
 
 /**
  * Salin teks ke papan keratan dengan sokongan sandaran (fallback) pada rangkaian HTTP tempatan (LAN PKD).
@@ -62,6 +62,9 @@ export function useModalFocusTrap(
   active: boolean,
   onClose?: () => void
 ): void {
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
   useEffect(() => {
     if (!active || typeof document === "undefined") return;
     const prevFocused = document.activeElement as HTMLElement | null;
@@ -82,9 +85,9 @@ export function useModalFocusTrap(
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        if (onClose) {
+        if (onCloseRef.current) {
           e.preventDefault();
-          onClose();
+          onCloseRef.current();
         }
         return;
       }
@@ -112,7 +115,7 @@ export function useModalFocusTrap(
         prevFocused.focus();
       }
     };
-  }, [active, containerRef, onClose]);
+  }, [active, containerRef]);
 }
 
 /**

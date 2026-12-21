@@ -725,6 +725,7 @@ def test_google_auth_requires_real_oauth_token_and_no_demo_accounts(monkeypatch)
 
     g_email = f"ppkp.nerus.{uuid.uuid4().hex[:6]}@gmail.com"
     dev_headers = _get_dev_admin_headers()
+    test_gid = "test-google-client.apps.googleusercontent.com"
     client.post("/api/settings", headers=dev_headers, json={"google_client_id": ""})
 
     class _MockResp:
@@ -743,6 +744,7 @@ def test_google_auth_requires_real_oauth_token_and_no_demo_accounts(monkeypatch)
                     "email": g_email,
                     "email_verified": "true",
                     "name": "PPKP Syafiqah binti Mohd Noor",
+                    "aud": test_gid,
                 },
             )
         if "userinfo" in url:
@@ -757,6 +759,15 @@ def test_google_auth_requires_real_oauth_token_and_no_demo_accounts(monkeypatch)
         raise AssertionError(f"Unexpected URL: {url}")
 
     monkeypatch.setattr(httpx, "get", _fake_httpx_get)
+
+    # Fail-closed: jika google_client_id kosong, token Google WAJIB ditolak
+    resp_closed = client.post(
+        "/api/auth/google",
+        json={"id_token": "real-google-id-token-placeholder"},
+    )
+    assert resp_closed.status_code == 400
+
+    client.post("/api/settings", headers=dev_headers, json={"google_client_id": test_gid})
 
     resp_first = client.post(
         "/api/auth/google",
@@ -1857,7 +1868,7 @@ def test_predeploy_audit_draft_only_defaults_pdf_parser_and_legacy_qa_filtering(
     assert "pymupdf" in reqs
     assert "python-multipart" in reqs
     assert "COPY backend/requirements.txt" in dockerfile
-    assert "COPY scripts/" in dockerfile
+    assert "COPY scripts/" not in dockerfile
     assert "COPY data/legal_library/" in dockerfile
     assert "import pymupdf" in dockerfile
 
@@ -3798,15 +3809,22 @@ def test_v2_33_sops_structured_and_p0_p1_fixes() -> None:
     assert crit_body["readiness_status"] == "DITOLAK / ADA KUIRI KRITIKAL"
     assert any(str(q.get("code", "")).startswith("SOP-K") for q in (crit_body.get("kuiri_tpr") or []))
 
-    # 5. P1 Fix: temperature=0.0 dikuatkuasakan untuk semua keluarga model Gemini (3.x, 4.x)
-    for model_id in ("gemini-4-hydrogen", "gemini-4-argon", "gemini-3.5-flash-lite"):
+    # 5. Model Gemini 4 / Helium menggugurkan temperature deprecated; gemini-3.5-flash-lite mengekalkan temperature=0.0
+    for model_id in ("gemini-helium", "gemini-4-hydrogen", "gemini-4-argon"):
         cfg = UIPModelRouter._build_generate_content_config(
             model_name=model_id,
             temperature=0.0,
             schema={"type": "object", "properties": {}},
             prefer_flash=False,
         )
-        assert getattr(cfg, "temperature", None) == 0.0
+        assert getattr(cfg, "temperature", None) is None
+    cfg_lite = UIPModelRouter._build_generate_content_config(
+        model_name="gemini-3.5-flash-lite",
+        temperature=0.0,
+        schema={"type": "object", "properties": {}},
+        prefer_flash=True,
+    )
+    assert getattr(cfg_lite, "temperature", None) == 0.0
 
     # 6. /healthz probe DB berjaya
     hz = client.get("/healthz")
@@ -5292,6 +5310,167 @@ def test_session_microsecond_token_startup_empty_secret_and_orphan_stale(tmp_pat
         ).fetchone()
     assert row_orphan is not None
     assert row_orphan["action_type"] == "TANYA_PAKAR_UIP_STALE"
+
+
+def test_helium_migration_cost_and_thinking_config() -> None:
+    """Sahkan migrasi gemini-helium, deprecation gemini-4-argon, thinking_level & kadar kos Dis 2026."""
+    from backend.core.config import sanitize_gemini_model_id
+    from backend.core.database import UIPDatabase
+    from backend.core.model_router import UIPModelRouter
+
+    assert sanitize_gemini_model_id("reasoning_model", "gemini-4-argon") == "gemini-helium"
+    assert sanitize_gemini_model_id("multimodal_model", "gemini-helium") == "gemini-helium"
+    assert sanitize_gemini_model_id("standard_fallback_model", "gemini-3.5-flash-lite") == "gemini-3.5-flash-lite"
+
+    cfg_min = UIPModelRouter._build_generate_content_config(
+        model_name="gemini-helium",
+        temperature=0.0,
+        schema={"type": "object", "properties": {}},
+        prefer_flash=True,
+        thinking_level="minimal",
+    )
+    assert getattr(cfg_min, "temperature", None) is None
+    tc = getattr(cfg_min, "thinking_config", None)
+    assert tc is not None and "minimal" in str(getattr(tc, "thinking_level", "")).lower()
+
+    is_c_h, usd_h, _ = UIPDatabase._estimate_api_cost("gemini-helium", 1_000_000, 1_000_000)
+    assert is_c_h and abs(usd_h - 9.0) < 0.01  # $1.50 in + $7.50 out
+    _, usd_n, _ = UIPDatabase._estimate_api_cost("gemini-4-neon", 1_000_000, 1_000_000)
+    assert abs(usd_n - 18.0) < 0.01  # $3.00 + $15.00
+    _, usd_cb, _ = UIPDatabase._estimate_api_cost("gemini-4-carbon", 1_000_000, 1_000_000)
+    assert abs(usd_cb - 24.0) < 0.01  # $4.00 + $20.00
+    _, usd_d, _ = UIPDatabase._estimate_api_cost("gemini-decision-1", 1_000_000, 500_000)
+    assert abs(usd_d - 0.10) < 0.01  # $0.10 in + $0.00 out
+
+
+def test_legal_accuracy_a1742_ak388_compound_qa_and_auditor_fixes() -> None:
+    """Ujian regresi bagi S.24(a) Akta 342, S.40(1)/S.37 Akta 388, kompaun, konflik Q&A & auditor C01/C11/C14/C20."""
+    import json
+    from pathlib import Path
+    from backend.core.database import _has_legal_fact_conflict
+    from backend.rag.legal_engine import get_legal_library, validate_legal_output
+    from backend.services.compound_checker import CompoundNoticeChecker
+    from backend.services.ip_auditor import IPTechnicalAuditor
+    from backend.services.uip_advisor import UIP_SCENARIO_LIBRARY
+
+    snap = get_legal_library().to_snapshot_dict()
+    bad_342 = validate_legal_output(
+        {
+            "akta_disyorkan": "Akta 342",
+            "alasan_keputusan": "Penalti Seksyen 24(a) Akta 342 ialah denda RM100,000 atau penjara 7 tahun.",
+        },
+        snap,
+        question_context="penalti seksyen 24(a) akta 342",
+    )
+    assert not bad_342["passed"]
+    assert any("24(a)" in m for m in bad_342["penalty_mismatches"])
+
+    ak388_scen = next(s for s in UIP_SCENARIO_LIBRARY if s["id"] == "ak388_tafsiran_had_masa_serahan_pemansuhan")
+    assert "S.40(1)" in ak388_scen["tajuk"]
+    assert "Batal Perintah (S.47)" not in ak388_scen["tajuk"]
+
+    # CompoundChecker: Seksyen 13(1) Akta Makanan tanpa 1983/281, PPKM 4 & 15 berdiri sendiri, K04 SSM dalam no_kp
+    checker = CompoundNoticeChecker()
+    r_281 = checker.check_notice(
+        {
+            "no_notis": "KM-2026-001",
+            "nama_penerima": "Syarikat Test Sdn Bhd",
+            "no_kp": "202101034892",
+            "no_ssm": "",
+            "nama_premis": "Restoran Test Sdn Bhd",
+            "alamat_kejadian": "Jalan Sultan Ismail, 20200 Kuala Terengganu",
+            "tarikh_masa": "10/10/2026 10.00 pagi",
+            "peruntukan_undang": "Seksyen 13(1) Akta Makanan",
+            "butiran_kesalahan": "Makanan memudaratkan kesihatan",
+            "amaun_kompaun_rm": "RM 2,500.00",
+            "tempoh_bayaran_hari": "14 hari",
+            "nama_pegawai": "PPKP Test",
+            "no_kad_kuasa": "KKM-1234",
+        }
+    )
+    by_code_281 = {c["code"]: c["status"] for c in r_281["checks"]}
+    assert by_code_281["K04"] == "LULUS"
+    assert by_code_281["K06"] == "GAGAL"
+
+    r_ppkm4 = checker.check_notice(
+        {
+            "peruntukan_undang": "Peraturan 4 PPKM 2009",
+            "butiran_kesalahan": "Kesalahan am",
+            "amaun_kompaun_rm": "RM 500.00",
+        }
+    )
+    assert {c["code"]: c["status"] for c in r_ppkm4["checks"]}["K06"] == "GAGAL"
+
+    r_ppkm15 = checker.check_notice(
+        {
+            "peruntukan_undang": "Peraturan 15 PPKM 2009",
+            "butiran_kesalahan": "Keadaan lantai premis",
+            "amaun_kompaun_rm": "RM 500.00",
+        }
+    )
+    assert {c["code"]: c["status"] for c in r_ppkm15["checks"]}["K06"] == "GAGAL"
+
+    # _has_legal_fact_conflict guards
+    assert _has_legal_fact_conflict("merokok 2 meter dari pagar sekolah seksyen 16(2)", "merokok 6 meter dari pagar sekolah seksyen 16(2)", {})
+    assert _has_legal_fact_conflict("perintah tutup premis 14 hari seksyen 11", "perintah tutup premis 21 hari seksyen 11", {})
+    assert _has_legal_fact_conflict("umur 17 tahun merokok seksyen 16(2)", "umur 18 tahun merokok seksyen 16(2)", {})
+    assert _has_legal_fact_conflict(
+        "kedai vape orang belum dewasa cermin jelas kelihatan dari luar",
+        "kedai vape orang belum dewasa cermin legap tidak nampak dari luar",
+        {},
+    )
+    assert _has_legal_fact_conflict("pamer vape di kedai runcit", "pamer vape di kedai khas", {})
+    assert _has_legal_fact_conflict("makanan tamat tempoh di rak jualan", "makanan masih elok di rak jualan", {})
+
+    # IPTechnicalAuditor C01, C11, C14, C20
+    from backend.services.ip_auditor import IP_AUDIT_CRITERIA
+
+    auditor = IPTechnicalAuditor()
+    assert auditor._check_date_conflict("Tarikh Kejadian: 10/01/2026\nDiari Siasatan: 12/01/2026") is None
+    assert auditor._check_date_conflict("Tarikh Kejadian: 10/01/2026\nDiari Siasatan: 08/01/2026") is not None
+
+    # C14 membaca MyKad OKT (48 tahun), bukan saksi pelajar (16 tahun)
+    raw_ic_okt = (
+        "Saksi Pelajar: Ali bin Abu 100101-11-1234\n"
+        "OKT: Ahmad bin Bakar 780512-11-5678\n"
+        "Tarikh Kejadian: 10/06/2026\n"
+        "Kesalahan di bawah Seksyen 16(2) Akta 852"
+    )
+    m_okt = auditor._extract_okt_ic(raw_ic_okt)
+    assert m_okt is not None and m_okt.group(0) == "780512-11-5678"
+
+    # C11 mengira 90 hari daripada tarikh sampel dihantar (88 hari = LULUS, bukan 92 hari dari tarikh ambil)
+    spec_c11 = next(c for c in IP_AUDIT_CRITERIA if c["code"] == "C11")
+    res_c11 = auditor._evaluate_criterion_local(
+        spec_c11,
+        "Tarikh Sampel Diambil: 01/01/2026\nTarikh Sampel Dihantar: 05/01/2026\nTarikh Perakuan Juruanalisis: 03/04/2026\nAkta Makanan 1983",
+        "tarikh sampel diambil: 01/01/2026\ntarikh sampel dihantar: 05/01/2026\ntarikh perakuan juruanalisis: 03/04/2026\nakta makanan 1983",
+        "Akta 281",
+        {},
+    )
+    assert res_c11["status"] != "GAGAL"
+
+    # C20 mengesan kebocoran No. K/P mentah dalam redacted_text
+    spec_c20 = next(c for c in IP_AUDIT_CRITERIA if c["code"] == "C20")
+    res_c20 = auditor._evaluate_criterion_local(
+        spec_c20,
+        "OKT: Ahmad 850512-11-5123",
+        "OKT: Ahmad 850512-11-5123",
+        "Akta 852",
+        {},
+    )
+    assert res_c20["status"] == "GAGAL"
+
+    # prewarmed_qa_bank.json bebas S.24(a) RM100,000 / 7 tahun dan bebas Peraturan 6(2)/(3)
+    bank_path = Path(__file__).resolve().parents[2] / "data" / "rujukan" / "prewarmed_qa_bank.json"
+    bank_data = json.loads(bank_path.read_text(encoding="utf-8"))
+    for rec in bank_data.get("qa_collection", []):
+        blob_low = json.dumps(rec, ensure_ascii=False).lower()
+        assert "6(2)/(3)" not in blob_low, f"Peraturan 6(2)/(3) ditemui dalam {rec.get('id')}"
+        if rec.get("id") in ("qa-pw-2f82faaefa6d", "qa-pw-6c9e346e3c30", "qa-pw-780c67f40374", "qa-pw-543e3dd81b9f"):
+            assert "penjara 7 tahun" not in blob_low and "penjara tidak melebihi 7 tahun" not in blob_low, (
+                f"Penalti palsu 7 tahun ditemui dalam {rec.get('id')}"
+            )
 
 
 

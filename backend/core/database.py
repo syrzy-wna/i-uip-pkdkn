@@ -463,13 +463,36 @@ def _has_legal_fact_conflict(q_norm: str, cand_norm: str, cand_item: Dict[str, A
                 return True
 
     # 1c. Polariti keseluruhan (satu soalan mempunyai penafian utama tiada/tidak/belum/tanpa, satu lagi tidak)
-    # Abaikan ungkapan tanya pilihan ("ke tidak", "atau tidak", "ataupun tidak") agar tidak dianggap penafian fakta kes
-    q_for_neg = re.sub(r"\b(?:ke|atau|ataupun)\s+(?:tidak|tak|bukan)\b", " ", q_norm)
-    c_for_neg = re.sub(r"\b(?:ke|atau|ataupun)\s+(?:tidak|tak|bukan)\b", " ", cand_norm)
+    # Abaikan ungkapan tanya pilihan ("ke tidak", "atau tidak") dan frasa statutori "orang belum dewasa" agar "belum" tidak meneutralkan polariti
+    q_for_neg = re.sub(r"\b(?:ke|atau|ataupun)\s+(?:tidak|tak|bukan)\b|\borang\s+belum\s+dewasa\b|\bbelum\s+dewasa\b", " ", q_norm)
+    c_for_neg = re.sub(r"\b(?:ke|atau|ataupun)\s+(?:tidak|tak|bukan)\b|\borang\s+belum\s+dewasa\b|\bbelum\s+dewasa\b", " ", cand_norm)
     q_any_neg = bool(re.search(r"\b(?:tiada|tidak|belum|tanpa|bukan)\b", q_for_neg))
     c_any_neg = bool(re.search(r"\b(?:tiada|tidak|belum|tanpa|bukan)\b", c_for_neg))
     if q_any_neg != c_any_neg:
         return True
+
+    # 1c-bis. Pengubah fakta kritikal berlawanan (kedai khas vs kedai runcit, legap vs lutsinar/kelihatan, tamat tempoh vs masih elok)
+    _opposite_fact_pairs = (
+        (
+            ("kedai khas", "kedai khusus", "specialty shop"),
+            ("kedai runcit", "kedai serbaneka", "pasar mini", "convenience store"),
+        ),
+        (
+            ("tidak nampak dari luar", "tak nampak dari luar", "tidak kelihatan dari luar", "legap", "kabinet bertutup", "bertutup rapat", "opaque"),
+            ("kelihatan dari luar", "nampak dari luar", "jelas kelihatan", "lutsinar", "cermin jelas", "terbuka sepenuhnya"),
+        ),
+        (
+            ("tamat tempoh", "sudah luput", "telah luput", "luput tarikh", "tarikh luput", "rosak", "basi", "berkulat"),
+            ("masih elok", "belum tamat tempoh", "masih dalam tempoh", "tidak luput"),
+        ),
+    )
+    for grp_a, grp_b in _opposite_fact_pairs:
+        q_a = any(t in q_norm for t in grp_a)
+        q_b = any(t in q_norm for t in grp_b)
+        c_a = any(t in cand_norm for t in grp_a)
+        c_b = any(t in cand_norm for t in grp_b)
+        if (q_a and c_b and not c_a) or (q_b and c_a and not c_b):
+            return True
 
     # 1d. OBD / Bawah 18 tahun vs Orang Dewasa (PENTING: 'sekolah' BUKAN penanda OBD — pengawal/guru sekolah ialah dewasa!)
     obd_terms = ("pelajar", "murid", "budak", "obd", "bawah 18", "bawah umur", "remaja", "kanak")
@@ -563,6 +586,7 @@ def _has_legal_fact_conflict(q_norm: str, cand_norm: str, cand_item: Dict[str, A
         ("pantai", "taman awam", "taman rekreasi", "padang"),
         ("pondok pengawal", "pos pengawal"),
         ("pagar", "sempadan pagar", "luar pagar", "luar 3 meter", "3 meter"),
+        ("restoran", "tempat makan", "kedai makan", "medan selera", "kafe", "gerai"),
     )
     q_locs = {idx for idx, grp in enumerate(loc_groups) if any(re.search(rf"\b{re.escape(t)}\b", q_norm) for t in grp)}
     c_locs = {idx for idx, grp in enumerate(loc_groups) if any(re.search(rf"\b{re.escape(t)}\b", cand_norm) for t in grp)}
@@ -583,13 +607,22 @@ def _has_legal_fact_conflict(q_norm: str, cand_norm: str, cand_item: Dict[str, A
     if (q_scopes and c_scopes and q_scopes != c_scopes) or (q_scopes and not c_scopes and any(w in q_norm for w in ("lesen perniagaan", "pbt", "keluarkan lesen"))):
         return True
 
-    # 5d. Nombor peraturan / seksyen / kod kaedah makmal / jarak berbeza (cth. Peraturan 4 vs 8 vs 9, K03-101(1) vs (2))
+    # 5d. Nombor peraturan / seksyen / kod kaedah makmal / jarak-tempoh-umur berbeza
     q_refs = _extract_compound_legal_refs(q_norm)
     c_refs = _extract_compound_legal_refs(cand_norm)
     if q_refs and c_refs:
-        # Abaikan akta_X semata-mata jika kedua-duanya menyebut peraturan/seksyen spesifik berbeza
-        q_sec_refs = {r for r in q_refs if not r.startswith("akta_")}
-        c_sec_refs = {r for r in c_refs if not r.startswith("akta_")}
+        unit_suffixes = ("_meter", "_hari", "_tahun")
+        q_unit_refs = {r for r in q_refs if r.endswith(unit_suffixes)}
+        c_unit_refs = {r for r in c_refs if r.endswith(unit_suffixes)}
+        # Wajibkan nilai meter/hari/tahun sepadan tepat jika kedua-dua berkongsi jenis unit yang sama
+        for suf in unit_suffixes:
+            q_u = {r for r in q_unit_refs if r.endswith(suf)}
+            c_u = {r for r in c_unit_refs if r.endswith(suf)}
+            if q_u and c_u and q_u != c_u:
+                return True
+        # Abaikan akta_X & unit_refs apabila menyemak seksyen/peraturan spesifik
+        q_sec_refs = {r for r in q_refs if not r.startswith("akta_") and r not in q_unit_refs}
+        c_sec_refs = {r for r in c_refs if not r.startswith("akta_") and r not in c_unit_refs}
         if q_sec_refs and c_sec_refs and not (q_sec_refs & c_sec_refs):
             return True
         if any(r.startswith("moh_") for r in q_sec_refs) and any(r.startswith("moh_") for r in c_sec_refs) and q_sec_refs != c_sec_refs:
@@ -791,6 +824,8 @@ def is_qa_collection_eligible(analysis: Dict[str, Any], raw_resp: str = "") -> b
         return False
     if bool(analysis.get("is_followup")):
         return False
+    if bool(analysis.get("from_qa_collection")) and not str(analysis.get("matched_collection_id") or "").strip():
+        return False
     if analysis.get("ai_attempted") is True and not bool(analysis.get("ai_succeeded")):
         return False
     engine_low = str(analysis.get("engine_used") or "").lower()
@@ -918,39 +953,91 @@ class _PgCursorAdapter:
 
 
 class _PgConnAdapter:
-    """Penyesuai sambungan PostgreSQL (psycopg / psycopg_pool) bagi Cloud Run dengan sintaks `?`."""
+    """Penyesuai sambungan PostgreSQL (psycopg / psycopg_pool) bagi Cloud Run dengan sintaks `?` & auto-retry SSL putus."""
+
+    _RETRYABLE_ERR_TOKENS = (
+        "ssl connection has been closed",
+        "server closed the connection",
+        "connection not open",
+        "the connection is closed",
+        "consuming input failed",
+        "broken pipe",
+        "reset by peer",
+        "connection already closed",
+    )
 
     def __init__(self, dsn: str, pool: Optional[Any] = None) -> None:
+        self._dsn = dsn
         self._pool = pool
         self._pool_ctx: Optional[Any] = None
         self._conn: Any = None
-        if pool is None:
-            import psycopg
-            from psycopg.rows import dict_row
+        self._executed_in_tx: bool = False
 
-            normalized = dsn.replace("postgres://", "postgresql://", 1) if dsn.startswith("postgres://") else dsn
-            self._conn = psycopg.connect(normalized, row_factory=dict_row, connect_timeout=20)
+    def _open_direct_conn(self) -> Any:
+        import psycopg
+        from psycopg.rows import dict_row
 
-    def __enter__(self) -> "_PgConnAdapter":
+        normalized = (
+            self._dsn.replace("postgres://", "postgresql://", 1)
+            if self._dsn.startswith("postgres://")
+            else self._dsn
+        )
+        return psycopg.connect(
+            normalized,
+            row_factory=dict_row,
+            connect_timeout=15,
+            keepalives=1,
+            keepalives_idle=30,
+            keepalives_interval=10,
+            keepalives_count=3,
+        )
+
+    def _acquire(self) -> None:
+        self._executed_in_tx = False
         if self._pool is not None:
             self._pool_ctx = self._pool.connection(timeout=15.0)
             self._conn = self._pool_ctx.__enter__()
-        return self
+        else:
+            self._conn = self._open_direct_conn()
 
-    def __exit__(self, exc_type: Any, exc_val: Any, exc_tb: Any) -> None:
+    def _release(self, exc_type: Any = None, exc_val: Any = None, exc_tb: Any = None) -> None:
         if self._pool_ctx is not None:
             if exc_type is not None and self._conn is not None:
                 try:
                     self._conn.rollback()
                 except Exception:
                     pass
-            self._pool_ctx.__exit__(exc_type, exc_val, exc_tb)
+            try:
+                self._pool_ctx.__exit__(exc_type, exc_val, exc_tb)
+            except Exception:
+                pass
             self._pool_ctx = None
             self._conn = None
         elif self._conn is not None:
             if exc_type is not None:
-                self._conn.rollback()
-            self._conn.close()
+                try:
+                    self._conn.rollback()
+                except Exception:
+                    pass
+            try:
+                self._conn.close()
+            except Exception:
+                pass
+            self._conn = None
+
+    def _is_retryable_disconnect(self, exc: Exception) -> bool:
+        cls_name = type(exc).__name__.lower()
+        if "operationalerror" not in cls_name and "interfaceerror" not in cls_name:
+            return False
+        msg = str(exc).lower()
+        return any(tok in msg for tok in self._RETRYABLE_ERR_TOKENS)
+
+    def __enter__(self) -> "_PgConnAdapter":
+        self._acquire()
+        return self
+
+    def __exit__(self, exc_type: Any, exc_val: Any, exc_tb: Any) -> None:
+        self._release(exc_type, exc_val, exc_tb)
 
     @staticmethod
     def _translate_sql(sql: str) -> str:
@@ -958,14 +1045,28 @@ class _PgConnAdapter:
         return sql.replace("%", "%%").replace("?", "%s")
 
     def execute(self, sql: str, params: tuple[Any, ...] = ()) -> _PgCursorAdapter:
-        if params:
-            cur = self._conn.execute(self._translate_sql(sql), params)
-        else:
-            cur = self._conn.execute(sql)
-        return _PgCursorAdapter(cur)
+        is_first = not getattr(self, "_executed_in_tx", False)
+        sql_norm = self._translate_sql(sql) if params else sql
+        try:
+            if self._conn is None:
+                self._acquire()
+            cur = self._conn.execute(sql_norm, params) if params else self._conn.execute(sql_norm)
+            self._executed_in_tx = True
+            return _PgCursorAdapter(cur)
+        except Exception as exc:
+            if not is_first or not self._is_retryable_disconnect(exc):
+                raise
+            logger.warning("Sambungan PostgreSQL/Neon terputus (%s); cuba sambung semula 1x...", str(exc)[:120])
+            self._release(type(exc), exc, None)
+            self._acquire()
+            cur = self._conn.execute(sql_norm, params) if params else self._conn.execute(sql_norm)
+            self._executed_in_tx = True
+            return _PgCursorAdapter(cur)
 
     def commit(self) -> None:
-        self._conn.commit()
+        if self._conn is not None:
+            self._conn.commit()
+        self._executed_in_tx = False
 
 
 class UIPDatabase:
@@ -1007,15 +1108,34 @@ class UIPDatabase:
             normalized = dsn.replace("postgres://", "postgresql://", 1) if dsn.startswith("postgres://") else dsn
             self._pg_pool = ConnectionPool(
                 conninfo=normalized,
-                min_size=1,
-                max_size=10,
-                max_idle=300,
-                kwargs={"row_factory": dict_row, "connect_timeout": 15},
+                min_size=0,
+                max_size=20,
+                max_idle=60,
+                max_lifetime=300,
+                check=ConnectionPool.check_connection,
+                kwargs={
+                    "row_factory": dict_row,
+                    "connect_timeout": 15,
+                    "keepalives": 1,
+                    "keepalives_idle": 30,
+                    "keepalives_interval": 10,
+                    "keepalives_count": 3,
+                },
                 open=True,
             )
         except Exception as exc:
             logger.warning("Inisialisasi pool PostgreSQL gagal (akan cuba semula): %s", exc)
             self._pg_pool = None
+
+    def close_pool(self) -> None:
+        """Menutup pool sambungan PostgreSQL secara bersih semasa shutdown Cloud Run."""
+        if self._pg_pool is not None:
+            try:
+                self._pg_pool.close()
+            except Exception as exc:
+                logger.warning("Ralat menutup pool PostgreSQL: %s", exc)
+            finally:
+                self._pg_pool = None
 
     def _connect(self) -> Any:
         if self.use_postgres:
@@ -1275,60 +1395,81 @@ class UIPDatabase:
                 )
                 """
             )
-            # Produksi: pastikan tiada akaun demo palsu atau log seed tinggal dalam pangkalan data
-            conn.execute("DELETE FROM users WHERE is_demo = 1")
-            conn.execute("DELETE FROM activity_logs WHERE id LIKE ?", ("act-seed-%",))
-            # Penjajaran gred SSM lama kepada SSPA (U29->U5, U32->U6, U36->U7, dll.)
-            for old_g, new_g in LEGACY_TO_SSPA_GRADE.items():
-                conn.execute("UPDATE users SET grade = ? WHERE UPPER(grade) = ?", (new_g, old_g))
-            # FASA 3.5: Tandakan secara automatik semua rekod lama Koleksi Q&A pra-v2.5 atau tiada statute_library_version sebagai STALE
-            conn.execute(
-                """
-                UPDATE dev_archive_records
-                SET action_type = ?
-                WHERE category = ? AND action_type = ?
-                  AND (
-                      redacted_analysis_json IS NULL
-                      OR redacted_analysis_json = ''
-                      OR redacted_analysis_json NOT LIKE ?
-                      OR redacted_analysis_json NOT LIKE ?
-                  )
-                """,
-                ("TANYA_PAKAR_UIP_STALE", "ADVISOR_QA", "TANYA_PAKAR_UIP", "%statute_library_version%", "%status_kesalahan%"),
-            )
-            # Padamkan secara automatik rekod lama rosak (Seksyen 2 — Tafsiran / rag_custom_query / fallback lama) semasa startup
-            # Awas: Jangan padam rekod sah `qa-pw-%`, Akta 388, atau teks yang kebetulan menyebut "tafsiran" di hujung dokumen.
-            conn.execute(
-                """
-                DELETE FROM dev_archive_records
-                WHERE category = ?
-                  AND LOWER(COALESCE(id, '')) NOT LIKE ?
-                  AND LOWER(COALESCE(akta_utama, '')) NOT LIKE ?
-                  AND (
-                      LOWER(COALESCE(redacted_analysis_json, '')) LIKE ?
-                      OR LOWER(COALESCE(redacted_analysis_json, '')) LIKE ?
-                      OR LOWER(COALESCE(redacted_analysis_json, '')) LIKE ?
-                      OR LOWER(COALESCE(redacted_analysis_json, '')) LIKE ?
-                      OR LOWER(COALESCE(redacted_analysis_json, '')) LIKE ?
-                      OR LOWER(COALESCE(redacted_analysis_json, '')) LIKE ?
-                      OR LOWER(COALESCE(redacted_response_text, '')) LIKE ?
-                      OR LOWER(COALESCE(status_summary, '')) LIKE ?
-                  )
-                """,
-                (
-                    "ADVISOR_QA",
-                    "qa-pw-%",
-                    "%388%",
-                    "%seksyen 2 — tafsiran%",
-                    "%seksyen 2 - tafsiran%",
-                    "%\"seksyen_kesalahan\": \"seksyen 2%",
-                    "%rag_custom_query%",
-                    "%rujukan statutori uip mengikut situasi soalan%",
-                    "%\"is_fallback_response\": true%",
-                    "%seksyen 2 — tafsiran%",
-                    "%seksyen 2 — tafsiran%",
-                ),
-            )
+            # Elak full-table-scan pada setiap cold start Cloud Run (PostgreSQL) — jalankan sekali per versi skema
+            run_maint = True
+            maint_row = None
+            if self.use_postgres:
+                maint_row = conn.execute(
+                    "SELECT value FROM runtime_settings WHERE key = ?",
+                    ("schema_maintenance_version",),
+                ).fetchone()
+                run_maint = (str(maint_row["value"]) if maint_row else "") != "v2.7"
+            if run_maint:
+                # Produksi: pastikan tiada akaun demo palsu atau log seed tinggal dalam pangkalan data
+                conn.execute("DELETE FROM users WHERE is_demo = 1")
+                conn.execute("DELETE FROM activity_logs WHERE id LIKE ?", ("act-seed-%",))
+                # Penjajaran gred SSM lama kepada SSPA (U29->U5, U32->U6, U36->U7, dll.)
+                for old_g, new_g in LEGACY_TO_SSPA_GRADE.items():
+                    conn.execute("UPDATE users SET grade = ? WHERE UPPER(grade) = ?", (new_g, old_g))
+                # FASA 3.5: Tandakan secara automatik semua rekod lama Koleksi Q&A pra-v2.5 atau tiada statute_library_version sebagai STALE
+                conn.execute(
+                    """
+                    UPDATE dev_archive_records
+                    SET action_type = ?
+                    WHERE category = ? AND action_type = ?
+                      AND (
+                          redacted_analysis_json IS NULL
+                          OR redacted_analysis_json = ''
+                          OR redacted_analysis_json NOT LIKE ?
+                          OR redacted_analysis_json NOT LIKE ?
+                      )
+                    """,
+                    ("TANYA_PAKAR_UIP_STALE", "ADVISOR_QA", "TANYA_PAKAR_UIP", "%statute_library_version%", "%status_kesalahan%"),
+                )
+                # Padamkan secara automatik rekod lama rosak (Seksyen 2 — Tafsiran / rag_custom_query / fallback lama)
+                conn.execute(
+                    """
+                    DELETE FROM dev_archive_records
+                    WHERE category = ?
+                      AND LOWER(COALESCE(id, '')) NOT LIKE ?
+                      AND LOWER(COALESCE(akta_utama, '')) NOT LIKE ?
+                      AND (
+                          LOWER(COALESCE(redacted_analysis_json, '')) LIKE ?
+                          OR LOWER(COALESCE(redacted_analysis_json, '')) LIKE ?
+                          OR LOWER(COALESCE(redacted_analysis_json, '')) LIKE ?
+                          OR LOWER(COALESCE(redacted_analysis_json, '')) LIKE ?
+                          OR LOWER(COALESCE(redacted_analysis_json, '')) LIKE ?
+                          OR LOWER(COALESCE(redacted_analysis_json, '')) LIKE ?
+                          OR LOWER(COALESCE(redacted_response_text, '')) LIKE ?
+                          OR LOWER(COALESCE(status_summary, '')) LIKE ?
+                      )
+                    """,
+                    (
+                        "ADVISOR_QA",
+                        "qa-pw-%",
+                        "%388%",
+                        "%seksyen 2 — tafsiran%",
+                        "%seksyen 2 - tafsiran%",
+                        "%\"seksyen_kesalahan\": \"seksyen 2%",
+                        "%rag_custom_query%",
+                        "%rujukan statutori uip mengikut situasi soalan%",
+                        "%\"is_fallback_response\": true%",
+                        "%seksyen 2 — tafsiran%",
+                        "%seksyen 2 — tafsiran%",
+                    ),
+                )
+                if self.use_postgres:
+                    now_maint = _utc_now_iso()
+                    if maint_row:
+                        conn.execute(
+                            "UPDATE runtime_settings SET value = ?, updated_at = ? WHERE key = ?",
+                            ("v2.7", now_maint, "schema_maintenance_version"),
+                        )
+                    else:
+                        conn.execute(
+                            "INSERT INTO runtime_settings (key, value, updated_at) VALUES (?, ?, ?)",
+                            ("schema_maintenance_version", "v2.7", now_maint),
+                        )
             conn.commit()
         self._invalidate_qa_cache()
 
@@ -1634,6 +1775,11 @@ class UIPDatabase:
         full_name = str(payload.get("full_name") or "").strip()
         if not email or "@" not in email:
             raise ValueError("Sila masukkan alamat e-mel rasmi yang sah.")
+        if settings.allowed_email_domains and email not in settings.dev_admin_emails:
+            email_domain = email.rsplit("@", 1)[-1].strip().lower()
+            if email_domain not in settings.allowed_email_domains:
+                allowed_txt = ", ".join(f"@{d}" for d in settings.allowed_email_domains)
+                raise ValueError(f"Pendaftaran terhad kepada e-mel rasmi ({allowed_txt}).")
         if len(password) < 8 or len(password) > 128:
             raise ValueError("Kata laluan mesti antara 8 hingga 128 huruf atau nombor.")
         if len(full_name) < 3:
@@ -1741,42 +1887,44 @@ class UIPDatabase:
                 raise ValueError("Maklum balas pengesahan Google tidak sah. Sila cuba semula.") from exc
             if str(claims.get("email_verified", "")).lower() != "true":
                 raise ValueError("Alamat e-mel Akaun Google anda belum disahkan oleh Google.")
-            if settings.google_client_id:
-                aud_id = str(claims.get("aud") or "").strip()
-                if not aud_id or aud_id != settings.google_client_id:
-                    raise ValueError(
-                        "Log masuk Google sedang diselenggara. Sila gunakan Log Masuk E-mel atau hubungi pentadbir sistem."
-                    )
+            if not settings.google_client_id:
+                raise ValueError("Log masuk Google tidak dikonfigurasi dengan lengkap. Sila hubungi pentadbir sistem.")
+            aud_id = str(claims.get("aud") or "").strip()
+            if not aud_id or aud_id != settings.google_client_id:
+                raise ValueError(
+                    "Log masuk Google sedang diselenggara. Sila gunakan Log Masuk E-mel atau hubungi pentadbir sistem."
+                )
             email = str(claims.get("email") or "").strip().lower()
             full_name = str(claims.get("name") or "").strip()
             if not email or "@" not in email:
                 raise ValueError("Maklumat e-mel daripada Akaun Google tidak lengkap. Sila cuba semula.")
             return {"email": email, "full_name": full_name}
 
-        # Aliran Access Token (OAuth 2.0 Token Client Popup): sahkan audience jika Google Client ID dikonfigurasi
-        if settings.google_client_id:
-            try:
-                ti_resp = httpx.get(
-                    "https://oauth2.googleapis.com/tokeninfo",
-                    params={"access_token": access_token},
-                    timeout=10.0,
-                )
-            except Exception as exc:
-                logger.warning("Gagal mengesahkan audience token Google: %s", exc)
-                raise ValueError(
-                    "Tidak dapat menghubungi perkhidmatan log masuk Google buat masa ini. Sila cuba semula atau gunakan Log Masuk E-mel."
-                ) from exc
-            if ti_resp.status_code != 200:
-                raise ValueError("Sesi log masuk Google tidak sah atau telah tamat tempoh. Sila tekan butang Google sekali lagi.")
-            try:
-                ti_claims = ti_resp.json()
-            except ValueError as exc:
-                raise ValueError("Maklum balas pengesahan Google tidak sah. Sila cuba semula.") from exc
-            aud_val = str(ti_claims.get("aud") or ti_claims.get("azp") or "").strip()
-            if not aud_val or aud_val != settings.google_client_id:
-                raise ValueError(
-                    "Log masuk Google sedang diselenggara. Sila gunakan Log Masuk E-mel atau hubungi pentadbir sistem."
-                )
+        # Aliran Access Token (OAuth 2.0 Token Client Popup): sahkan audience secara fail-closed
+        if not settings.google_client_id:
+            raise ValueError("Log masuk Google tidak dikonfigurasi dengan lengkap. Sila hubungi pentadbir sistem.")
+        try:
+            ti_resp = httpx.get(
+                "https://oauth2.googleapis.com/tokeninfo",
+                params={"access_token": access_token},
+                timeout=10.0,
+            )
+        except Exception as exc:
+            logger.warning("Gagal mengesahkan audience token Google: %s", exc)
+            raise ValueError(
+                "Tidak dapat menghubungi perkhidmatan log masuk Google buat masa ini. Sila cuba semula atau gunakan Log Masuk E-mel."
+            ) from exc
+        if ti_resp.status_code != 200:
+            raise ValueError("Sesi log masuk Google tidak sah atau telah tamat tempoh. Sila tekan butang Google sekali lagi.")
+        try:
+            ti_claims = ti_resp.json()
+        except ValueError as exc:
+            raise ValueError("Maklum balas pengesahan Google tidak sah. Sila cuba semula.") from exc
+        aud_val = str(ti_claims.get("aud") or ti_claims.get("azp") or "").strip()
+        if not aud_val or aud_val != settings.google_client_id:
+            raise ValueError(
+                "Log masuk Google sedang diselenggara. Sila gunakan Log Masuk E-mel atau hubungi pentadbir sistem."
+            )
 
         try:
             resp = httpx.get(
@@ -2041,17 +2189,26 @@ class UIPDatabase:
         if is_local or "gemini" not in m:
             return False, 0.0, 0.0
 
-        # Kadar rujukan rasmi Gemini Pay-As-You-Go (USD per 1,000,000 token)
-        if any(k in m for k in ("argon", "carbon", "neon", "pro", "3.1-pro")):
-            in_rate_per_1m = 1.25
-            out_rate_per_1m = 10.00
+        # Kadar rujukan rasmi Gemini Pay-As-You-Go Disember 2026 (USD per 1,000,000 token)
+        if any(k in m for k in ("carbon", "argon")):
+            in_rate_per_1m = 4.00
+            out_rate_per_1m = 20.00
+        elif "neon" in m:
+            in_rate_per_1m = 3.00
+            out_rate_per_1m = 15.00
         elif "decision" in m:
-            in_rate_per_1m = 0.30
-            out_rate_per_1m = 1.50
+            in_rate_per_1m = 0.10
+            out_rate_per_1m = 0.00
+        elif "flash-lite" in m or "lite" in m:
+            in_rate_per_1m = 0.10
+            out_rate_per_1m = 0.40
+        elif any(k in m for k in ("pro", "3.1-pro")):
+            in_rate_per_1m = 2.00
+            out_rate_per_1m = 12.00
         else:
-            # gemini-4-hydrogen / standard flash
-            in_rate_per_1m = 0.30
-            out_rate_per_1m = 2.50
+            # gemini-helium / gemini-4-hydrogen
+            in_rate_per_1m = 1.50
+            out_rate_per_1m = 7.50
 
         usd = (max(0, input_tokens) / 1_000_000.0) * in_rate_per_1m + (
             max(0, output_tokens) / 1_000_000.0
@@ -3602,8 +3759,20 @@ class UIPDatabase:
                     continue
                 if max_unmatched >= 3 and spec_ratio < 0.75:
                     continue
-                q_sec_refs = {r for r in q_ref_codes if not r.startswith("akta_")}
-                c_sec_refs = {r for r in cand_ref_codes if not r.startswith("akta_")}
+                unit_suffixes = ("_meter", "_hari", "_tahun")
+                q_unit_refs = {r for r in q_ref_codes if r.endswith(unit_suffixes)}
+                c_unit_refs = {r for r in cand_ref_codes if r.endswith(unit_suffixes)}
+                unit_conflict = False
+                for suf in unit_suffixes:
+                    q_u = {r for r in q_unit_refs if r.endswith(suf)}
+                    c_u = {r for r in c_unit_refs if r.endswith(suf)}
+                    if q_u and c_u and q_u != c_u:
+                        unit_conflict = True
+                        break
+                if unit_conflict:
+                    continue
+                q_sec_refs = {r for r in q_ref_codes if not r.startswith("akta_") and r not in q_unit_refs}
+                c_sec_refs = {r for r in cand_ref_codes if not r.startswith("akta_") and r not in c_unit_refs}
                 if q_sec_refs and c_sec_refs and not (q_sec_refs & c_sec_refs):
                     continue
                 if any(r.startswith("moh_") for r in q_sec_refs | c_sec_refs) and q_sec_refs != c_sec_refs:

@@ -14,10 +14,11 @@ from dataclasses import asdict
 from typing import Any, Dict, List, Optional
 from urllib.parse import quote, urlparse
 
-from fastapi import APIRouter, BackgroundTasks, Depends, FastAPI, File, Form, Header, HTTPException, Query, Request, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, FastAPI, File, Form, Header, HTTPException, Query, Request, Response, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse, Response
+from fastapi.middleware.gzip import GZipMiddleware
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from backend.core.config import settings
@@ -165,11 +166,11 @@ def _build_full_system_status(is_admin: bool = False) -> Dict[str, Any]:
 
     payload = dict(router_service.get_system_status())
     if not is_admin:
-        payload["masked_api_key"] = "********" if settings.has_gemini_key else ""
+        payload["masked_api_key"] = ""
         if isinstance(payload.get("gemini"), dict):
             payload["gemini"] = {
                 **payload["gemini"],
-                "masked_api_key": "********" if settings.has_gemini_key else "",
+                "masked_api_key": "",
             }
         if isinstance(payload.get("ollama"), dict):
             payload["ollama"] = {
@@ -262,6 +263,7 @@ async def lifespan(_app: FastAPI):
     except Exception as exc:
         logger.warning("Seeder Bank Q&A semasa startup gagal (non-fatal): %s", exc)
     yield
+    db_service.close_pool()
 
 
 app = FastAPI(
@@ -277,6 +279,7 @@ app = FastAPI(
     openapi_url=None if _is_cloud_run else "/openapi.json",
 )
 
+app.add_middleware(GZipMiddleware, minimum_size=1024)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,
@@ -496,7 +499,7 @@ def get_runtime_settings(
     is_admin = bool(caller and str(caller.get("email") or "").strip().lower() in settings.dev_admin_emails)
     return {
         "gemini_api_key_configured": settings.has_gemini_key,
-        "masked_gemini_api_key": settings.masked_gemini_key if is_admin else ("********" if settings.has_gemini_key else ""),
+        "masked_gemini_api_key": settings.masked_gemini_key if is_admin else "",
         "google_client_id": settings.google_client_id,
         "google_client_id_configured": bool(settings.google_client_id),
         "ollama_base_url": settings.ollama_base_url if is_admin else "",
@@ -620,8 +623,10 @@ def delete_case(
 @app.post("/api/redact")
 def redact_text(
     req: RedactRequest,
+    response: Response,
     _officer: Dict[str, Any] = Depends(_require_authenticated_officer),
 ) -> Dict[str, Any]:
+    response.headers["Cache-Control"] = "no-store, private"
     result = router_service.redactor.redact(req.text, use_ollama=req.use_ollama)
     return {
         "original_text": result.original_text,
@@ -774,7 +779,8 @@ async def audit_ip_endpoint(
     if case_id:
         is_admin = bool(current_officer.get("is_dev_admin"))
         try:
-            db_service.upsert_case(
+            await run_in_threadpool(
+                db_service.upsert_case,
                 {
                     "id": case_id,
                     "akta_utama": akta_utama,
@@ -1108,7 +1114,8 @@ async def ingest_statutory_act(
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
-    stale_marked = db_service.invalidate_advisor_qa_cache(
+    stale_marked = await run_in_threadpool(
+        db_service.invalidate_advisor_qa_cache,
         akta_code=ingest_meta["canonical_akta_code"],
         new_version=ingest_meta["statute_library_version"],
     )
@@ -1121,7 +1128,8 @@ async def ingest_statutory_act(
         "legal_library_ingest": ingest_meta,
         "stale_qa_cache_marked": stale_marked,
     }
-    _archive_safely(
+    await run_in_threadpool(
+        _archive_safely,
         category="OCR_EVIDENCE",
         action_type="INGEST_AKTA_RAG",
         endpoint="/api/rag/ingest",
@@ -1430,7 +1438,8 @@ def get_demo_accounts() -> Dict[str, Any]:
 
 
 @app.post("/api/auth/register")
-def register_officer_account(req: RegisterAccountRequest, request: Request) -> Dict[str, Any]:
+def register_officer_account(req: RegisterAccountRequest, request: Request, response: Response) -> Dict[str, Any]:
+    response.headers["Cache-Control"] = "no-store, private"
     _check_rate_limit(f"auth:reg:{_client_ip(request)}", max_requests=15, window_sec=60.0)
     try:
         res = db_service.register_user(req.model_dump())
@@ -1463,7 +1472,8 @@ def register_officer_account(req: RegisterAccountRequest, request: Request) -> D
 
 
 @app.post("/api/auth/login")
-def login_officer_account(req: LoginRequest, request: Request) -> Dict[str, Any]:
+def login_officer_account(req: LoginRequest, request: Request, response: Response) -> Dict[str, Any]:
+    response.headers["Cache-Control"] = "no-store, private"
     _check_rate_limit(f"auth:login:{_client_ip(request)}", max_requests=20, window_sec=60.0)
     res = db_service.authenticate_user(req.email, req.password)
     if not res:
@@ -1485,7 +1495,8 @@ def login_officer_account(req: LoginRequest, request: Request) -> Dict[str, Any]
 
 
 @app.post("/api/auth/google")
-def google_auth_officer(req: GoogleAuthRequest, request: Request) -> Dict[str, Any]:
+def google_auth_officer(req: GoogleAuthRequest, request: Request, response: Response) -> Dict[str, Any]:
+    response.headers["Cache-Control"] = "no-store, private"
     _check_rate_limit(f"auth:google:{_client_ip(request)}", max_requests=20, window_sec=60.0)
     try:
         res = db_service.authenticate_or_register_google_user(req.model_dump())
@@ -1580,13 +1591,17 @@ def list_advisor_answered_questions(
     akta: Optional[str] = Query(default=None),
     q: Optional[str] = Query(default=None),
     limit: int = Query(default=150, ge=1, le=1000),
+    include_flat_items: bool = Query(default=True),
     _officer: Dict[str, Any] = Depends(_require_authenticated_officer),
 ) -> Dict[str, Any]:
-    return db_service.list_advisor_answered_questions(
+    res = db_service.list_advisor_answered_questions(
         akta=akta,
         q=q,
         limit=limit,
     )
+    if not include_flat_items:
+        res = {**res, "items": []}
+    return res
 
 
 @app.post("/api/advisor/consult")
@@ -1708,6 +1723,7 @@ def consult_sop_brain_endpoint(
                 "sop_references": brain.get_sop_summaries(route.selected_sop_ids),
                 "mod": "deterministic_fallback",
                 "model_used": "rujukan-pantas-sop-2024",
+                "statut_disuntik": True,
                 "fallback_error": "Bantuan AI sedang tergendala. Rujukan SOP KKM 2024 dipaparkan mengikut padanan kata kunci.",
             }
         except Exception:
@@ -1717,6 +1733,7 @@ def consult_sop_brain_endpoint(
                 "sop_references": [],
                 "mod": "deterministic_fallback",
                 "model_used": "rujukan-pantas-sop-2024",
+                "statut_disuntik": False,
                 "fallback_error": "Bantuan AI dan indeks SOP sedang tergendala buat sementara waktu.",
             }
     latency_ms = int((time.perf_counter() - t0) * 1000)
@@ -1836,6 +1853,11 @@ def export_dev_vault_bundle_endpoint(
 ) -> Response:
     fmt = "jsonl" if req.format == "jsonl" else "zip"
     mode = "full" if req.mode == "full" else "redacted"
+    if mode == "full" and settings.dev_archive_redact_only:
+        raise HTTPException(
+            status_code=403,
+            detail="Mod eksport penuh (tanpa penyamaran) dinyahaktifkan demi pematuhan PDPA/OSA di pelayan awan.",
+        )
     data_bytes, fname, mime = dev_vault_service.build_export_bundle(
         mode=mode,
         fmt=fmt,

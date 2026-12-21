@@ -211,11 +211,12 @@ export default function AuditPanel({
     );
   }
 
-  const issueCount = report.counts.GAGAL + report.counts.SEMAK;
+  const issueCount = (report.counts?.GAGAL ?? 0) + (report.counts?.SEMAK ?? 0);
+  const statusUpper = report.readiness_status || "";
   const badgeClass =
-    report.readiness_status.includes("SEDIA")
+    statusUpper.includes("SEDIA")
       ? "bg-emerald-100 text-emerald-900 border-emerald-300"
-      : report.readiness_status.includes("DITOLAK") || report.readiness_status.includes("KRITIKAL")
+      : statusUpper.includes("DITOLAK") || statusUpper.includes("KRITIKAL")
         ? "bg-rose-100 text-rose-900 border-rose-300"
         : "bg-amber-100 text-amber-900 border-amber-300";
 
@@ -461,7 +462,7 @@ export default function AuditPanel({
                   className={`shrink-0 rounded-full px-3 py-1 text-xs font-bold ${
                     sec.status === "LENGKAP"
                       ? "bg-emerald-100 text-emerald-800"
-                      : sec.status.includes("KUIRI")
+                      : (sec.status || "").includes("KUIRI")
                         ? "bg-rose-100 text-rose-800"
                         : "bg-amber-100 text-amber-900"
                   }`}

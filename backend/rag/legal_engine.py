@@ -828,12 +828,12 @@ DEFAULT_MASTER_OFFENCES_MATRIX: List[Dict[str, Any]] = [
         "statute_id": "AKTA_852",
         "offence_section": "Seksyen 13(1)",
         "read_together_with": ["Seksyen 49 Akta 852 (jika pertubuhan perbadanan)"],
-        "offence_title": "Penjual: Menjual atau memberikan produk tembakau, bahan merokok atau produk pengganti tembakau kepada Orang Belum Dewasa (OBD < 18 tahun)",
+        "offence_title": "Penjual: Menjual produk tembakau, bahan merokok atau produk pengganti tembakau, atau mengadakan perkhidmatan merokok kepada Orang Belum Dewasa (OBD < 18 tahun)",
         "target_offender": "PENJUAL_PENGILANG",
         "mandatory_elements": [
             {
                 "element_no": 1,
-                "description": "OKT menjual atau memberikan apa-apa produk tembakau, bahan merokok atau produk pengganti tembakau.",
+                "description": "OKT menjual apa-apa produk tembakau, bahan merokok atau produk pengganti tembakau, atau mengadakan apa-apa perkhidmatan untuk merokok.",
                 "must_prove": "Saksi transaksi jualan (PPKP atau rakaman S.112 OBD), resit bayaran/QR, atau rakaman CCTV + produk yang disita melalui Borang S.36.",
             },
             {
@@ -2578,7 +2578,7 @@ DEFAULT_MASTER_OFFENCES_MATRIX: List[Dict[str, Any]] = [
             },
         ],
         "explicit_exclusions_and_traps": [
-            "PRINSIP LEX SPECIALIS: Jika berlaku di bawah Akta 281 (S.4(6)) atau Akta 342 (S.22(c)), gunakan seksyen khusus Akta KKM terlebih dahulu. Jika berlaku di bawah Akta 852 (tiada seksyen maklumat palsu am) atau aduan palsu bagi memudaratkan premis lain (S.182 Akta 574), rujuk PDRM melalui Laporan Polis S.107 KTJ (Non-Seizable, perlukan OTI S.108(2) KTJ).",
+            "PRINSIP LEX SPECIALIS: Jika berlaku di bawah Akta 281 (S.4(6)) atau Akta 342 (S.22(d) — maklumat palsu; S.22(c) ialah enggan memberi maklumat), gunakan seksyen khusus Akta KKM terlebih dahulu. Jika berlaku di bawah Akta 852 (tiada seksyen maklumat palsu am) atau aduan palsu bagi memudaratkan premis lain (S.182 Akta 574), rujuk PDRM melalui Laporan Polis S.107 KTJ (Non-Seizable, perlukan OTI S.108(2) KTJ).",
         ],
         "penalty_section": "Seksyen 177 Kanun Keseksaan [Akta 574]",
         "penalty_first_offence": {
@@ -2597,7 +2597,7 @@ DEFAULT_MASTER_OFFENCES_MATRIX: List[Dict[str, Any]] = [
             "notice_section": "Laporan Polis Seksyen 107 KTJ [Akta 593]",
         },
         "special_legal_requirements": [
-            "Semak dahulu sama ada seksyen khusus Akta KKM terpakai (S.4(6) Akta 281 / S.22(c) Akta 342)",
+            "Semak dahulu sama ada seksyen khusus Akta KKM terpakai (S.4(6) Akta 281 / S.22(d) Akta 342)",
             "Bagi rujukan Akta 574 (S.177 / S.182), buat Laporan Polis S.107 KTJ dengan bukti kepalsuan maklumat",
         ],
         "mandatory_exhibits": [
@@ -4221,6 +4221,7 @@ def infer_domain_statute_ids(question: str, akta_hint: str = "Semua") -> Optiona
         "AKTA_852_PERATURAN_PEMBUNGKUSAN_2024",
         "AKTA_852_PERATURAN_PENDAFTARAN_2024",
         "AKTA_852_PERATURAN_NOTIS_S47_2024",
+        "AKTA_852_PERINTAH_MAKMAL_2024",
     }
     akta_281_core = {"AKTA_281", "AKTA_281_PINDAAN_2024", "PPKM_2009"}
     akta_281_full = {"AKTA_281", "AKTA_281_PINDAAN_2024", "PPKM_2009", "PPM_1985"}
@@ -4281,7 +4282,7 @@ def infer_domain_statute_ids(question: str, akta_hint: str = "Semua") -> Optiona
         "ashtray", "bekas abu", "tanda larangan", "tanda amaran", "papan tanda",
         "kod qr", "obd", "ppkht", "852", "amaran kesihatan bergambar", "pembungkusan rokok",
         "pelabelan rokok", "pembungkusan vape",
-        "257/2024", "258/2024", "259/2024", "260/2024", "261/2024", "262/2024", "264/2024",
+        "257/2024", "258/2024", "259/2024", "260/2024", "261/2024", "262/2024", "263/2024", "264/2024",
     )) or bool(re.search(r"\b(?:17\(1\)|16\(2\)|16\(3\))(?=\W|$)", q_low))
 
     has_food_strong = _has_any((
@@ -4523,7 +4524,7 @@ def evaluate_offence_elements_against_facts(
     ) and not re.search(r"\b(?:iklan|promosi|tajaan|luar\s+kedai|online|bawah\s+18)\b", q_low, re.I):
         blocked_action = True
         trap_triggered = (
-            "Pengecualian Kedai Khas di bawah Peraturan 6(2)/(3) P.U. (A) 260/2024: pameran di dalam kedai khas yang tidak kelihatan dari luar premis "
+            "Pengecualian Kedai Khas di bawah Peraturan 6(2) P.U. (A) 260/2024: pameran di dalam kedai khas yang tidak kelihatan dari luar premis "
             "dan melarang masuk OBD adalah dibenarkan, tertakluk kepada larangan pengiklanan/promosi Seksyen 7 dan 9 Akta 852."
         )
     elif off_id in ("AKTA_281_S13A_2", "AKTA_281_S13B_1") and re.search(
@@ -4978,7 +4979,7 @@ def _build_valid_sections_index(
 
     # Pastikan seksyen teras yang sah mengikut pindaan terkini sentiasa terindeks bagi akta induk & rujukan silang
     for k_act, extras in (
-        ("AKTA_852", {"3", "7", "9", "10", "13", "15", "16", "17", "18", "24", "25", "30", "31", "35", "36", "41", "43", "47", "48", "49", "51"}),
+        ("AKTA_852", {"3", "7", "9", "10", "13", "15", "16", "17", "18", "24", "25", "27", "30", "31", "32", "33", "34", "35", "36", "39", "40", "41", "43", "45", "47", "48", "49", "51"}),
         ("AKTA_281", {"3", "4", "5", "6", "11", "13", "13A", "13B", "13C", "14", "15", "16", "17", "19", "20", "32A", "32B", "33", "33A"}),
         ("AKTA_154", {"4", "5", "8", "13", "20", "21", "22", "22A", "23", "23A", "24", "25"}),
         ("AKTA_342", {"3", "10", "11", "12", "14", "14A", "15", "15A", "18", "21A", "21B", "21C", "22", "22A", "23", "24", "24A", "25"}),
@@ -5352,6 +5353,7 @@ def validate_legal_output(
                     "AKTA_852_PERATURAN_PEMBUNGKUSAN_2024",
                     "AKTA_852_PERATURAN_PENDAFTARAN_2024",
                     "AKTA_852_PERATURAN_NOTIS_S47_2024",
+                    "AKTA_852_PERINTAH_MAKMAL_2024",
                 ]))
             else:
                 check_keys = default_lookup_keys
@@ -5482,8 +5484,17 @@ def validate_legal_output(
             except ValueError:
                 pass
 
-    # Semak had kompaun Akta 342 Pindaan Akta A1742 / P.U.(A) 139/2025 (Individu maks RM5,000 / Korporat maks RM50,000)
+    # Semak ralat fakta denda/penjara palsu Seksyen 24(a) Akta 342 (RUU 2021 RM100,000 / 7 tahun vs Warta Akta A1742)
     if re.search(r"\bakta\s+342\b", low_combined):
+        for s24a_m in re.finditer(r"seksyen\s+24\(a\)", low_combined):
+            ctx_24a = low_combined[max(0, s24a_m.start() - 40) : min(len(low_combined), s24a_m.end() + 140)]
+            if any(w in ctx_24a for w in _warn_ctx_words) or any(ok in ctx_24a for ok in ("ruu 2021", "ditarik balik", "24(b)")):
+                continue
+            if re.search(r"rm\s?100,?000|7\s*tahun|tujuh\s*tahun", ctx_24a):
+                penalty_mismatches.append(
+                    "Ralat penalti Seksyen 24(a) Akta 342 (Akta A1742): individu maksimum RM10,000 atau penjara maksimum 2 tahun atau kedua-duanya (BUKAN RM100,000 / 7 tahun). RM100,000 ialah Seksyen 24(b) bagi pertubuhan perbadanan."
+                )
+                break
         for comp_m in re.finditer(r"kompaun(?:\s+(?:individu|maksimum|sehingga|sebanyak))?(?:\s+seksyen\s+25\s+akta\s+342)?(?:\s+ialah)?\s+rm\s?([\d,]+(?:\.\d{1,2})?)", low_combined):
             try:
                 val = float(comp_m.group(1).replace(",", ""))
@@ -5499,7 +5510,7 @@ def validate_legal_output(
                     )
                 elif abs(val - 1000.0) < 0.01 and any(k in ctx_both for k in ("maksimum", "paling tinggi", "had kompaun", "denda maksimum", "24(a)")):
                     penalty_mismatches.append(
-                        "Had kompaun/penalti lama RM1,000 di bawah Akta 342 asal telah dipinda oleh Akta A1742 (mulai 1 Mei 2025): had kompaun S.25 ialah maksimum RM5,000 (individu) / RM50,000 (pertubuhan perbadanan) dan denda am S.24(a) dipinda kepada RM100,000."
+                        "Had kompaun/penalti lama RM1,000 di bawah Akta 342 asal telah dipinda oleh Akta A1742 (mulai 1 Mei 2025): had kompaun S.25 ialah maksimum RM5,000 (individu) / RM50,000 (pertubuhan perbadanan); penalti am S.24(a) individu maks RM10,000 / penjara maks 2 tahun & S.24(b) pertubuhan perbadanan maks RM100,000."
                     )
             except ValueError:
                 pass
@@ -7185,7 +7196,9 @@ class ClosedBookLegalLibrary:
         if re.search(r"\b(?:mansuh|dimansuhkan|pemansuhan|repeal|saving|ppkht\s+2004)\b", q_low):
             cross_statute_intent_boosts["AKTA_388__S30"] = 8.5
         if re.search(r"\b(?:batal\s+perintah|ubah\s+perintah|pinda\s+perintah|tarik\s+balik\s+perintah|revoke|vary)\b", q_low):
-            cross_statute_intent_boosts["AKTA_388__S47"] = 9.0
+            cross_statute_intent_boosts["AKTA_388__S40"] = 9.0
+            cross_statute_intent_boosts["AKTA_388__S37"] = 8.5
+            cross_statute_intent_boosts["AKTA_388__S22"] = 8.0
         if re.search(r"\b(?:hukuman\s+berganda|dihukum\s+dua\s+kali|double\s+jeopardy|punished\s+twice)\b", q_low):
             cross_statute_intent_boosts["AKTA_388__S59"] = 9.0
         # Akta 92 (Akta Mahkamah Rendah 1948) — pastikan S.63, S.64, S.85, S.87, S.88 mengatasi Jadual/sivil

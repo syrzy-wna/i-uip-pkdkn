@@ -758,12 +758,50 @@ class IUIPNerusBrain:
             )
         )
 
+    @staticmethod
+    def _build_gen_config(
+        model_name: str,
+        *,
+        system_instruction: Optional[str] = None,
+        cached_content: Optional[str] = None,
+        response_mime_type: Optional[str] = None,
+        response_schema: Any = None,
+        thinking_level: Optional[str] = None,
+        max_output_tokens: Optional[int] = None,
+    ) -> Any:
+        low_model = (model_name or "").lower()
+        is_gen4_or_helium = low_model.startswith("gemini-4-") or "helium" in low_model
+        kwargs: Dict[str, Any] = {}
+        if system_instruction is not None:
+            kwargs["system_instruction"] = system_instruction
+        if cached_content is not None:
+            kwargs["cached_content"] = cached_content
+        if not is_gen4_or_helium:
+            kwargs["temperature"] = 0.0
+        if response_mime_type is not None:
+            kwargs["response_mime_type"] = response_mime_type
+        if response_schema is not None:
+            kwargs["response_schema"] = response_schema
+        if max_output_tokens is not None:
+            kwargs["max_output_tokens"] = max_output_tokens
+        thinking_cls = getattr(types, "ThinkingConfig", None)
+        if thinking_cls is not None and thinking_level:
+            norm_lvl = thinking_level
+            if norm_lvl == "minimal" and not ("helium" in low_model or "flash-lite" in low_model):
+                norm_lvl = "low"
+            kwargs["thinking_config"] = thinking_cls(thinking_level=norm_lvl)
+        return types.GenerateContentConfig(**kwargs)
+
     def route_question(self, soalan: str, allow_local_fallback: bool = True) -> RouteDecision:
-        """Peringkat 1: Kenal pasti Akta & 0-3 SOP aktif tanpa halusinasi (`temperature=0.0`)."""
+        """Peringkat 1: Utamakan penghala deterministik (<5ms, $0) dan guna gemini-helium (minimal) jika tiada padanan."""
+        det_decision = self.route_question_deterministic(soalan)
+        if det_decision.selected_sop_ids:
+            return det_decision
+
         client = self.client
         if client is None or types is None or get_gemini_circuit_status()["open"]:
             if allow_local_fallback:
-                return self.route_question_deterministic(soalan)
+                return det_decision
             raise RuntimeError("GEMINI_API_KEY tidak dikonfigurasi atau pemutus litar AI aktif.")
 
         index_str = json.dumps(self.active_index, ensure_ascii=False)
@@ -778,11 +816,12 @@ class IUIPNerusBrain:
                 resp = client.models.generate_content(
                     model=model_name,
                     contents=prompt,
-                    config=types.GenerateContentConfig(
+                    config=self._build_gen_config(
+                        model_name,
                         system_instruction=ROUTER_SYSTEM_PROMPT,
-                        temperature=0.0,
                         response_mime_type="application/json",
                         response_schema=RouteDecision,
+                        thinking_level="minimal",
                     ),
                 )
                 raw_txt = (getattr(resp, "text", None) or "").strip()
@@ -1090,9 +1129,11 @@ class IUIPNerusBrain:
                     resp = client.models.generate_content(
                         model=self.answer_model,
                         contents=user_payload,
-                        config=types.GenerateContentConfig(
+                        config=self._build_gen_config(
+                            self.answer_model,
                             cached_content=cache_name,
-                            temperature=0.0,
+                            thinking_level="medium",
+                            max_output_tokens=32768,
                         ),
                     )
                     resp_text = (resp.text or "").strip()
@@ -1120,9 +1161,11 @@ class IUIPNerusBrain:
                     resp = client.models.generate_content(
                         model=model_name,
                         contents=user_payload,
-                        config=types.GenerateContentConfig(
+                        config=self._build_gen_config(
+                            model_name,
                             system_instruction=PAKAR_UIP_SYSTEM_PROMPT,
-                            temperature=0.0,
+                            thinking_level="medium",
+                            max_output_tokens=32768,
                         ),
                     )
                     cand_text = (getattr(resp, "text", None) or "").strip()
@@ -1168,9 +1211,11 @@ class IUIPNerusBrain:
                     retry_resp = client.models.generate_content(
                         model=used_model,
                         contents=retry_payload,
-                        config=types.GenerateContentConfig(
+                        config=self._build_gen_config(
+                            used_model,
                             system_instruction=PAKAR_UIP_SYSTEM_PROMPT,
-                            temperature=0.0,
+                            thinking_level="medium",
+                            max_output_tokens=32768,
                         ),
                     )
                     if retry_resp.text:
@@ -1231,9 +1276,11 @@ class IUIPNerusBrain:
                 resp = client.models.generate_content(
                     model=model_name,
                     contents=prompt,
-                    config=types.GenerateContentConfig(
+                    config=self._build_gen_config(
+                        model_name,
                         system_instruction=AUDIT_PRA_TPR_SYSTEM_PROMPT,
-                        temperature=0.0,
+                        thinking_level="medium",
+                        max_output_tokens=32768,
                     ),
                 )
                 return resp.text or ""
@@ -1416,7 +1463,7 @@ class IUIPNerusBrain:
         """Cipta Gemini Context Cache untuk kesemua SOP aktif jika disokong oleh model (Gemini 4 guna implicit caching)."""
         import time as _time
 
-        if self.answer_model.strip().lower().startswith("gemini-4-"):
+        if self.answer_model.strip().lower().startswith(("gemini-4-", "gemini-helium")):
             return None
 
         with self._client_lock:

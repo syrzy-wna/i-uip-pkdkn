@@ -25,7 +25,7 @@ export default function SystemSettingsModal({
   const [googleClientId, setGoogleClientId] = useState("");
   const [ollamaUrl, setOllamaUrl] = useState("http://localhost:11434");
   const [ollamaModel, setOllamaModel] = useState("gemma3:12b");
-  const [geminiModel, setGeminiModel] = useState("gemini-4-hydrogen");
+  const [geminiModel, setGeminiModel] = useState("gemini-helium");
   const [loadingSettings, setLoadingSettings] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -49,7 +49,7 @@ export default function SystemSettingsModal({
         setGoogleClientId(s.google_client_id || "");
         setOllamaUrl(s.ollama_base_url || "http://localhost:11434");
         setOllamaModel(s.ollama_model || "gemma3:12b");
-        setGeminiModel(s.standard_fallback_model || "gemini-4-hydrogen");
+        setGeminiModel(s.multimodal_model || s.standard_fallback_model || "gemini-helium");
       })
       .catch((err) => {
         if (!active) return;
@@ -91,11 +91,15 @@ export default function SystemSettingsModal({
         google_client_id: string;
         ollama_base_url: string;
         ollama_model: string;
+        multimodal_model: string;
+        reasoning_model: string;
         standard_fallback_model: string;
       } = {
         google_client_id: googleClientId.trim(),
         ollama_base_url: ollamaUrl,
         ollama_model: ollamaModel,
+        multimodal_model: geminiModel,
+        reasoning_model: geminiModel,
         standard_fallback_model: geminiModel,
       };
       if (geminiKey.trim()) {
@@ -198,10 +202,14 @@ export default function SystemSettingsModal({
               onChange={(e) => setGeminiModel(e.target.value)}
               className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-base sm:text-sm"
             >
-              <option value="gemini-4-hydrogen">gemini-4-hydrogen (Pantas &amp; Seimbang — Lalai)</option>
-              <option value="gemini-4-argon">gemini-4-argon (Penalaran Undang-Undang Mendalam)</option>
-              <option value="gemini-4-neon">gemini-4-neon (Lengkap &amp; Berprestasi Tinggi)</option>
-              <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Ultra Pantas)</option>
+              <option value="gemini-helium">gemini-helium (Disyorkan — Pantas, Tepat &amp; Jimat)</option>
+              <option value="gemini-4-hydrogen">gemini-4-hydrogen (Alternatif Seimbang)</option>
+              <option value="gemini-4-neon">gemini-4-neon (Penalaran Mendalam)</option>
+              <option value="gemini-4-carbon">gemini-4-carbon (Penalaran Frontier Maksimum)</option>
+              <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Ultra Pantas &amp; Ringan)</option>
+              {!["gemini-helium", "gemini-4-hydrogen", "gemini-4-neon", "gemini-4-carbon", "gemini-3.5-flash-lite"].includes(geminiModel) && geminiModel && (
+                <option value={geminiModel}>{geminiModel} (Tetapan Tersuai)</option>
+              )}
             </select>
           </div>
 

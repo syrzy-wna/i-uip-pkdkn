@@ -59,7 +59,6 @@ COPY data/sop_kkm_2024/pekeliling_rujukan.json /app/data/sop_kkm_2024/pekeliling
 COPY data/sop_kkm_2024/sops_aktif/ /app/data/sop_kkm_2024/sops_aktif/
 COPY data/sop_kkm_2024/sops_structured/ /app/data/sop_kkm_2024/sops_structured/
 COPY data/rujukan/ /app/data/rujukan/
-COPY scripts/ /app/scripts/
 COPY deploy/ /app/deploy/
 
 # Salin hasil binaan Next.js standalone
@@ -77,7 +76,7 @@ USER appuser
 
 EXPOSE 8080
 
-HEALTHCHECK --interval=30s --timeout=5s --start-period=25s --retries=3 \
+HEALTHCHECK --interval=30s --timeout=5s --start-period=45s --retries=3 \
     CMD python -c "import os, urllib.request; urllib.request.urlopen(f'http://127.0.0.1:{os.environ.get(\"PORT\", \"8080\")}/healthz', timeout=3)" || exit 1
 
 CMD ["/app/deploy/start.sh"]

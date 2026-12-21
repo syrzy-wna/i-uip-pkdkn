@@ -269,6 +269,10 @@ let _cachedLegalBundle: {
   activeSops: ActiveSopSummary[];
 } | null = null;
 
+export function clearLegalBundleCache(): void {
+  _cachedLegalBundle = null;
+}
+
 export default function LegalDirectoryPanel({
   authToken,
   isDevAdmin,
@@ -615,7 +619,7 @@ export default function LegalDirectoryPanel({
           verified ? "DISAHKAN WARTA AGC" : "SEMAKAN DRAF"
         }).`
       );
-      await loadLegalLibrary();
+      await loadLegalLibrary(true);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Gagal mengesahkan Warta.");
     }
@@ -629,7 +633,7 @@ export default function LegalDirectoryPanel({
         authToken,
       });
       showToast(`Rekod kesalahan ${offenceId} telah disahkan Warta.`);
-      await loadLegalLibrary();
+      await loadLegalLibrary(true);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Gagal mengesahkan rekod kesalahan.");
     }
@@ -652,7 +656,7 @@ export default function LegalDirectoryPanel({
       );
       setEditingOffenceId(null);
       showToast(`Pengecualian & Perangkap untuk ${offenceId} berjaya disimpan dan disahkan.`);
-      await loadLegalLibrary();
+      await loadLegalLibrary(true);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Gagal menyimpan suntingan kesalahan.");
     } finally {
@@ -685,7 +689,7 @@ export default function LegalDirectoryPanel({
       showToast(
         `Warta ${ing.statute_id} berjaya diindeks (${ing.sections_extracted} seksyen penuh, ${ing.new_offences_swept} kesalahan baharu dikesan, versi ${ing.statute_library_version}).`
       );
-      await loadLegalLibrary();
+      await loadLegalLibrary(true);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Gagal memproses fail Warta rasmi.");
     } finally {
@@ -898,7 +902,7 @@ export default function LegalDirectoryPanel({
           </h4>
           {/* Kad Telefon (<640px) */}
           <div className="divide-y divide-slate-200/70 sm:hidden">
-            {off.mandatory_elements.map((el) => (
+            {(Array.isArray(off.mandatory_elements) ? off.mandatory_elements : []).map((el) => (
               <div key={el.element_no} className="space-y-1 py-2.5 text-xs">
                 <div className="font-bold text-slate-900">
                   <span className="mr-1 font-mono text-blue-900">{el.element_no}.</span>
@@ -921,7 +925,7 @@ export default function LegalDirectoryPanel({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200/70">
-                {off.mandatory_elements.map((el) => (
+                {(Array.isArray(off.mandatory_elements) ? off.mandatory_elements : []).map((el) => (
                   <tr key={el.element_no}>
                     <td className="py-2 pr-3 font-mono font-bold text-blue-900">
                       {el.element_no}
@@ -947,7 +951,9 @@ export default function LegalDirectoryPanel({
                 type="button"
                 onClick={() => {
                   setEditingOffenceId(off.offence_id);
-                  setEditingExclusionsText(off.explicit_exclusions_and_traps.join("\n"));
+                  setEditingExclusionsText(
+                    (Array.isArray(off.explicit_exclusions_and_traps) ? off.explicit_exclusions_and_traps : []).join("\n")
+                  );
                 }}
                 className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-amber-300 bg-white px-2.5 py-1 text-[11px] font-bold text-amber-950 hover:bg-amber-100"
               >
@@ -987,7 +993,7 @@ export default function LegalDirectoryPanel({
             </div>
           ) : (
             <ul className="space-y-1.5 text-xs text-amber-950">
-              {off.explicit_exclusions_and_traps.map((trap, i) => (
+              {(Array.isArray(off.explicit_exclusions_and_traps) ? off.explicit_exclusions_and_traps : []).map((trap, i) => (
                 <li key={i} className="flex items-start gap-2">
                   <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-amber-600" />
                   <span>{trap}</span>
@@ -1002,7 +1008,7 @@ export default function LegalDirectoryPanel({
           <div className="rounded-xl border border-slate-200 bg-white p-3.5 text-xs">
             <h4 className="font-extrabold text-slate-900">Barang Bukti &amp; Borang Wajib</h4>
             <ul className="mt-2 list-disc space-y-1.5 pl-4 text-slate-700">
-              {off.mandatory_exhibits.map((ex, i) => (
+              {(Array.isArray(off.mandatory_exhibits) ? off.mandatory_exhibits : []).map((ex, i) => (
                 <li key={i}>{ex}</li>
               ))}
             </ul>
@@ -1112,7 +1118,7 @@ export default function LegalDirectoryPanel({
 
             <button
               type="button"
-              onClick={() => void loadLegalLibrary()}
+              onClick={() => void loadLegalLibrary(true)}
               disabled={loading}
               className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
             >

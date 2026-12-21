@@ -30,18 +30,19 @@ DEFAULT_GOOGLE_CLIENT_ID = (
 )
 DEFAULT_DEV_ADMIN_EMAILS = "zero4eleven@gmail.com"
 DEFAULT_DECISION_MODEL = "gemini-decision-1"
-DEFAULT_MULTIMODAL_MODEL = "gemini-4-hydrogen"
-DEFAULT_REASONING_MODEL = "gemini-4-argon"
+DEFAULT_MULTIMODAL_MODEL = "gemini-helium"
+DEFAULT_REASONING_MODEL = "gemini-helium"
 
 _LEGACY_MODEL_PREFIXES = (
     "gemini-2.5",
     "gemini-2.0",
     "gemini-1.5",
     "gemini-3.7-flash",
-    "gemini-3.5-flash",
+    "gemini-3.5-flash-preview",
     "gemini-3.1-pro-preview",
     "gemini-3-pro-preview",
     "gemini-3-flash-preview",
+    "gemini-4-argon",
 )
 
 
@@ -137,6 +138,13 @@ class Settings:
     dev_archive_local_enabled: bool = (
         os.getenv("DEV_ARCHIVE_LOCAL_ENABLED", "true").strip().lower() not in ("0", "false", "no")
     )
+    dev_archive_redact_only: bool = (
+        os.getenv("DEV_ARCHIVE_REDACT_ONLY", "true" if os.getenv("K_SERVICE") else "false")
+        .strip()
+        .lower()
+        in ("1", "true", "yes", "on")
+    )
+    allowed_email_domains_raw: str = os.getenv("ALLOWED_EMAIL_DOMAINS", "").strip()
     dev_archive_local_dir: Path = _resolve_path(
         os.getenv("DEV_ARCHIVE_LOCAL_DIR", "./data/dev_vault"), "data/dev_vault"
     )
@@ -189,6 +197,14 @@ class Settings:
         return [
             item.strip().lower()
             for item in self.dev_admin_emails_raw.split(",")
+            if item.strip()
+        ]
+
+    @property
+    def allowed_email_domains(self) -> List[str]:
+        return [
+            item.strip().lower().lstrip("@")
+            for item in self.allowed_email_domains_raw.split(",")
             if item.strip()
         ]
 

@@ -388,8 +388,8 @@ export default function UIPAdvisorPanel({
     const isNoOff =
       result.status_kesalahan === "TIADA_KESALAHAN" ||
       (!result.status_kesalahan &&
-        (result.keputusan_tindakan.toUpperCase().includes("TIADA KESALAHAN") ||
-          result.keputusan_tindakan.toUpperCase().includes("BUKAN KESALAHAN")));
+        ((result.keputusan_tindakan || "").toUpperCase().includes("TIADA KESALAHAN") ||
+          (result.keputusan_tindakan || "").toUpperCase().includes("BUKAN KESALAHAN")));
 
     const sopSummaryLine =
       Array.isArray(result.sop_references) && result.sop_references.length > 0
@@ -855,7 +855,7 @@ export default function UIPAdvisorPanel({
                       )}
                       {loadingScenarioPreset
                         ? "Memuatkan Contoh Situasi Rasmi"
-                        : "Semakan Pintar i-UIP (Bank Q&A + AI & 317 Dokumen)"}
+                        : "Semakan Pintar i-UIP (Jawapan Sedia Ada & Rujukan Rasmi KKM)"}
                     </span>
                     <span className="text-[11px] font-bold text-slate-500">
                       Langkah {activeIdx + 1} / {steps.length}
@@ -913,8 +913,8 @@ export default function UIPAdvisorPanel({
         const isNoOffence =
           result.status_kesalahan === "TIADA_KESALAHAN" ||
           (!result.status_kesalahan &&
-            (result.keputusan_tindakan.toUpperCase().includes("TIADA KESALAHAN") ||
-              result.keputusan_tindakan.toUpperCase().includes("BUKAN KESALAHAN")));
+            ((result.keputusan_tindakan || "").toUpperCase().includes("TIADA KESALAHAN") ||
+              (result.keputusan_tindakan || "").toUpperCase().includes("BUKAN KESALAHAN")));
 
         const showValidationAlert = Boolean(activeValidation && !activeValidation.passed);
         const showQaBanner =
@@ -1258,10 +1258,10 @@ export default function UIPAdvisorPanel({
                   <h3 className="mt-2 text-base font-extrabold tracking-tight text-slate-900 sm:text-lg">
                     {result.unindexed_statute
                       ? "Akta Ini Belum Dimuat Naik ke Sistem"
-                      : result.tajuk_nasihat.toUpperCase().startsWith("TIADA KESALAHAN") ||
-                          result.tajuk_nasihat.toUpperCase().startsWith("AKTA BELUM DIINDEKS")
+                      : (result.tajuk_nasihat || "").toUpperCase().startsWith("TIADA KESALAHAN") ||
+                          (result.tajuk_nasihat || "").toUpperCase().startsWith("AKTA BELUM DIINDEKS")
                         ? result.tajuk_nasihat
-                        : `TIADA KESALAHAN DI BAWAH ${result.akta_disyorkan.toUpperCase()}`}
+                        : `TIADA KESALAHAN DI BAWAH ${(result.akta_disyorkan || "AKTA BERKAITAN").toUpperCase()}`}
                   </h3>
                   <p className="mt-1.5 text-sm font-bold leading-snug text-slate-800">
                     {result.ringkasan_keputusan || result.keputusan_tindakan}
@@ -1666,7 +1666,7 @@ export default function UIPAdvisorPanel({
                             />
                             <span>
                               <strong className="mr-1 text-[#0f2744] no-underline">{i + 1}.</strong>
-                              {step}
+                              {safeText(step)}
                             </span>
                           </label>
                         </li>

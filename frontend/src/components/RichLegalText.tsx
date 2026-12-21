@@ -9,7 +9,7 @@ interface RichLegalTextProps {
   onOpenSop?: (sopCode: string) => void;
 }
 
-const SOP_CODE_RE = /\b(UIP-(?:AKPMDKA|APSPP|APPPB|UMUM)-\d{2}-\d{2})\b/g;
+const SOP_CODE_RE = /\b(UIP-(?:AKPMDKA|APSPP|APPPB|UMUM)-\d{2}-\d{2})\b/;
 
 function sanitizeInlineFallback(s: string): string {
   return s
@@ -25,7 +25,7 @@ function renderInlineTokens(
   onOpenSop?: (sopCode: string) => void
 ): React.ReactNode[] {
   const tokenRe =
-    /(\*\*[^*]+\*\*|__[^_]+__|(?:^|[\s(])\*[^*\n]+\*(?!\*)|`[^`]+`|\[NOTA PINDAAN[^\]]*\]|\[KRITIKAL[^\]]*\]|\[AMARAN[^\]]*\]|\[LULUS\]|\[INFO SOP\]|\bUIP-(?:AKPMDKA|APSPP|APPPB|UMUM)-\d{2}-\d{2}\b)/g;
+    /(\*\*[^*]+\*\*|__[^_]+__|`[^`]+`|\[NOTA PINDAAN[^\]]*\]|\[KRITIKAL[^\]]*\]|\[AMARAN[^\]]*\]|\[LULUS\]|\[INFO SOP\]|\bUIP-(?:AKPMDKA|APSPP|APPPB|UMUM)-\d{2}-\d{2}\b|(?:^|[\s(])\*[^*\n]+\*(?!\*))/g;
   const parts = line.split(tokenRe);
   return parts.map((part, idx) => {
     const key = `${keyPrefix}-${idx}`;
@@ -42,11 +42,15 @@ function renderInlineTokens(
         </strong>
       );
     }
-    if (part.startsWith("*") && part.endsWith("*") && !part.startsWith("**") && part.length > 2) {
+    const italicMatch = part.match(/^([\s(]?)\*([^*\n]+)\*$/);
+    if (italicMatch && !part.startsWith("**")) {
       return (
-        <em key={key} className="italic text-slate-800">
-          {renderInlineTokens(part.slice(1, -1), `${key}-em`, onOpenSop)}
-        </em>
+        <React.Fragment key={key}>
+          {italicMatch[1]}
+          <em className="italic text-slate-800">
+            {renderInlineTokens(italicMatch[2], `${key}-em`, onOpenSop)}
+          </em>
+        </React.Fragment>
       );
     }
     if (part.startsWith("`") && part.endsWith("`") && part.length > 2) {

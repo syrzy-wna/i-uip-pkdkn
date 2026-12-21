@@ -24,7 +24,7 @@ import {
   type EditorGroupTab,
   mapSectionToGroup,
 } from "@/components/DraftDocxEditor";
-import type { CompoundPrefillMeta } from "@/components/LegalDirectoryPanel";
+import { clearLegalBundleCache, type CompoundPrefillMeta } from "@/components/LegalDirectoryPanel";
 import MobileBottomNav from "@/components/MobileBottomNav";
 import SplashScreenModal from "@/components/SplashScreenModal";
 import TopNavbar, { type ActiveAppMode } from "@/components/TopNavbar";
@@ -900,12 +900,12 @@ export default function UIPCommandPage() {
       }
       setRedaction({
         original_text: report.extracted_text || textToAudit,
-        redacted_text: report.redaction_summary.redacted_text,
-        token_map: report.redaction_summary.token_map,
-        entities: report.redaction_summary.entities,
-        engine_used: report.redaction_summary.engine_used,
-        ollama_available: report.redaction_summary.ollama_available,
-        warnings: report.redaction_summary.warnings,
+        redacted_text: report.redaction_summary?.redacted_text || "",
+        token_map: report.redaction_summary?.token_map || {},
+        entities: Array.isArray(report.redaction_summary?.entities) ? report.redaction_summary.entities : [],
+        engine_used: report.redaction_summary?.engine_used || "",
+        ollama_available: Boolean(report.redaction_summary?.ollama_available),
+        warnings: Array.isArray(report.redaction_summary?.warnings) ? report.redaction_summary.warnings : [],
       });
       setActiveFixContext(null);
 
@@ -1367,6 +1367,7 @@ export default function UIPCommandPage() {
     setErrorBanner(null);
     setActiveTab("home");
     setIpStep(1);
+    clearLegalBundleCache();
     window.localStorage.removeItem("uip_auth_token");
   };
 
@@ -1832,7 +1833,7 @@ export default function UIPCommandPage() {
                       </span>
                     </div>
                     <div className="mt-1.5 line-clamp-1 text-xs font-bold text-slate-900">
-                      {c.tajuk_kes.replace(/^Kes \d+:\s*/, "")}
+                      {(c.tajuk_kes || "Kes Tanpa Tajuk").replace(/^Kes \d+:\s*/, "")}
                     </div>
                     <div className="mt-0.5 text-xs text-slate-500">
                       {c.nama_okt || c.nama_premis || "Klik untuk sambung fail"}

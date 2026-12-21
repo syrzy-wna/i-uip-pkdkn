@@ -137,11 +137,11 @@ async function parseJsonOrThrow<T>(res: Response): Promise<T> {
     notifySessionExpiredIfNeeded(res.status, res.url || "");
     let msg = `Sistem ada gangguan sementara (Kod ${res.status}). Sila cuba sebentar lagi.`;
     if (res.status === 402) {
-      msg = "Kredit API Gemini Google AI Studio telah habis (HTTP 402). Sila tambah baki kredit prabayar atau guna rujukan tempatan.";
+      msg = "Perkhidmatan bantuan pintar sedang menghadapi had sementara. Sila maklumkan pentadbir sistem atau guna rujukan akta sedia ada.";
     } else if (res.status === 413) {
       msg = "Saiz fail melebihi had maksimum 15 MB. Sila kecilkan saiz fail dan cuba semula.";
     } else if (res.status === 504) {
-      msg = "Permintaan mengambil masa terlalu lama (Ralat 504). Sila cuba semula sebentar lagi.";
+      msg = "Semakan mengambil masa terlalu lama buat masa ini. Sila cuba semula sebentar lagi.";
     } else if (res.status === 502 || res.status === 503) {
       msg = "Perkhidmatan AI sedang sibuk buat sementara waktu. Sila cuba semula dalam beberapa saat.";
     } else if (res.status === 429) {
@@ -194,6 +194,8 @@ export async function saveRuntimeSettings(payload: {
   google_client_id?: string;
   ollama_base_url?: string;
   ollama_model?: string;
+  multimodal_model?: string;
+  reasoning_model?: string;
   standard_fallback_model?: string;
 }): Promise<{ status: string; system_status: SystemStatus; settings: RuntimeSettings }> {
   const res = await fetchWithTimeout(`${API_BASE}/api/settings`, {
@@ -219,7 +221,7 @@ export async function fetchCases(): Promise<IPCaseRecord[]> {
     headers: { ...getAuthHeader() },
   });
   const data = await parseJsonOrThrow<{ cases: IPCaseRecord[] }>(res);
-  return data.cases;
+  return Array.isArray(data.cases) ? data.cases : [];
 }
 
 export async function saveCaseRecord(
@@ -498,6 +500,7 @@ export async function fetchAdvisorAnsweredQuestions(
   if (params.akta && params.akta !== "Semua") search.set("akta", params.akta);
   if (params.q?.trim()) search.set("q", params.q.trim());
   search.set("limit", String(params.limit ?? 120));
+  search.set("include_flat_items", "false");
   const res = await fetchWithTimeout(`${API_BASE}/api/advisor/answered?${search.toString()}`, {
     cache: "no-store",
     headers: { ...getAuthHeader(params.authToken) },
@@ -564,7 +567,7 @@ async function throwBlobResponseError(res: Response, fallbackMsg: string): Promi
   notifySessionExpiredIfNeeded(res.status, res.url || "");
   if (res.status === 402) {
     throw new ApiError(
-      "Kredit API Gemini Google AI Studio telah habis (HTTP 402). Sila tambah baki kredit prabayar atau guna rujukan tempatan.",
+      "Perkhidmatan bantuan pintar sedang menghadapi had sementara. Sila maklumkan pentadbir sistem atau guna rujukan akta sedia ada.",
       res.status
     );
   }
@@ -575,7 +578,7 @@ async function throwBlobResponseError(res: Response, fallbackMsg: string): Promi
     throw new ApiError("Terlalu banyak permintaan dalam masa singkat. Sila tunggu sebentar.", res.status);
   }
   if (res.status === 504) {
-    throw new ApiError("Permintaan mengambil masa terlalu lama (Ralat 504). Sila cuba semula.", res.status);
+    throw new ApiError("Semakan mengambil masa terlalu lama buat masa ini. Sila cuba semula.", res.status);
   }
   if (res.status === 502 || res.status === 503) {
     throw new ApiError("Pelayan sedang sibuk buat sementara waktu. Sila cuba sebentar lagi.", res.status);
@@ -614,7 +617,8 @@ function triggerBrowserBlobDownload(blob: Blob, filename: string): void {
     anchor.click();
     anchor.remove();
   } finally {
-    window.setTimeout(() => window.URL.revokeObjectURL(url), 1000);
+    // Kekalkan blob URL 60s supaya dialog pengesahan muat turun iOS Safari tidak gagal
+    window.setTimeout(() => window.URL.revokeObjectURL(url), 60000);
   }
 }
 

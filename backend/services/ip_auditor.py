@@ -656,10 +656,16 @@ class IPTechnicalAuditor:
                 return "KESALAHAN SEKSYEN: Seksyen 23 Akta 154 ialah peruntukan penalti am. Kesalahan menghalang pegawai menjalankan tugas ialah Seksyen 21 Akta 154!"
             if code == "C14" and "342" in ln and "22(c)" in ln and any(w in ln for w in ("palsu", "memalsukan", "keterangan palsu", "maklumat palsu")):
                 return "KESALAHAN SEKSYEN: Seksyen 22(c) Akta 342 ialah enggan memberi maklumat. Memberi maklumat/jawapan palsu ialah Seksyen 22(d) Akta 342!"
+            if code == "C14" and "342" in ln and "24(a)" in ln and (
+                "100,000" in ln or "100000" in ln or "rm 100" in ln or "7 tahun" in ln or "tujuh tahun" in ln
+            ) and not any(
+                ok in ln for ok in ("ruu 2021", "ditarik balik", "salah", "bukan 100", "24(b)")
+            ):
+                return "HAD HUKUMAN TIDAK TEPAT (AKTA A1742): Di bawah teks Warta Akta A1742, penalti Seksyen 24(a) Akta 342 bagi INDIVIDU ialah maksimum RM10,000 atau penjara maksimum 2 tahun atau kedua-duanya (BUKAN RM100,000 / 7 tahun). Denda RM100,000 ialah di bawah Seksyen 24(b) bagi pertubuhan perbadanan."
             if code == "C14" and "342" in ln and "24(a)" in ln and ("1,000" in ln or "rm1000" in ln or "rm 1000" in ln) and not any(
                 ok in ln for ok in ("dipinda", "asal", "lama", "bukan lagi", "sebelum pindaan")
             ):
-                return "HAD HUKUMAN LAMA (AKTA A1742): Penalti Seksyen 24(a) Akta 342 telah dipinda oleh Akta A1742 (mulai 1 Mei 2025) daripada RM1,000 kepada maksimum RM100,000 atau penjara 7 tahun (had kompaun S.25 ialah RM5,000 individu / RM50,000 syarikat)."
+                return "HAD HUKUMAN LAMA (AKTA A1742): Penalti Seksyen 24(a) Akta 342 (individu) di bawah Akta A1742 (mulai 1 Mei 2025) ialah maksimum RM10,000 atau penjara maksimum 2 tahun atau kedua-duanya, dan Seksyen 24(b) (pertubuhan perbadanan) ialah maksimum RM100,000. Had kompaun S.25 [P.U. (A) 139/2025] ialah maksimum RM5,000 (individu) / RM50,000 (pertubuhan perbadanan)."
             if code in ("C14", "C15") and ("281" in ln or "makanan 1983" in ln) and any(
                 s in ln for s in ("13(1)", "13a", "13b", "seksyen 13")
             ) and "mahkamah majistret" in ln:
@@ -732,9 +738,62 @@ class IPTechnicalAuditor:
             return (int(m_num.group(1)), int(m_num.group(2)), yr)
         return None
 
+    @staticmethod
+    def _extract_okt_ic(raw_text: str) -> Optional[re.Match[str]]:
+        """Mencari No. MyKad milik OKT/OKS/Suspek/Penerima (mengelak tersalah baca MyKad saksi/PPKP/IO)."""
+        ic_pat = re.compile(r"\b(\d{2})(\d{2})(\d{2})-(\d{2})-(\d{4})\b")
+        okt_tags = ("okt", "oks", "suspek", "tertuduh", "pesalah", "penerima", "pesakit", "obd")
+        non_okt_tags = ("saksi", "ppkp", "pegawai penyiasat", "io ", "io:", "pengadu", "pegawai kesihatan", "pkp", "penjaga", "ibu ", "bapa ")
+        # Pass 1: baris berlabel jelas OKT/OKS/Suspek/Tertuduh
+        for line in raw_text.splitlines():
+            l_low = line.lower()
+            if any(t in l_low for t in okt_tags) and not any(n in l_low for n in non_okt_tags):
+                m = ic_pat.search(line)
+                if m:
+                    return m
+        # Pass 2: sebarang baris yang bukan milik saksi/PPKP/IO/pengadu
+        for line in raw_text.splitlines():
+            l_low = line.lower()
+            if any(n in l_low for n in non_okt_tags):
+                continue
+            m = ic_pat.search(line)
+            if m:
+                return m
+        return ic_pat.search(raw_text)
+
+    @classmethod
+    def _detect_charge_duplicity(cls, raw_text: str) -> Optional[str]:
+        """Mengesan pertindihan >= 2 seksyen kesalahan berbeza dalam satu pertuduhan (S.163 KTJ)."""
+        m_block = re.search(
+            r"(?:borang\s+114|pertuduhan\s*[:\-]|bahawa\s+kamu[^\n]{0,400})(.*?)(?=\n\s*(?:seksyen\s+hukuman|pertuduhan\s+kedua|2\.\s*pertuduhan|fakta\s+kes|saksi|eksibit)\b|\Z)",
+            raw_text,
+            flags=re.I | re.S,
+        )
+        if not m_block:
+            return None
+        block = m_block.group(0)
+        # Abaikan jika sudah diasingkan sebagai Pertuduhan Pertama / Kedua
+        if re.search(r"pertuduhan\s+(?:pertama|kedua|1|2)\b", block, flags=re.I):
+            return None
+        # Hanya periksa ayat kesalahan ("melanggar / melakukan kesalahan di bawah ... dan ...")
+        off_matches = re.findall(
+            r"\b(?:seksyen|s\.)\s*(\d+[a-z]?(?:\(\d+\)(?:\([a-z0-9]+\))?)?)\s+akta\s+\d+",
+            block,
+            flags=re.I,
+        )
+        distinct_secs = {re.sub(r"\s+", "", s.lower()) for s in off_matches}
+        # Tolak pasangan sah seperti kesalahan + hukuman/perbadanan (cth. S.49/S.33A/S.22A)
+        non_off_helpers = {"49", "33a", "22a", "24", "24a", "24b", "25", "47", "48"}
+        core_secs = {s for s in distinct_secs if s.split("(")[0] not in non_off_helpers}
+        if len(core_secs) >= 2 and re.search(r"\bdan\b", block, flags=re.I):
+            return f"PERTINDIHAN PERTUDUHAN (DUPLICITY S.163 KTJ): Lebih daripada satu seksyen kesalahan ({', '.join(sorted(core_secs))}) dikesan dalam satu pertuduhan. Asingkan kepada Pertuduhan Pertama dan Pertuduhan Kedua."
+        return None
+
     @classmethod
     def _check_date_conflict(cls, raw_text: str) -> Optional[str]:
-        """Mengesan jika Tarikh Kejadian bercanggah dengan tarikh laporan entomologi / makmal / sitaan."""
+        """Mengesan percanggahan Tarikh Kejadian dengan dokumen operasi serentak atau tarikh susulan yang mundur (lebih awal)."""
+        from datetime import date as _date
+
         main_date_m = re.search(
             r"tarikh\s+kejadian\s*[:\-]\s*(\d{1,2}\s+[A-Za-z]+\s+\d{4}|\d{1,2}[/-]\d{1,2}[/-]\d{2,4})",
             raw_text,
@@ -744,33 +803,54 @@ class IPTechnicalAuditor:
             return None
         main_date = main_date_m.group(1).strip().lower()
         main_tuple = cls._normalize_date_tuple(main_date)
-        # Semak baris Laporan Entomologi / Borang Sampel / Borang Sitaan
+        main_dt = None
+        if main_tuple:
+            try:
+                main_dt = _date(main_tuple[2], main_tuple[1], main_tuple[0])
+            except ValueError:
+                main_dt = None
+
+        # Dokumen yang MESTI sepadan tepat dengan tarikh kejadian
+        same_day_tags = (
+            "tarikh kutipan",
+            "tarikh pada borang",
+            "borang pemerhatian",
+            "tarikh diperiksa",
+            "tarikh kejadian pada",
+        )
+        # Dokumen susulan (boleh berlaku hari berikutnya, tetapi TIDAK boleh lebih awal daripada Tarikh Kejadian)
+        later_ok_tags = (
+            "laporan entomologi",
+            "borang sampel",
+            "sitaan",
+            "borang 114",
+            "diari siasatan",
+            "notis s.47",
+            "notis s.32b",
+            "tarikh serahan",
+        )
         for line in raw_text.splitlines():
             l_low = line.lower()
-            if any(
-                tag in l_low
-                for tag in (
-                    "laporan entomologi",
-                    "borang sampel",
-                    "tarikh kutipan",
-                    "tarikh pada borang",
-                    "sitaan",
-                    "borang 114",
-                    "borang pemerhatian",
-                    "diari siasatan",
-                    "notis s.47",
-                    "notis s.32b",
-                    "tarikh serahan",
-                    "tarikh diperiksa",
-                )
-            ):
-                other_m = re.search(r"(\d{1,2}\s+[A-Za-z]+\s+\d{4}|\d{1,2}[/-]\d{1,2}[/-]\d{2,4})", line)
-                if other_m:
-                    other_date = other_m.group(1).strip().lower()
-                    other_tuple = cls._normalize_date_tuple(other_date)
-                    is_same = (main_tuple == other_tuple) if (main_tuple and other_tuple) else (other_date == main_date)
-                    if not is_same:
-                        return f"Tarikh pada dokumen sokongan ({other_m.group(1)}) bercanggah dengan Tarikh Kejadian ({main_date_m.group(1)})."
+            is_same_day = any(tag in l_low for tag in same_day_tags)
+            is_later_ok = any(tag in l_low for tag in later_ok_tags)
+            if not is_same_day and not is_later_ok:
+                continue
+            other_m = re.search(r"(\d{1,2}\s+[A-Za-z]+\s+\d{4}|\d{1,2}[/-]\d{1,2}[/-]\d{2,4})", line)
+            if not other_m:
+                continue
+            other_date = other_m.group(1).strip().lower()
+            other_tuple = cls._normalize_date_tuple(other_date)
+            if is_same_day:
+                is_same = (main_tuple == other_tuple) if (main_tuple and other_tuple) else (other_date == main_date)
+                if not is_same:
+                    return f"Tarikh pada dokumen operasi ({other_m.group(1)}) bercanggah dengan Tarikh Kejadian ({main_date_m.group(1)})."
+            elif is_later_ok and main_dt and other_tuple:
+                try:
+                    other_dt = _date(other_tuple[2], other_tuple[1], other_tuple[0])
+                    if other_dt < main_dt:
+                        return f"Tarikh dokumen susulan ({other_m.group(1)}) lebih awal daripada Tarikh Kejadian ({main_date_m.group(1)})."
+                except ValueError:
+                    pass
         return None
 
     def _evaluate_criterion_local(
@@ -796,11 +876,17 @@ class IPTechnicalAuditor:
                 "recommendation": statute_err,
             }
 
-        # C14: Semak keselarasan umur MyKad sebenar berbanding Seksyen 16(2) / 17(1) / 13(3) Akta 852
+        # C14: Semak duplicity pertuduhan sebenar (S.163 KTJ)
+        if code == "C14":
+            dup_err = self._detect_charge_duplicity(raw_text)
+            if dup_err:
+                return {"score": 0.22, "answer": "No", "status": "GAGAL", "snippet": dup_err, "recommendation": dup_err}
+
+        # C14: Semak keselarasan umur MyKad OKT sebenar berbanding Seksyen 16(2) / 17(1) / 13(3) Akta 852
         if code == "C14" and ("852" in akta_utama or "akta 852" in low):
             from datetime import date as _date
 
-            ic_m_age = re.search(r"\b(\d{2})(\d{2})(\d{2})-(\d{2})-(\d{4})\b", raw_text)
+            ic_m_age = self._extract_okt_ic(raw_text)
             if ic_m_age:
                 yy, mm, dd = int(ic_m_age.group(1)), int(ic_m_age.group(2)), int(ic_m_age.group(3))
                 yr = (2000 + yy) if yy <= (_date.today().year % 100) else (1900 + yy)
@@ -827,12 +913,18 @@ class IPTechnicalAuditor:
                 except ValueError:
                     pass
 
-        # C11 / C16: Semak had masa statutori 90 hari [S.19(1A)] dan 150 hari [S.19(2)] Akta Makanan 1983 [Akta 281]
-        if code in ("C11", "C16") and ("281" in akta_utama or "makanan 1983" in low or "ppm" in low):
+        # C11 / C16: Semak had masa statutori 90 hari [S.19(1A) dari tarikh dihantar] dan 150 hari [S.19(2) dari tarikh dibeli/didapati] Akta Makanan 1983 [Akta 281]
+        is_sampling_case = any(w in low for w in ("sampel", "persampelan", "juruanalisis", "analisis", "makmal"))
+        if code in ("C11", "C16") and is_sampling_case and ("281" in akta_utama or "makanan 1983" in low or "ppm" in low):
             from datetime import date as _date
 
+            m_hantar = re.search(
+                r"(?:tarikh\s+(?:sampel\s+)?dihantar(?:\s+untuk\s+analisis|\s+ke\s+makmal)?)\s*[:\-]\s*(\d{1,2}\s+[A-Za-z]+\s+\d{4}|\d{1,2}[/-]\d{1,2}[/-]\d{2,4})",
+                raw_text,
+                flags=re.I,
+            )
             m_sampel = re.search(
-                r"(?:tarikh\s+(?:sampel|kejadian|diambil))\s*[:\-]\s*(\d{1,2}\s+[A-Za-z]+\s+\d{4}|\d{1,2}[/-]\d{1,2}[/-]\d{2,4})",
+                r"(?:tarikh\s+(?:sampel(?:\s+diambil)?|dibeli|didapati|kejadian|diambil))\s*[:\-]\s*(\d{1,2}\s+[A-Za-z]+\s+\d{4}|\d{1,2}[/-]\d{1,2}[/-]\d{2,4})",
                 raw_text,
                 flags=re.I,
             )
@@ -846,27 +938,31 @@ class IPTechnicalAuditor:
                 raw_text,
                 flags=re.I,
             )
-            if m_sampel:
+            if code == "C11" and m_juruanalisis and (m_hantar or m_sampel):
+                t_start = self._normalize_date_tuple((m_hantar or m_sampel).group(1))
+                t_j = self._normalize_date_tuple(m_juruanalisis.group(1))
+                if t_start and t_j:
+                    try:
+                        d_start = _date(t_start[2], t_start[1], t_start[0])
+                        d_j = _date(t_j[2], t_j[1], t_j[0])
+                        gap_90 = (d_j - d_start).days
+                        if gap_90 > 90:
+                            ref_lbl = "tarikh sampel dihantar untuk analisis" if m_hantar else "tarikh sampel"
+                            err_90 = f"TAMAT HAD MASA S.19(1A) AKTA 281: Perakuan Juruanalisis dikeluarkan {gap_90} hari selepas {ref_lbl} (melebihi had wajib 90 hari)."
+                            return {"score": 0.20, "answer": "No", "status": "GAGAL", "snippet": err_90, "recommendation": err_90}
+                    except ValueError:
+                        pass
+            if code == "C16" and m_sampel and m_dakwa:
                 t_s = self._normalize_date_tuple(m_sampel.group(1))
-                if t_s:
+                t_d = self._normalize_date_tuple(m_dakwa.group(1))
+                if t_s and t_d:
                     try:
                         d_s = _date(t_s[2], t_s[1], t_s[0])
-                        if code == "C11" and m_juruanalisis:
-                            t_j = self._normalize_date_tuple(m_juruanalisis.group(1))
-                            if t_j:
-                                d_j = _date(t_j[2], t_j[1], t_j[0])
-                                gap_90 = (d_j - d_s).days
-                                if gap_90 > 90:
-                                    err_90 = f"TAMAT HAD MASA S.19(1A) AKTA 281: Perakuan Juruanalisis dikeluarkan {gap_90} hari selepas tarikh sampel (melebihi had wajib 90 hari)."
-                                    return {"score": 0.20, "answer": "No", "status": "GAGAL", "snippet": err_90, "recommendation": err_90}
-                        if code == "C16" and m_dakwa:
-                            t_d = self._normalize_date_tuple(m_dakwa.group(1))
-                            if t_d:
-                                d_d = _date(t_d[2], t_d[1], t_d[0])
-                                gap_150 = (d_d - d_s).days
-                                if gap_150 > 150:
-                                    err_150 = f"TAMAT HAD MASA PENDAKWAAN S.19(2) AKTA 281: Tarikh pertuduhan/aduan adalah {gap_150} hari selepas pengambilan sampel (melebihi had statutori 150 hari)."
-                                    return {"score": 0.20, "answer": "No", "status": "GAGAL", "snippet": err_150, "recommendation": err_150}
+                        d_d = _date(t_d[2], t_d[1], t_d[0])
+                        gap_150 = (d_d - d_s).days
+                        if gap_150 > 150:
+                            err_150 = f"TAMAT HAD MASA PENDAKWAAN S.19(2) AKTA 281: Tarikh pertuduhan/aduan adalah {gap_150} hari selepas pengambilan sampel (melebihi had statutori 150 hari)."
+                            return {"score": 0.20, "answer": "No", "status": "GAGAL", "snippet": err_150, "recommendation": err_150}
                     except ValueError:
                         pass
 
@@ -882,11 +978,11 @@ class IPTechnicalAuditor:
                     "recommendation": spec["remedy"],
                 }
 
-        # C02: Pengesahan MyKad / Pasport sebenar secara tempatan (kerana nombor KP ditutup kepada [NO_KP_1] sebelum AI awan)
+        # C02: Pengesahan MyKad OKT / Pasport sebenar secara tempatan (kerana nombor KP ditutup kepada [NO_KP_1] sebelum AI awan)
         if code == "C02":
             from datetime import date as _date
 
-            ic_m = re.search(r"\b(\d{2})(\d{2})(\d{2})-(\d{2})-(\d{4})\b", raw_text)
+            ic_m = self._extract_okt_ic(raw_text)
             passport_m = re.search(r"(?:pasport|passport)\s*[:\-]?\s*([A-Z]{1,2}\d{6,9})\b", raw_text, flags=re.I)
             has_neg_c02 = any(nk in low for nk in spec["negative_keywords"])
             if not has_neg_c02 and ic_m and ("[suspek_1]" in low or "no. k/p" in low or "kad pengenalan" in low):
@@ -923,8 +1019,19 @@ class IPTechnicalAuditor:
                     "contextual_override": True,
                 }
 
-        # C20: Semakan Penyamaran OSA/PDPA
+        # C20: Semakan Penyamaran OSA/PDPA (kesan kebocoran PII mentah dalam redacted_text!)
         if code == "C20":
+            raw_ic_leak = re.search(r"\b\d{6}-\d{2}-\d{4}\b", redacted_text)
+            raw_email_leak = re.search(r"\b[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}\b", redacted_text)
+            if raw_ic_leak or raw_email_leak:
+                leak_desc = "No. K/P mentah" if raw_ic_leak else "alamat e-mel mentah"
+                return {
+                    "score": 0.20,
+                    "answer": "No",
+                    "status": "GAGAL",
+                    "snippet": f"KEBOCORAN PRIVASI: {leak_desc} masih terdedah dalam teks semakan (tidak disamarkan).",
+                    "recommendation": "Aktifkan semula penyamaran PII atau padam maklumat peribadi mentah sebelum menghantar kes ke semakan AI.",
+                }
             masked_count = len(token_map)
             if masked_count >= 1:
                 return {

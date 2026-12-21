@@ -13,16 +13,19 @@ mkdir -p "$CHROMA_PERSIST_DIR" "$DEV_ARCHIVE_LOCAL_DIR" /tmp /tmp/nginx_body /tm
 envsubst '${PORT}' < /app/deploy/nginx.conf.template > /tmp/nginx.conf
 
 # 1. Hidupkan Backend FastAPI pada 127.0.0.1:8000
-python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000 --workers 1 &
+python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000 --workers 1 --proxy-headers --forwarded-allow-ips="127.0.0.1" &
 BACKEND_PID=$!
 
 # 2. Hidupkan Frontend Next.js Standalone pada 127.0.0.1:3000 dengan had memori V8 terkawal
 PORT=3000 HOSTNAME=127.0.0.1 NODE_OPTIONS="--max-old-space-size=256" node /app/frontend/server.js &
 FRONTEND_PID=$!
 
-# Pastikan proses ditutup bersih jika container dihentikan
+# Pastikan proses ditutup bersih jika container dihentikan (Nginx dahulu untuk draining)
 cleanup() {
-    kill "$BACKEND_PID" "$FRONTEND_PID" "${NGINX_PID:-}" 2>/dev/null || true
+    if [ -n "${NGINX_PID:-}" ] && kill -0 "$NGINX_PID" 2>/dev/null; then
+        nginx -c /tmp/nginx.conf -s quit 2>/dev/null || kill "$NGINX_PID" 2>/dev/null || true
+    fi
+    kill "$BACKEND_PID" "$FRONTEND_PID" 2>/dev/null || true
     wait "$BACKEND_PID" "$FRONTEND_PID" "${NGINX_PID:-}" 2>/dev/null || true
 }
 trap cleanup EXIT INT TERM
@@ -77,5 +80,6 @@ while true; do
         echo "RALAT: Proses Nginx terhenti." >&2
         exit 1
     fi
-    sleep 5
+    sleep 5 &
+    wait $!
 done

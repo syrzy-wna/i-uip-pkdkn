@@ -9,6 +9,7 @@ Nama Premis/Syarikat, No. SSM, dan No. Telefon.
 from __future__ import annotations
 
 import json
+import os
 import re
 import threading
 import time
@@ -152,6 +153,10 @@ class PrivacyRedactor:
             cls._ollama_cache_ts = 0.0
 
     def check_ollama_status(self, force: bool = False) -> Tuple[bool, List[str]]:
+        if os.getenv("K_SERVICE") and any(
+            h in self.ollama_base_url.lower() for h in ("localhost", "127.0.0.1")
+        ):
+            return False, []
         now = time.monotonic()
         with self.__class__._ollama_cache_lock:
             ttl = 60.0 if self.__class__._ollama_cache_up else 30.0
@@ -243,9 +248,13 @@ class PrivacyRedactor:
 
     @staticmethod
     def _clean_candidate(val: str) -> str:
-        # Buang maklumat dalam kurungan di hujung (No. K/P: ..., Juruwang Kedai) atau selepas koma
+        # Buang maklumat dalam kurungan di hujung (No. K/P: ..., Juruwang Kedai)
         val = re.sub(r"\s*\([^)]*\)\s*$", "", val).strip()
-        val = val.split(",")[0].strip()
+        # Potong pada koma hanya jika selepas koma bukan nama orang baharu berpatronymik
+        if "," in val:
+            first, rest = val.split(",", 1)
+            if not re.search(r"\b(?:bin|binti|b\.|bt\.|a/l|a/p|anak|s/o|d/o)\b", rest, flags=re.I):
+                val = first.strip()
         # Buang gelaran kehormat hadapan jika terlekat
         val = re.sub(r"^(?:Encik|Puan|Cik|Tuan|Dr\.?)\s+", "", val, flags=re.I)
         return val.strip(".,;:\"'() ")
@@ -444,7 +453,15 @@ class PrivacyRedactor:
 
         redacted_text = text
         for original_val in sorted(value_to_token.keys(), key=len, reverse=True):
-            redacted_text = redacted_text.replace(original_val, value_to_token[original_val])
+            tok = value_to_token[original_val]
+            escaped = re.escape(original_val)
+            # Sempadan perkataan selamat & tidak peka huruf besar/kecil bagi mengelak kerosakan subrentetan
+            redacted_text = re.sub(
+                rf"(?<!\w){escaped}(?!\w)",
+                lambda _m, t=tok: t,
+                redacted_text,
+                flags=re.IGNORECASE,
+            )
 
         if ollama_entities and ollama_available:
             engine_used = f"ollama ({self.ollama_model}) + regex-kkm"
