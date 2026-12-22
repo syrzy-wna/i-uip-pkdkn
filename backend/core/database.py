@@ -3757,7 +3757,10 @@ class UIPDatabase:
                 spec_ratio = len(shared_spec) / max(1, max(len(q_spec), len(cand_spec)))
                 if min_score >= 0.92 and max_unmatched >= 2:
                     continue
-                if max_unmatched >= 3 and spec_ratio < 0.75:
+                if min_score < 0.85:
+                    if max_unmatched >= 4 and spec_ratio < 0.65:
+                        continue
+                elif max_unmatched >= 3 and spec_ratio < 0.75:
                     continue
                 unit_suffixes = ("_meter", "_hari", "_tahun")
                 q_unit_refs = {r for r in q_ref_codes if r.endswith(unit_suffixes)}

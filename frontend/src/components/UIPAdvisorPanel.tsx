@@ -319,7 +319,12 @@ export default function UIPAdvisorPanel({
         ];
       });
       setCheckedSop({});
-      setResultTab("evidence");
+      const fbNoCharges =
+        Boolean(res.is_fallback_response && !res.ai_succeeded) &&
+        (!Array.isArray(res.cadangan_pertuduhan) || res.cadangan_pertuduhan.length === 0) &&
+        Array.isArray(res.statutory_citations) &&
+        res.statutory_citations.length > 0;
+      setResultTab(fbNoCharges ? "statutes" : "evidence");
       setShowNoOffenceStatutes(false);
       setShowLibrary(false);
       setMobileQuestionExpanded(false);
@@ -1218,7 +1223,7 @@ export default function UIPAdvisorPanel({
                 <div className="flex min-w-0 flex-1 items-start gap-2">
                   <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
                   <div>
-                    <span className="font-bold">Rujukan Awal Sahaja (bantuan AI tergendala sementara):</span>{" "}
+                    <span className="font-bold">Mod Rujukan RAG Tempatan (AI awan sedang tergendala sementara):</span>{" "}
                     {result.fallback_reason}
                   </div>
                 </div>
@@ -1509,8 +1514,8 @@ export default function UIPAdvisorPanel({
                 {/* 1. KEPUTUSAN SEGERA (KAD HERO TERATAS UNTUK PPKP DI LAPANGAN) */}
                 <div
                   className={`rounded-2xl border border-slate-200 border-l-4 p-4 sm:p-5 ${
-                    result.is_fallback_response
-                      ? "border-l-rose-500 bg-amber-50/60"
+                    result.is_fallback_response && safeCharges.length === 0
+                      ? "border-l-amber-500 bg-amber-50/60"
                       : !actCanCompound
                         ? "border-l-slate-600 bg-slate-50/70"
                         : result.sesuai_buka_ip
@@ -1524,7 +1529,7 @@ export default function UIPAdvisorPanel({
                     </div>
                     <span
                       className={`rounded-full px-3 py-0.5 text-xs font-extrabold ${
-                        result.is_fallback_response
+                        result.is_fallback_response && safeCharges.length === 0
                           ? "bg-amber-100 text-amber-950"
                           : !actCanCompound
                             ? "bg-slate-200 text-slate-900"
@@ -1533,13 +1538,19 @@ export default function UIPAdvisorPanel({
                               : "bg-amber-100 text-amber-950"
                       }`}
                     >
-                      {result.is_fallback_response
-                        ? "Rujukan Awal (AI Tergendala)"
+                      {result.is_fallback_response && safeCharges.length === 0
+                        ? "Rujukan Akta (Tanpa AI)"
                         : !actCanCompound
-                          ? "Rujuk PDRM / Panduan Akta"
+                          ? result.is_fallback_response
+                            ? "Rujuk PDRM · RAG Akta"
+                            : "Rujuk PDRM / Panduan Akta"
                           : punca.boleh_kompaun_flag
-                            ? "Boleh Kompaun"
-                            : "Buka Kertas Siasatan (IP)"}
+                            ? result.is_fallback_response
+                              ? "Boleh Kompaun · RAG Akta"
+                              : "Boleh Kompaun"
+                            : result.is_fallback_response
+                              ? "Buka Kertas Siasatan (IP) · RAG Akta"
+                              : "Buka Kertas Siasatan (IP)"}
                     </span>
                   </div>
                   <div className="mt-1.5 text-sm font-extrabold text-slate-900 sm:text-base">
@@ -1549,7 +1560,9 @@ export default function UIPAdvisorPanel({
                     {result.alasan_keputusan}
                   </p>
 
-                  {(!activeValidation || activeValidation.passed) && !result.unindexed_statute && (
+                  {(!activeValidation || activeValidation.passed) &&
+                    !result.unindexed_statute &&
+                    !(result.is_fallback_response && safeCharges.length === 0) && (
                     <div className="mt-3.5 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
                       <button
                         type="button"
@@ -1598,25 +1611,32 @@ export default function UIPAdvisorPanel({
                     </div>
                   </div>
 
-                  <div className="mt-3 grid grid-cols-1 gap-3 text-xs sm:grid-cols-2">
-                    <div className="rounded-xl border border-slate-200 bg-white p-3.5">
-                      <div className="text-xs font-semibold text-slate-500">Seksyen Kesalahan</div>
-                      <div className="mt-0.5 text-sm font-extrabold text-[#0f2744]">
-                        {punca.seksyen_kesalahan}
-                      </div>
-                      <div className="mt-1.5 text-xs text-slate-600">
-                        <span className="font-semibold">Seksyen Hukuman:</span> {punca.seksyen_hukuman}
-                      </div>
+                  {result.is_fallback_response && safeCharges.length === 0 ? (
+                    <div className="mt-3 rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-xs text-slate-700">
+                      Tiada pertuduhan automatik dicadangkan tanpa pengesahan AI penuh. Sila rujuk petikan{" "}
+                      <strong>Teks Asal Akta</strong> dan kad <strong>Rujukan Rasmi SOP KKM 2024</strong> di bawah.
                     </div>
+                  ) : (
+                    <div className="mt-3 grid grid-cols-1 gap-3 text-xs sm:grid-cols-2">
+                      <div className="rounded-xl border border-slate-200 bg-white p-3.5">
+                        <div className="text-xs font-semibold text-slate-500">Seksyen Kesalahan</div>
+                        <div className="mt-0.5 text-sm font-extrabold text-[#0f2744]">
+                          {punca.seksyen_kesalahan}
+                        </div>
+                        <div className="mt-1.5 text-xs text-slate-600">
+                          <span className="font-semibold">Seksyen Hukuman:</span> {punca.seksyen_hukuman}
+                        </div>
+                      </div>
 
-                    <div className="rounded-xl border border-slate-200 bg-white p-3.5">
-                      <div className="text-xs font-semibold text-slate-500">Had Denda / Penjara &amp; Kompaun</div>
-                      <div className="mt-0.5 text-sm font-bold text-slate-900">{punca.had_hukuman}</div>
-                      <div className="mt-1.5 text-xs font-semibold text-emerald-800">
-                        {punca.status_kompaun}
+                      <div className="rounded-xl border border-slate-200 bg-white p-3.5">
+                        <div className="text-xs font-semibold text-slate-500">Had Denda / Penjara &amp; Kompaun</div>
+                        <div className="mt-0.5 text-sm font-bold text-slate-900">{punca.had_hukuman}</div>
+                        <div className="mt-1.5 text-xs font-semibold text-emerald-800">
+                          {punca.status_kompaun}
+                        </div>
                       </div>
                     </div>
-                  </div>
+                  )}
 
                   {punca.kuasa_penguatkuasaan && (
                     <div className="mt-2.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs text-slate-700">

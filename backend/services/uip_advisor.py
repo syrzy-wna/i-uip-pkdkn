@@ -21,7 +21,7 @@ from pydantic import BaseModel, Field
 
 from backend.core.config import settings
 from backend.core.malaysia_offices import normalize_malaysia_health_office
-from backend.core.model_router import UIPModelRouter
+from backend.core.model_router import UIPModelRouter, get_gemini_circuit_status
 
 logger = logging.getLogger("uip.advisor")
 
@@ -2159,6 +2159,50 @@ class UIPAdvisorService:
 
         return result
 
+    @staticmethod
+    def _extract_sop_steps_and_exhibits(
+        sop_brain: Optional[Any],
+        sop_route: Optional[Any],
+    ) -> tuple[List[str], List[str]]:
+        """Mengekstrak langkah kerja sebenar (`fasa_kerja`) dan lampiran daripada 33 SOP berstruktur KKM 2024."""
+        steps: List[str] = []
+        lampiran: List[str] = []
+        if sop_brain is None or sop_route is None:
+            return steps, lampiran
+        for sid in (getattr(sop_route, "selected_sop_ids", None) or [])[:2]:
+            try:
+                detail = sop_brain.get_sop_markdown(str(sid)) or {}
+                structured = detail.get("structured")
+                if not isinstance(structured, dict):
+                    continue
+                pdf_page = str(structured.get("muka_surat_pdf") or "").strip()
+                pg_tag = f" (m.s. {pdf_page})" if pdf_page else ""
+                for fase in (structured.get("fasa_kerja") or [])[:2]:
+                    if not isinstance(fase, dict):
+                        continue
+                    for st in (fase.get("langkah") or [])[:3]:
+                        if not isinstance(st, dict):
+                            continue
+                        ringkas = str(st.get("ringkas") or "").strip()
+                        tindakan = [str(t).strip() for t in (st.get("tindakan") or []) if str(t).strip()]
+                        body_txt = ringkas or (tindakan[0] if tindakan else "")
+                        if body_txt:
+                            steps.append(f"[{sid}{pg_tag}] {body_txt}")
+                        if len(steps) >= 5:
+                            break
+                    if len(steps) >= 5:
+                        break
+                for lamp in (structured.get("lampiran") or [])[:4]:
+                    if not isinstance(lamp, dict):
+                        continue
+                    kod = str(lamp.get("kod") or "").strip()
+                    tajuk_l = str(lamp.get("tajuk") or "").strip()
+                    if tajuk_l:
+                        lampiran.append(f"{kod + ': ' if kod else ''}{tajuk_l} [{sid}]")
+            except Exception:
+                continue
+        return steps, lampiran
+
     @classmethod
     def _build_rag_fallback_scenario(
         cls,
@@ -2168,8 +2212,12 @@ class UIPAdvisorService:
         offence_doc_ids: Optional[set[str]] = None,
         candidate_offences: Optional[List[Dict[str, Any]]] = None,
         strict_safe_fallback: bool = False,
+        sop_brain: Optional[Any] = None,
+        sop_route: Optional[Any] = None,
+        agent_summary: str = "",
+        element_evals: Optional[List[Dict[str, Any]]] = None,
     ) -> Dict[str, Any]:
-        """Templat rujukan berasaskan RAG statutori apabila soalan di luar templat teras (sekat Seksyen 2 — Tafsiran)."""
+        """Templat rujukan berstruktur penuh berasaskan RAG statutori (108 Kesalahan + 33 SOP 2024 + Verbatim AGC)."""
         q_low = (question or "").lower()
         is_procedural_query = any(
             k in q_low
@@ -2207,8 +2255,14 @@ class UIPAdvisorService:
             )
         charge_hits = offence_hits[:2]
         top_hit = (charge_hits[0] if charge_hits else (clean_hits[0] if clean_hits else None))
+        cand_list = [c for c in (candidate_offences or []) if isinstance(c, dict)]
+        sop_steps, sop_lampiran = cls._extract_sop_steps_and_exhibits(sop_brain, sop_route)
+        eval_list = [ev for ev in (element_evals or []) if isinstance(ev, dict)]
+        blocked_eval = next((ev for ev in eval_list if ev.get("action_blocked")), None)
 
-        if strict_safe_fallback:
+        has_local_evidence = bool(cand_list or charge_hits or sop_steps or clean_hits)
+
+        if strict_safe_fallback and not has_local_evidence:
             akta_label = (
                 akta_hint
                 if akta_hint and akta_hint != "Semua"
@@ -2219,19 +2273,18 @@ class UIPAdvisorService:
                 "akta_utama": akta_label,
                 "tajuk": f"Mod Rujukan Asas — Analisis AI Tidak Tersedia ({akta_label})",
                 "ringkasan_keputusan": (
-                    "Analisis AI tidak dapat dijalankan buat sementara waktu. Sila rujuk petikan teks asal akta di bawah atau tekan 'Cuba Semula AI' selepas sambungan pulih."
+                    "Tiada padanan kesalahan khusus atau petikan teks rasmi yang kukuh dijumpai tanpa AI. Sila rujuk UIP JKN atau tekan 'Cuba Semula AI' selepas sambungan pulih."
                 ),
                 "keputusan_tindakan": (
-                    "Rujukan Asas Sahaja (Analisis AI Tidak Tersedia) — Sahkan seksyen dan fakta melalui Teks Asal Akta atau UIP JKN sebelum mengambil tindakan penguatkuasaan."
+                    "Rujukan Asas Sahaja — Sahkan seksyen dan fakta melalui Teks Asal Akta atau UIP JKN sebelum mengambil tindakan penguatkuasaan."
                 ),
                 "sesuai_buka_ip": False,
                 "alasan_keputusan": (
-                    "Sistem tidak mencadangkan pertuduhan automatik kerana soalan ini memerlukan penaakulan AI penuh terhadap konteks fakta yang khusus. "
-                    "Petikan akta terdekat dipaparkan untuk semakan manual sementara perkhidmatan AI pulih."
+                    "Sistem tidak dapat menjalankan penaakulan AI buat sementara waktu dan tiada padanan terus dalam pangkalan data kesalahan tempatan."
                 ),
                 "cadangan_pertuduhan": [],
                 "sop_lapangan": [
-                    "Semak teks asal akta berkaitan di bahagian rujukan di bawah dan sahkan bidang kuasa (KKM vs PBT/PDRM/agensi lain).",
+                    "Semak teks asal akta berkaitan di tab Rujukan Akta dan sahkan bidang kuasa (KKM vs PBT/PDRM/agensi lain).",
                     "Rujuk Pegawai Penyiasat / UIP JKN atau tekan 'Cuba Semula AI' sebaik perkhidmatan AI kembali aktif.",
                 ],
                 "eksibit_wajib": [
@@ -2240,32 +2293,69 @@ class UIPAdvisorService:
                 "perangkap_kesilapan": [
                     "JANGAN keluarkan kompaun atau membuka Kertas Siasatan tanpa mengesahkan seksyen tepat daripada teks asal Warta atau UIP JKN.",
                 ],
-                "templat_ringkas": (
-                    f"Rujukan asas bagi situasi: {question.strip()[:220]}."
-                ),
+                "templat_ringkas": f"Rujukan asas bagi situasi: {question.strip()[:220]}.",
+                "is_fallback_response": True,
+            }
+
+        # Jika semakan unsur mandatori mengesan pengecualian / perangkap statutori -> TIADA_KESALAHAN walaupun AI 402
+        if blocked_eval and not is_procedural_query:
+            b_act = str(
+                (cand_list[0].get("canonical_akta_code") if cand_list else "")
+                or (akta_hint if akta_hint and akta_hint != "Semua" else "")
+                or (top_hit.akta_code if top_hit else "Akta KKM")
+            )
+            trap_msg = str(blocked_eval.get("trap_triggered") or "Pengecualian statutori atau unsur mandatori kesalahan tidak terpenuhi.").strip()
+            steps_no = sop_steps or [
+                "Rekod fakta pemeriksaan dan bukti gambar lokasi bagi mengesahkan pengecualian statutori.",
+                "Jangan keluarkan Notis Kompaun atau membuka Kertas Siasatan bagi peruntukan yang tidak terpenuhi unsurnya.",
+                "Semak sama ada terdapat kesalahan lain di bawah akta berbeza atau agensi lain (cth. PBT / PDRM) jika perlu.",
+            ]
+            return {
+                "id": "rag_custom_query",
+                "akta_utama": b_act,
+                "status_kesalahan": "TIADA_KESALAHAN",
+                "tajuk": f"TIADA KESALAHAN DI BAWAH {b_act.upper()} (Semakan Rujukan Akta)",
+                "ringkasan_keputusan": trap_msg,
+                "keputusan_tindakan": f"TIADA KESALAHAN — {trap_msg}",
+                "sesuai_buka_ip": False,
+                "alasan_keputusan": trap_msg + (f"\n\nRingkasan rujukan tambahan: {agent_summary[:600]}" if agent_summary else ""),
+                "sebab_tidak_menyalahi": trap_msg,
+                "langkah_susulan_ppkp": steps_no,
+                "cadangan_pertuduhan": [],
+                "sop_lapangan": steps_no,
+                "eksibit_wajib": ["Nota pemeriksaan / Diari Siasatan merekodkan fakta pengecualian lokasi."],
+                "perangkap_kesilapan": [
+                    "JANGAN keluarkan Notis/Kompaun jika unsur mandatori kesalahan atau pengecualian Jadual tidak dipenuhi.",
+                ],
+                "templat_ringkas": f"Semakan {b_act}: Tiada kesalahan terbentuk berdasarkan fakta ({trap_msg[:180]}).",
                 "is_fallback_response": True,
             }
 
         # Utamakan `grounding["candidate_offences"]` jika tersedia dan tidak bercanggah dengan pertanyaan prosedur
         charges_list: List[Dict[str, str]] = []
-        cand_list = [c for c in (candidate_offences or []) if isinstance(c, dict)]
+        top_cand: Optional[Dict[str, Any]] = None
         if cand_list and not is_procedural_query:
+            top_cand = cand_list[0]
             for cand in cand_list[:2]:
                 comp_i = cand.get("compound_info") or {}
                 pen_i = cand.get("penalty_first_offence") or {}
+                rtw = [str(x).strip() for x in (cand.get("read_together_with") or []) if str(x).strip()]
+                sec_lbl = cls._format_section_label(
+                    str(cand.get("offence_section") or ""),
+                    str(cand.get("canonical_akta_code") or ""),
+                )
+                if rtw:
+                    sec_lbl = f"{sec_lbl} (dibaca bersama {', '.join(rtw[:2])})"
                 charges_list.append(
                     {
                         "perihal": str(cand.get("offence_title") or f"Peruntukan berkaitan di bawah {cand.get('canonical_akta_code') or 'Akta KKM'}"),
-                        "seksyen_kesalahan": cls._format_section_label(
-                            str(cand.get("offence_section") or ""),
-                            str(cand.get("canonical_akta_code") or ""),
-                        ),
+                        "seksyen_kesalahan": sec_lbl,
                         "seksyen_hukuman": str(cand.get("penalty_section") or "Semak peruntukan hukuman dalam Teks Asal Akta di bawah."),
                         "hukuman_maksimum": str(pen_i.get("verbatim_penalty") or "Tertakluk had hukuman di bawah Akta berkaitan."),
                         "boleh_kompaun": str(comp_i.get("compound_amount_or_limit") or "Semak jadual kompaun akta / rujuk Pegawai Pendakwa & UIP JKN."),
                     }
                 )
-            top_cand_act = str(cand_list[0].get("canonical_akta_code") or "")
+            top_cand_act = str(top_cand.get("canonical_akta_code") or "")
         else:
             top_cand_act = ""
             charges_list = [
@@ -2291,38 +2381,111 @@ class UIPAdvisorService:
             )
         ) or "Pustaka Akta KKM"
 
-        return {
-            "id": "rag_custom_query",
-            "akta_utama": akta_label,
-            "tajuk": f"Keputusan & Panduan Tindakan ({akta_label})",
-            "ringkasan_keputusan": (
-                f"Semak peruntukan berkaitan ({citations_summary}) dan sahkan fakta serta kuasa di lokasi sebelum mengeluarkan notis atau membuka IP."
-            ),
-            "keputusan_tindakan": (
+        sesuai_buka_ip = False
+        if top_cand is not None:
+            top_sec = cls._format_section_label(
+                str(top_cand.get("offence_section") or ""),
+                str(top_cand.get("canonical_akta_code") or akta_label),
+            )
+            comp_top = top_cand.get("compound_info") or {}
+            pen_top = top_cand.get("penalty_first_offence") or {}
+            pen_txt = str(pen_top.get("verbatim_penalty") or "Tertakluk had hukuman Akta.").strip()
+            comp_txt = str(comp_top.get("compound_amount_or_limit") or "Rujuk Jadual Kompaun.").strip()
+            is_pdrm_act = any(k in akta_label for k in ("574", "344"))
+            if is_pdrm_act:
+                sesuai_buka_ip = False
+                decision_txt = (
+                    f"RUJUK PDRM (LAPORAN POLIS S.107 KTJ) — {top_sec} bukan kuasa kompaun/siasatan PPKP."
+                )
+            elif comp_top.get("is_compoundable") is True:
+                sesuai_buka_ip = False
+                decision_txt = f"BOLEH KOMPAUN — {top_sec}: {comp_txt}"
+            elif comp_top.get("is_compoundable") is False:
+                sesuai_buka_ip = True
+                decision_txt = f"TIDAK BOLEH KOMPAUN — BUKA KERTAS SIASATAN (IP) di bawah {top_sec}."
+            else:
+                decision_txt = f"Semak peruntukan berkaitan ({top_sec}) — sahkan status kompaun & fakta lokasi."
+
+            title_txt = f"{top_cand.get('offence_title') or 'Keputusan & Panduan Tindakan'} ({akta_label})"
+            reason_parts = [
+                f"Rujukan RAG Pustaka Akta AGC memadankan {top_sec} ({top_cand.get('offence_title') or ''}).",
+                f"Hukuman ({top_cand.get('penalty_section') or 'Akta berkaitan'}): {pen_txt}",
+                f"Status Kompaun: {comp_txt}",
+            ]
+            if agent_summary:
+                reason_parts.append(f"Ringkasan Rujukan Tambahan KKM: {agent_summary[:650]}")
+            reason_txt = " ".join(p.strip() for p in reason_parts if p.strip())
+
+            # Bina langkah SOP sebenar daripada 33 SOP berstruktur + special_legal_requirements
+            cand_reqs = [str(x).strip() for x in (top_cand.get("special_legal_requirements") or []) if str(x).strip()]
+            final_steps = list(dict.fromkeys([*cand_reqs[:2], *sop_steps]))
+            if not final_steps:
+                final_steps = [
+                    "Tunjukkan Kad Kuasa Rasmi KKM sebelum memulakan pemeriksaan atau siasatan di lokasi.",
+                    "Sahkan identiti pihak terlibat (MyKad individu / carian rasmi SSM jika syarikat) dan bidang kuasa akta terpakai.",
+                    "Rakam gambar bertarikh + Sijil S.90A(2), catat Diari Siasatan, dan semak Teks Asal Akta sebelum mengambil tindakan kompaun atau membuka IP.",
+                ]
+
+            # Bina eksibit wajib sebenar daripada mandatory_elements.must_prove + mandatory_exhibits + lampiran SOP
+            elem_proofs = [
+                str(el.get("must_prove") or "").strip()
+                for el in (top_cand.get("mandatory_elements") or [])
+                if isinstance(el, dict) and str(el.get("must_prove") or "").strip()
+            ]
+            cand_exhibits = [str(x).strip() for x in (top_cand.get("mandatory_exhibits") or []) if str(x).strip()]
+            final_exhibits = list(dict.fromkeys([*cand_exhibits, *elem_proofs, *sop_lampiran]))[:8]
+            if not final_exhibits:
+                final_exhibits = [
+                    "Diari Siasatan (DS) & Percakapan S.112 KTJ pegawai pengesan / saksi",
+                    "Gambar foto lokasi/kejadian berwarna bertarikh + Sijil Seksyen 90A(2) Akta Keterangan 1950",
+                ]
+
+            # Bina perangkap kesilapan daripada explicit_exclusions_and_traps
+            cand_traps = [str(x).strip() for x in (top_cand.get("explicit_exclusions_and_traps") or []) if str(x).strip()]
+            final_traps = cand_traps or [
+                "Pastikan akta dan seksyen yang dipilih benar-benar merupakan peruntukan kesalahan yang sepadan dengan fakta lapangan.",
+            ]
+            tmpl_txt = str(top_cand.get("charge_sheet_template_bm") or "").strip() or (
+                f"Rujukan siasatan di bawah {top_sec} berkaitan situasi: {question.strip()[:220]}."
+            )
+        else:
+            decision_txt = (
                 f"Semak peruntukan berkaitan ({citations_summary}) — sahkan fakta dan kuasa sebelum keluarkan notis atau buka IP."
-            ),
-            "sesuai_buka_ip": False,
-            "alasan_keputusan": (
-                f"Berdasarkan soalan anda, rujukan terdekat dalam Pustaka Akta ialah {citations_summary}. "
-                "Sila semak teks asal akta di bawah atau cuba semula sebentar lagi untuk analisis penuh AI bagi kes khusus ini."
-            ),
-            "cadangan_pertuduhan": charges_list,
-            "sop_lapangan": [
+            )
+            title_txt = f"Keputusan & Panduan Tindakan ({akta_label})"
+            reason_txt = (
+                f"Berdasarkan carian RAG Pustaka Akta, rujukan terdekat ialah {citations_summary}. "
+                "Sila semak petikan teks asal akta dan SOP KKM 2024 di bawah."
+                + (f" Ringkasan Rujukan Tambahan KKM: {agent_summary[:650]}" if agent_summary else "")
+            )
+            final_steps = sop_steps or [
                 "Tunjukkan Kad Kuasa Rasmi KKM sebelum memulakan pemeriksaan atau siasatan di lokasi.",
                 "Sahkan identiti pihak terlibat (MyKad individu / carian rasmi SSM jika syarikat) dan bidang kuasa akta terpakai.",
                 "Rakam gambar bertarikh + Sijil S.90A(2), catat Diari Siasatan, dan semak Teks Asal Akta sebelum mengambil tindakan kompaun atau membuka IP.",
-            ],
-            "eksibit_wajib": [
+            ]
+            final_exhibits = list(dict.fromkeys([
                 "Diari Siasatan (DS) & Percakapan S.112 KTJ pegawai pengesan / saksi",
                 "Gambar foto lokasi/kejadian berwarna bertarikh + Sijil Seksyen 90A(2) Akta Keterangan 1950",
-                "Salinan Notis / Perintah bertulis bertandatangan terima (jika tindakan melibatkan pematuhan perintah)",
-            ],
-            "perangkap_kesilapan": [
+                *sop_lampiran,
+            ]))[:8]
+            final_traps = [
                 "Pastikan akta dan seksyen yang dipilih benar-benar merupakan peruntukan kesalahan yang sepadan dengan fakta lapangan.",
-            ],
-            "templat_ringkas": (
-                f"Rujukan siasatan awal di bawah {akta_label} berkaitan situasi: {question.strip()[:220]}."
-            ),
+            ]
+            tmpl_txt = f"Rujukan siasatan awal di bawah {akta_label} berkaitan situasi: {question.strip()[:220]}."
+
+        return {
+            "id": "rag_custom_query",
+            "akta_utama": akta_label,
+            "tajuk": title_txt,
+            "ringkasan_keputusan": decision_txt,
+            "keputusan_tindakan": decision_txt,
+            "sesuai_buka_ip": sesuai_buka_ip,
+            "alasan_keputusan": reason_txt,
+            "cadangan_pertuduhan": charges_list,
+            "sop_lapangan": final_steps,
+            "eksibit_wajib": final_exhibits,
+            "perangkap_kesilapan": final_traps,
+            "templat_ringkas": tmpl_txt,
             "is_fallback_response": True,
         }
 
@@ -2559,7 +2722,8 @@ class UIPAdvisorService:
             and len((question or "").strip()) >= 8
         ):
             try:
-                qa_pre_thresh = 0.92 if (use_ai or force_ai) else 0.85
+                ai_circuit_open_pre = bool(get_gemini_circuit_status().get("open"))
+                qa_pre_thresh = 0.76 if (ai_circuit_open_pre or self.router._genai_client is None) else (0.92 if (use_ai or force_ai) else 0.85)
                 pre_fuzzy_candidate = self.db.find_similar_answered_question(
                     question=question,
                     akta_hint=akta_hint,
@@ -2829,8 +2993,9 @@ class UIPAdvisorService:
         }
 
         ai_requested = bool(use_ai or force_ai) and not effective_scenario_click
-        has_live_ai = bool(self.router._genai_client is not None)
-        qa_min_score = 0.92 if ai_requested else 0.85
+        ai_circuit_open = bool(get_gemini_circuit_status().get("open"))
+        has_live_ai = bool(self.router._genai_client is not None) and not ai_circuit_open
+        qa_min_score = 0.76 if not has_live_ai else (0.92 if ai_requested else 0.85)
 
         # 1. Semak Koleksi Soalan & Jawapan Pakar dahulu (ambang ketat >=92% untuk AI-First; pengesahan semantik fail-closed)
         if (
@@ -3198,12 +3363,29 @@ class UIPAdvisorService:
             finally:
                 pool.shutdown(wait=False, cancel_futures=True)
         else:
-            rag_hits = self.router.rag_store.search_statutes(
-                query=rag_query,
-                akta_filter=effective_rag_akta,
-                top_k=5,
-                use_remote_reranker=False,
-            )
+            rag_hits = []
+            try:
+                rag_hits = self.router.rag_store.search_statutes(
+                    query=rag_query,
+                    akta_filter=effective_rag_akta,
+                    top_k=5,
+                    use_remote_reranker=False,
+                )
+            except Exception as _st_off_exc:
+                logger.warning("Carian Statut tempatan gagal (non-fatal): %s", _st_off_exc)
+        if sop_brain is not None and sop_route is None:
+            try:
+                sop_route = sop_brain.route_question_deterministic(effective_question)
+                sop_route_mode = "deterministic"
+            except Exception:
+                sop_route = None
+
+        element_evals_pre = [
+            off["element_evaluation"]
+            for off in (grounding.get("candidate_offences") or [])
+            if isinstance(off.get("element_evaluation"), dict)
+        ]
+
         if not confident_match:
             matched = self._build_rag_fallback_scenario(
                 question,
@@ -3211,7 +3393,11 @@ class UIPAdvisorService:
                 rag_hits,
                 offence_doc_ids=offence_doc_ids,
                 candidate_offences=grounding.get("candidate_offences") or [],
-                strict_safe_fallback=bool(ai_requested),
+                strict_safe_fallback=False,
+                sop_brain=sop_brain,
+                sop_route=sop_route,
+                agent_summary=prefetched_agent_summary,
+                element_evals=element_evals_pre,
             )
 
         # Pastikan pautan wajib Akta Induk <-> Akta Pindaan (AMENDMENT_COMPANIONS) sentiasa aktif apabila Akta 342 / Akta 281 disyorkan
@@ -3376,14 +3562,21 @@ class UIPAdvisorService:
             result["bkkm_puu_citations"] = [h.to_dict() for h in prefetched_bkkm_hits]
 
         cache_key: Optional[str] = None
-        if should_call_ai and self.router._genai_client is None:
+        if should_call_ai and not has_live_ai:
             result["ai_attempted"] = ai_requested
             if ai_requested:
                 result["ai_succeeded"] = False
                 result["is_fallback_response"] = True
-                result["fallback_reason"] = (
-                    "Bantuan AI belum diaktifkan. Sistem memaparkan petikan teks Akta berkaitan sebagai rujukan awal sahaja."
-                )
+                result["engine_used"] = "Enjin RAG Akta & SOP KKM (Tanpa AI)"
+                if ai_circuit_open:
+                    circ_info = get_gemini_circuit_status()
+                    from backend.core.model_router import friendly_gemini_circuit_message
+
+                    result["fallback_reason"] = friendly_gemini_circuit_message(str(circ_info.get("kind") or "billing_402"))
+                else:
+                    result["fallback_reason"] = (
+                        "Bantuan AI belum diaktifkan. Jawapan di bawah dijana terus daripada RAG Pustaka Akta AGC, Matriks 108 Kesalahan & 33 SOP KKM 2024."
+                    )
         elif should_call_ai:
             result["ai_attempted"] = True
 
@@ -3695,13 +3888,79 @@ class UIPAdvisorService:
                         result["legal_validation"] = None
                 else:
                     err_detail = self.router._last_ai_error or (
-                        "Bantuan AI sedang tergendala buat sementara waktu. Jawapan dipaparkan sebagai rujukan asas sahaja."
+                        "Bantuan AI sedang tergendala buat sementara waktu. Jawapan dijana daripada RAG Pustaka Akta AGC & 33 SOP KKM 2024."
                     )
-                    logger.warning("Tanya Pakar fallback ke enjin tempatan: %s", err_detail)
+                    logger.warning("Tanya Pakar fallback ke enjin RAG tempatan: %s", err_detail)
                     result["ai_attempted"] = True
                     result["ai_succeeded"] = False
                     result["is_fallback_response"] = True
                     result["fallback_reason"] = err_detail
+                    result["engine_used"] = "Enjin RAG Akta & SOP KKM (Tanpa AI)"
+                    # Lapisan 1 pemulihan 402: cuba padanan selamat Bank Q&A (ambang 0.76) jika belum dicuba/ditemui
+                    recovered_qa = None
+                    if (
+                        not force_ai
+                        and not scenario_id
+                        and not has_followup_history
+                        and self.db is not None
+                        and len((question or "").strip()) >= 8
+                    ):
+                        try:
+                            cand_rec = self.db.find_similar_answered_question(
+                                question=question,
+                                akta_hint=effective_akta_hint,
+                                min_score=0.76,
+                            )
+                            if cand_rec and isinstance(cand_rec.get("answer"), dict):
+                                ans_r = dict(cand_rec["answer"])
+                                if ans_r.get("scenario_id") not in ("rag_custom_query", "unindexed_statute_guard"):
+                                    self._enrich_two_branch_structure(ans_r, question, is_fallback=False)
+                                    self._attach_sop_brain_metadata(ans_r, question, grounding)
+                                    if validate_legal_output(ans_r, lib_snapshot, question_context=question).get("passed"):
+                                        recovered_qa = (cand_rec, ans_r)
+                        except Exception:
+                            recovered_qa = None
+                    if recovered_qa is not None:
+                        cand_rec, ans_r = recovered_qa
+                        sim_p = int(cand_rec.get("similarity_percent") or 80)
+                        result.update(ans_r)
+                        result["ai_attempted"] = True
+                        result["ai_succeeded"] = False
+                        result["is_fallback_response"] = True
+                        result["fallback_reason"] = err_detail
+                        result["from_qa_collection"] = True
+                        result["matched_collection_id"] = cand_rec.get("id")
+                        result["matched_collection_question"] = cand_rec.get("question")
+                        result["matched_collection_similarity"] = sim_p
+                        result["engine_used"] = f"Koleksi Q&A Pakar · Padanan {sim_p}% (Mod RAG Tempatan)"
+                    elif not is_nuanced_question and not any(ev.get("action_blocked") for ev in element_evals):
+                        # Lapisan 2: cuba padanan tegas 26 senario jika sejajar dengan candidate_offences[0]
+                        sc_rec, _sc_kw, sc_conf = self._match_composite_scenarios(
+                            contextual_question,
+                            akta_hint=effective_akta_hint,
+                            scenario_id=None,
+                            allowed_acts=allowed_acts or None,
+                        )
+                        if sc_conf:
+                            top_c_sec = str((grounding.get("candidate_offences") or [{}])[0].get("offence_section") or "").lower()
+                            sc_sec = str((sc_rec.get("cadangan_pertuduhan") or [{}])[0].get("seksyen_kesalahan") or "").lower()
+                            c_nums = re.findall(r"\d+[A-Za-z]?", top_c_sec)
+                            if not c_nums or c_nums[0] in sc_sec:
+                                result.update({
+                                    "scenario_id": sc_rec["id"],
+                                    "akta_disyorkan": sc_rec["akta_utama"],
+                                    "tajuk_nasihat": sc_rec["tajuk"],
+                                    "ringkasan_keputusan": sc_rec.get("ringkasan_keputusan") or sc_rec["keputusan_tindakan"],
+                                    "keputusan_tindakan": sc_rec["keputusan_tindakan"],
+                                    "sesuai_buka_ip": sc_rec["sesuai_buka_ip"],
+                                    "alasan_keputusan": sc_rec["alasan_keputusan"],
+                                    "cadangan_pertuduhan": sc_rec["cadangan_pertuduhan"],
+                                    "sop_lapangan": sc_rec["sop_lapangan"],
+                                    "eksibit_wajib": sc_rec["eksibit_wajib"],
+                                    "perangkap_kesilapan": list(sc_rec.get("perangkap_kesilapan") or []),
+                                    "templat_ringkas": sc_rec["templat_ringkas"],
+                                    "engine_used": "Rujukan Pantas UIP + RAG Akta (Tanpa AI)",
+                                })
 
         # PENYELARASAN PASCA-JAWAPAN: Selaraskan `element_evaluations` dan `statutory_citations`
         # supaya 100% sepadan dengan kesalahan SEBENAR yang dipilih oleh jawapan (bukan sisa pra-AI yang bercanggah!)
@@ -3842,7 +4101,12 @@ class UIPAdvisorService:
                             if isinstance(structured_sop, dict):
                                 if structured_sop.get("punca_kuasa"):
                                     sop_body_parts.append(f"Punca Kuasa: {structured_sop.get('punca_kuasa')}")
-                                langkah_items = structured_sop.get("langkah_kerja") or structured_sop.get("prosedur") or []
+                                langkah_items: List[Any] = []
+                                for fase in (structured_sop.get("fasa_kerja") or [])[:3]:
+                                    if isinstance(fase, dict):
+                                        langkah_items.extend((fase.get("langkah") or [])[:4])
+                                if not langkah_items:
+                                    langkah_items = structured_sop.get("langkah_kerja") or structured_sop.get("prosedur") or []
                                 if isinstance(langkah_items, list):
                                     for st_it in langkah_items[:8]:
                                         sop_body_parts.append(

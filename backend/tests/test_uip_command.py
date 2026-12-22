@@ -5473,6 +5473,78 @@ def test_legal_accuracy_a1742_ak388_compound_qa_and_auditor_fixes() -> None:
             )
 
 
+def test_advisor_402_credit_depleted_answers_fully_via_local_rag() -> None:
+    """Apabila kredit AI/GCP habis (402), Tanya Pakar TETAP menjawab penuh guna RAG tempatan (bukan kad kosong)."""
+    from backend.core.model_router import reset_gemini_circuit, trip_gemini_circuit
+    from backend.rag.agent_search_client import (
+        AgentSearchClient,
+        AgentSearchConfig,
+        is_agent_search_circuit_open,
+        reset_agent_search_circuit,
+    )
+
+    headers = _get_auth_headers()
+    trip_gemini_circuit("billing_402", "Prepayment credits are depleted")
+    try:
+        # (a) Kes kesalahan lapangan (Akta 852 pamer vape terbuka) — mesti pulangkan pertuduhan + hukuman + SOP + verbatim
+        resp_err = client.post(
+            "/api/advisor/consult",
+            headers=headers,
+            json={
+                "question": "Kedai runcit mempamerkan produk vape dan pod secara terbuka di kaunter jualan depan pelanggan, apa seksyen dan boleh kompaun ke?",
+                "akta_hint": "Semua",
+                "use_ai": True,
+                "is_scenario_click": False,
+            },
+        )
+        assert resp_err.status_code == 200
+        body_a = resp_err.json()
+        assert body_a["is_fallback_response"] is True
+        assert body_a["ai_succeeded"] is False
+        assert body_a["fallback_reason"]
+        assert "Mod Rujukan Asas — Analisis AI Tidak Tersedia" not in body_a["tajuk_nasihat"]
+        assert len(body_a["cadangan_pertuduhan"]) >= 1
+        assert len(body_a["sop_lapangan"]) >= 1
+        assert len(body_a["statutory_citations"]) >= 1
+        assert "852" in body_a["akta_disyorkan"]
+
+        # (b) Kes TIADA_KESALAHAN (vape dalam beg pelajar tanpa menghisap/membeli) — kekal TIADA_KESALAHAN walaupun AI 402
+        resp_no = client.post(
+            "/api/advisor/consult",
+            headers=headers,
+            json={
+                "question": "Jumpa vape dalam beg pelajar sekolah tetapi tiada bukti menghisap atau membeli",
+                "akta_hint": "Semua",
+                "use_ai": True,
+                "is_scenario_click": False,
+            },
+        )
+        assert resp_no.status_code == 200
+        body_no = resp_no.json()
+        assert body_no["status_kesalahan"] == "TIADA_KESALAHAN"
+        assert body_no["cadangan_pertuduhan"] == []
+    finally:
+        reset_gemini_circuit()
+
+    # (c) Circuit breaker GCP AgentSearchClient terbuka pada ralat 403/BILLING_DISABLED & pulih selepas reset
+    reset_agent_search_circuit()
+    try:
+        class _FailGcpSearch:
+            def search(self, **kwargs):
+                raise RuntimeError("403 PERMISSION_DENIED: BILLING_DISABLED on project")
+
+        cfg = AgentSearchConfig(enabled=True, project_id="test-proj", location="global")
+        as_client = AgentSearchClient(config=cfg, search_client=_FailGcpSearch())
+        assert as_client.is_active is True
+        out = as_client.search_engine_with_summary("uji billing")
+        assert out.results == []
+        assert is_agent_search_circuit_open() is True
+        assert as_client.is_active is False
+    finally:
+        reset_agent_search_circuit()
+    assert is_agent_search_circuit_open() is False
+
+
 
 
 

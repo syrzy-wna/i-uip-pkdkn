@@ -1619,16 +1619,69 @@ def consult_uip_advisor(
         _check_rate_limit(f"ai:{current_officer.get('id') or 'anon'}", max_requests=25, window_sec=60.0)
     t0 = time.perf_counter()
     officer = _merge_authoritative_officer(current_officer, req.officer_profile)
-    res = advisor_service.consult(
-        question=req.question,
-        akta_hint=req.akta_hint,
-        scenario_id=req.scenario_id,
-        use_ai=req.use_ai,
-        is_scenario_click=req.is_scenario_click,
-        force_ai=req.force_ai,
-        officer_profile=officer,
-        conversation_history=req.conversation_history,
-    )
+    try:
+        res = advisor_service.consult(
+            question=req.question,
+            akta_hint=req.akta_hint,
+            scenario_id=req.scenario_id,
+            use_ai=req.use_ai,
+            is_scenario_click=req.is_scenario_click,
+            force_ai=req.force_ai,
+            officer_profile=officer,
+            conversation_history=req.conversation_history,
+        )
+    except Exception as exc:
+        logger.warning("Tanya Pakar consult() ralat tak dijangka, jatuh ke RAG tempatan: %s", str(exc)[:240])
+        try:
+            from backend.rag.legal_engine import get_legal_library
+
+            lib_em = get_legal_library()
+            gr_em = lib_em.search_closed_book_grounding(
+                question=req.question or req.scenario_id or "",
+                akta_hint=req.akta_hint,
+                top_k=3,
+            )
+            em_matched = advisor_service._build_rag_fallback_scenario(
+                req.question or req.scenario_id or "",
+                req.akta_hint,
+                [],
+                candidate_offences=gr_em.get("candidate_offences") or [],
+                strict_safe_fallback=False,
+            )
+            res = {
+                **em_matched,
+                "scenario_id": em_matched["id"],
+                "akta_disyorkan": em_matched["akta_utama"],
+                "tajuk_nasihat": em_matched["tajuk"],
+                "engine_used": "Enjin RAG Akta Tempatan (Mod Pemulihan)",
+                "ai_attempted": bool(req.use_ai or req.force_ai),
+                "ai_succeeded": False,
+                "is_fallback_response": True,
+                "fallback_reason": "Perkhidmatan AI menghadapi gangguan sementara; jawapan dijana terus daripada RAG Pustaka Akta AGC tempatan.",
+                "from_qa_collection": False,
+                "statute_library_version": lib_em.statute_library_version,
+                "statutory_citations": [
+                    {
+                        "chunk_id": vh["doc_id"],
+                        "doc_id": vh["doc_id"],
+                        "statute_id": vh["statute_id"],
+                        "akta_code": vh["akta_code"],
+                        "akta_title": vh["akta_code"],
+                        "section": f"{vh['section_code']} - {vh['section_heading']}",
+                        "text": vh["verbatim_text_bm"],
+                        "score": vh["score"],
+                        "verbatim": True,
+                    }
+                    for vh in (gr_em.get("verbatim_sections") or [])
+                ],
+                "draf_teks_kes_cadangan": "",
+            }
+            advisor_service._enrich_two_branch_structure(res, req.question or "", is_fallback=True)
+        except Exception:
+            raise HTTPException(
+                status_code=503,
+                detail="Sistem rujukan sedang sibuk buat sementara waktu. Sila cuba sebentar lagi.",
+            )
     model_used = str(res.get("engine_used") or "Mod Pantas — Matriks SOP UIP KKM + Strict RAG")
     is_cloud = bool(
         not res.get("from_qa_collection")
@@ -1638,7 +1691,10 @@ def consult_uip_advisor(
         and "koleksi" not in model_used.lower()
     )
     raw_q_preview = (req.question or req.scenario_id or "Situasi UIP").strip()[:140]
-    q_preview = router_service.redactor.redact(raw_q_preview, use_ollama=False).redacted_text[:100]
+    try:
+        q_preview = router_service.redactor.redact(raw_q_preview, use_ollama=False).redacted_text[:100]
+    except Exception:
+        q_preview = raw_q_preview[:100]
     latency_ms = int((time.perf_counter() - t0) * 1000)
     background_tasks.add_task(
         _log_activity_safely,

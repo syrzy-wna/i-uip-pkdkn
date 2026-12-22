@@ -22,10 +22,62 @@ import logging
 import os
 import re
 import threading
+import time
 from dataclasses import dataclass, field, is_dataclass, replace
 from typing import Any, Dict, List, Optional, Sequence, Union
 
 logger = logging.getLogger("uip.agent_search")
+
+# Pemutus litar ringan GCP Discovery Engine (180s) supaya ralat billing/permission tidak melambatkan RAG tempatan
+_AGENT_SEARCH_CIRCUIT_LOCK = threading.RLock()
+_AGENT_SEARCH_CIRCUIT_OPEN_UNTIL: float = 0.0
+_AGENT_SEARCH_CIRCUIT_REASON: str = ""
+_AGENT_SEARCH_CIRCUIT_TTL_S: float = 180.0
+_GCP_FATAL_ERR_TOKENS = (
+    "402",
+    "403",
+    "permission_denied",
+    "billing_disabled",
+    "defaultcredentialserror",
+    "credits are depleted",
+    "prepayment",
+    "unauthenticated",
+)
+
+
+def is_agent_search_circuit_open() -> bool:
+    with _AGENT_SEARCH_CIRCUIT_LOCK:
+        return time.monotonic() < _AGENT_SEARCH_CIRCUIT_OPEN_UNTIL
+
+
+def trip_agent_search_circuit(reason: str, ttl_seconds: float = _AGENT_SEARCH_CIRCUIT_TTL_S) -> None:
+    global _AGENT_SEARCH_CIRCUIT_OPEN_UNTIL, _AGENT_SEARCH_CIRCUIT_REASON
+    with _AGENT_SEARCH_CIRCUIT_LOCK:
+        _AGENT_SEARCH_CIRCUIT_OPEN_UNTIL = time.monotonic() + max(10.0, float(ttl_seconds))
+        _AGENT_SEARCH_CIRCUIT_REASON = str(reason or "")[:180]
+    logger.warning(
+        "Pemutus litar Agent Search GCP dibuka selama %.0fs: %s",
+        ttl_seconds,
+        _AGENT_SEARCH_CIRCUIT_REASON,
+    )
+
+
+def reset_agent_search_circuit() -> None:
+    global _AGENT_SEARCH_CIRCUIT_OPEN_UNTIL, _AGENT_SEARCH_CIRCUIT_REASON
+    with _AGENT_SEARCH_CIRCUIT_LOCK:
+        _AGENT_SEARCH_CIRCUIT_OPEN_UNTIL = 0.0
+        _AGENT_SEARCH_CIRCUIT_REASON = ""
+
+
+def _maybe_trip_gcp_circuit(exc: Exception) -> bool:
+    if is_rate_limit_error(exc):
+        return False
+    cls_low = type(exc).__name__.lower()
+    msg_low = f"{cls_low} {exc}".lower()
+    if any(tok in msg_low for tok in _GCP_FATAL_ERR_TOKENS):
+        trip_agent_search_circuit(f"{type(exc).__name__}: {str(exc)[:140]}")
+        return True
+    return False
 
 try:
     from google.api_core.client_options import ClientOptions
@@ -490,10 +542,12 @@ class AgentSearchClient:
 
     @property
     def is_active(self) -> bool:
-        """True jika ciri diaktifkan, GCP_PROJECT_ID ditetapkan, dan klien/SDK sedia."""
+        """True jika ciri diaktifkan, GCP_PROJECT_ID ditetapkan, pemutus litar tidak terbuka, dan klien/SDK sedia."""
         if not self.config.enabled:
             return False
         if not self.config.project_id:
+            return False
+        if is_agent_search_circuit_open():
             return False
         has_injected = any(
             c is not None
@@ -656,6 +710,7 @@ class AgentSearchClient:
 
             return reranked[:limit] if reranked else clean_candidates[:limit]
         except Exception as exc:
+            _maybe_trip_gcp_circuit(exc)
             logger.warning(
                 "RankService Agent Search gagal (%s); fallback ke susunan ChromaDB+BM25.",
                 exc,
@@ -947,6 +1002,7 @@ class AgentSearchClient:
             self._last_search_summary = engine_resp.summary_text
             return engine_resp
         except Exception as exc:
+            _maybe_trip_gcp_circuit(exc)
             if raise_on_rate_limit and is_rate_limit_error(exc):
                 raise
             logger.warning(
@@ -1144,6 +1200,7 @@ class AgentSearchClient:
                 context_label=context_label,
             )
         except Exception as exc:
+            _maybe_trip_gcp_circuit(exc)
             if raise_on_rate_limit and is_rate_limit_error(exc):
                 raise
             logger.warning(
