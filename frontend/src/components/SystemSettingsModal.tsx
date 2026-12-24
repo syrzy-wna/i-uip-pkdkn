@@ -1,10 +1,24 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { CheckCircle2, Eye, EyeOff, Loader2, Settings, X } from "lucide-react";
-import { fetchRuntimeSettings, saveRuntimeSettings } from "@/lib/api";
+import {
+  Activity,
+  AlertTriangle,
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  Loader2,
+  RotateCcw,
+  Settings,
+  X,
+} from "lucide-react";
+import {
+  fetchRuntimeSettings,
+  saveRuntimeSettings,
+  testGeminiConnection,
+} from "@/lib/api";
 import { useLockBodyScroll } from "@/lib/uiHelpers";
-import type { SystemStatus } from "@/lib/types";
+import type { GeminiConnectionTestResponse, SystemStatus } from "@/lib/types";
 
 interface SystemSettingsModalProps {
   open: boolean;
@@ -22,6 +36,8 @@ export default function SystemSettingsModal({
   const [geminiKey, setGeminiKey] = useState("");
   const [showKey, setShowKey] = useState(false);
   const [maskedKey, setMaskedKey] = useState("");
+  const [keySource, setKeySource] = useState<string>("");
+  const [envKeyPresent, setEnvKeyPresent] = useState<boolean>(false);
   const [googleClientId, setGoogleClientId] = useState("");
   const [ollamaUrl, setOllamaUrl] = useState("http://localhost:11434");
   const [ollamaModel, setOllamaModel] = useState("gemma3:12b");
@@ -29,6 +45,9 @@ export default function SystemSettingsModal({
   const [loadingSettings, setLoadingSettings] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [testing, setTesting] = useState(false);
+  const [resettingKey, setResettingKey] = useState(false);
+  const [probeResult, setProbeResult] = useState<GeminiConnectionTestResponse | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const onCloseRef = useRef(onClose);
@@ -40,12 +59,15 @@ export default function SystemSettingsModal({
     let active = true;
     setMessage(null);
     setErrorMsg(null);
+    setProbeResult(null);
     setLoadingSettings(true);
     setLoadFailed(false);
     fetchRuntimeSettings()
       .then((s) => {
         if (!active) return;
         setMaskedKey(s.masked_gemini_api_key || "");
+        setKeySource(s.gemini_api_key_source || "");
+        setEnvKeyPresent(Boolean(s.env_gemini_key_present));
         setGoogleClientId(s.google_client_id || "");
         setOllamaUrl(s.ollama_base_url || "http://localhost:11434");
         setOllamaModel(s.ollama_model || "gemma3:12b");
@@ -79,6 +101,45 @@ export default function SystemSettingsModal({
 
   if (!open) return null;
 
+  const runLiveProbe = async () => {
+    setTesting(true);
+    setErrorMsg(null);
+    try {
+      const probe = await testGeminiConnection();
+      setProbeResult(probe);
+      if (probe.system_status) {
+        onStatusUpdated(probe.system_status);
+      }
+      setMaskedKey(probe.masked_api_key || maskedKey);
+      if (probe.key_source) setKeySource(probe.key_source);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Gagal menjalankan ujian sambungan AI.");
+    } finally {
+      setTesting(false);
+    }
+  };
+
+  const handleResetToEnv = async () => {
+    if (loadFailed) return;
+    setResettingKey(true);
+    setMessage(null);
+    setErrorMsg(null);
+    try {
+      const res = await saveRuntimeSettings({ reset_gemini_key_to_env: true });
+      onStatusUpdated(res.system_status);
+      setMaskedKey(res.settings.masked_gemini_api_key || "");
+      setKeySource(res.settings.gemini_api_key_source || "");
+      setEnvKeyPresent(Boolean(res.settings.env_gemini_key_present));
+      setGeminiKey("");
+      setMessage("Override pangkalan data dipadam — sistem kembali menggunakan GEMINI_API_KEY env Cloud Run.");
+      await runLiveProbe();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Gagal memulihkan kunci env Cloud Run.");
+    } finally {
+      setResettingKey(false);
+    }
+  };
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (loadFailed) return;
@@ -108,14 +169,28 @@ export default function SystemSettingsModal({
       const res = await saveRuntimeSettings(payload);
       onStatusUpdated(res.system_status);
       setMaskedKey(res.settings.masked_gemini_api_key || "");
+      setKeySource(res.settings.gemini_api_key_source || "");
+      setEnvKeyPresent(Boolean(res.settings.env_gemini_key_present));
       setGeminiKey("");
-      setMessage("Tetapan berjaya disimpan ke pangkalan data dan diaktifkan serta-merta.");
+      setMessage("Tetapan disimpan. Menguji sambungan hidup ke Gemini API...");
+      await runLiveProbe();
+      setMessage("Tetapan berjaya disimpan dan ujian sambungan hidup selesai.");
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Gagal menyimpan tetapan.");
     } finally {
       setSaving(false);
     }
   };
+
+  const effectiveSource = keySource || status?.gemini?.key_source || "";
+  const sourceLabel =
+    effectiveSource === "database_override"
+      ? "Override Pangkalan Data"
+      : effectiveSource === "environment_var"
+        ? "Env Cloud Run"
+        : "Belum ditetapkan";
+  const circuitOpen = Boolean(status?.gemini?.circuit_open);
+  const circuitDetail = status?.gemini?.circuit_detail || "";
 
   return (
     <div
@@ -152,6 +227,119 @@ export default function SystemSettingsModal({
         </div>
 
         <form onSubmit={handleSave} className="mt-4 flex-1 space-y-3 overflow-y-auto pr-1 text-xs">
+          {/* Kad Diagnostik Sambungan AI (Admin) */}
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 font-bold text-slate-800">
+                <Activity className="h-4 w-4 text-[#0f2744]" />
+                <span>Diagnostik Sambungan AI (Admin)</span>
+              </div>
+              <span
+                className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                  circuitOpen
+                    ? "bg-amber-100 text-amber-900 border border-amber-300"
+                    : "bg-emerald-100 text-emerald-800 border border-emerald-200"
+                }`}
+              >
+                {circuitOpen ? "Pemutus Litar Terbuka" : "Aktif"}
+              </span>
+            </div>
+            <div className="grid grid-cols-1 gap-1 text-[11px] text-slate-700 sm:grid-cols-2">
+              <div>
+                <span className="font-semibold text-slate-500">Sumber Kunci:</span>{" "}
+                <span
+                  className={
+                    effectiveSource === "database_override"
+                      ? "font-bold text-amber-800"
+                      : "font-semibold text-slate-800"
+                  }
+                >
+                  {sourceLabel}
+                </span>
+              </div>
+              <div>
+                <span className="font-semibold text-slate-500">Kunci Aktif:</span>{" "}
+                <code className="rounded bg-white px-1 py-0.5 font-mono text-[10px] text-slate-800 border border-slate-200">
+                  {maskedKey || "Tiada"}
+                </code>
+              </div>
+            </div>
+            {circuitOpen && (
+              <div className="rounded-lg border border-amber-200 bg-amber-50 p-2 text-[11px] text-amber-950">
+                <div className="font-bold">
+                  Sebab: {status?.gemini?.circuit_reason || "tidak diketahui"}
+                  {status?.gemini?.circuit_source ? ` (${status.gemini.circuit_source})` : ""}
+                  {status?.gemini?.circuit_retry_after_s
+                    ? ` · cuba semula automatik ~${status.gemini.circuit_retry_after_s}s`
+                    : ""}
+                </div>
+                {circuitDetail && (
+                  <div className="mt-1 break-words font-mono text-[10px] text-amber-900">
+                    {circuitDetail}
+                  </div>
+                )}
+              </div>
+            )}
+            <div className="flex flex-wrap gap-2 pt-0.5">
+              <button
+                type="button"
+                disabled={testing || saving || resettingKey || loadingSettings}
+                onClick={() => void runLiveProbe()}
+                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#0f2744]/25 bg-white px-3 py-1.5 text-[11px] font-bold text-[#0f2744] hover:bg-slate-100 disabled:opacity-60"
+              >
+                {testing ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Activity className="h-3.5 w-3.5" />
+                )}
+                Uji Sambungan AI Sekarang
+              </button>
+              {effectiveSource === "database_override" && envKeyPresent && (
+                <button
+                  type="button"
+                  disabled={resettingKey || saving || testing || loadingSettings}
+                  onClick={() => void handleResetToEnv()}
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-[11px] font-bold text-amber-900 hover:bg-amber-100 disabled:opacity-60"
+                >
+                  {resettingKey ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <RotateCcw className="h-3.5 w-3.5" />
+                  )}
+                  Guna Semula Kunci Env Cloud Run
+                </button>
+              )}
+            </div>
+            {probeResult && (
+              <div
+                className={`rounded-lg border p-2.5 text-[11px] leading-relaxed ${
+                  probeResult.ok
+                    ? "border-emerald-200 bg-emerald-50 text-emerald-900"
+                    : "border-rose-200 bg-rose-50 text-rose-900"
+                }`}
+              >
+                <div className="flex items-start gap-1.5 font-bold">
+                  {probeResult.ok ? (
+                    <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-700" />
+                  ) : (
+                    <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-rose-700" />
+                  )}
+                  <span>
+                    {probeResult.ok
+                      ? `Berjaya (${probeResult.model} · ${probeResult.latency_ms}ms)`
+                      : `Gagal (${probeResult.http_status ? `HTTP ${probeResult.http_status}` : probeResult.error_kind} · ${probeResult.latency_ms}ms)`}
+                  </span>
+                </div>
+                <p className="mt-1">{probeResult.diagnosis_bm}</p>
+                {probeResult.raw_error && (
+                  <p className="mt-1 break-words rounded bg-white/70 px-2 py-1 font-mono text-[10px] text-rose-800 border border-rose-200/70">
+                    {probeResult.raw_error}
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+
           <div>
             <label className="font-bold text-slate-700">
               GEMINI_API_KEY {maskedKey ? `(Aktif: ${maskedKey})` : "(Belum ditetapkan)"}
@@ -267,10 +455,10 @@ export default function SystemSettingsModal({
             </button>
             <button
               type="submit"
-              disabled={saving || loadingSettings || loadFailed}
+              disabled={saving || testing || resettingKey || loadingSettings || loadFailed}
               className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-[#0f2744] px-4 py-2 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-60"
             >
-              {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+              {(saving || testing) && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
               Simpan &amp; Uji Sambungan
             </button>
           </div>

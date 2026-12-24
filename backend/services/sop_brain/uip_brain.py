@@ -48,6 +48,7 @@ except ImportError:  # pragma: no cover - sokongan import terus standalone
 from backend.core.model_router import (
     classify_gemini_exception,
     get_gemini_circuit_status,
+    reset_gemini_circuit,
     trip_gemini_circuit,
 )
 
@@ -830,6 +831,7 @@ class IUIPNerusBrain:
                 if not raw_txt:
                     raise ValueError("Output JSON router kosong")
                 decision = RouteDecision.model_validate_json(raw_txt)
+                reset_gemini_circuit()
                 return self._sanitize_route_decision(decision)
             except Exception as exc:
                 last_exc = exc
@@ -1137,6 +1139,8 @@ class IUIPNerusBrain:
                         ),
                     )
                     resp_text = (resp.text or "").strip()
+                    if resp_text:
+                        reset_gemini_circuit()
                     used_cache_mode = bool(resp_text)
             except Exception as cache_exc:
                 err_kind = classify_gemini_exception(cache_exc)
@@ -1174,6 +1178,7 @@ class IUIPNerusBrain:
                         continue
                     resp_text = cand_text
                     used_model = model_name
+                    reset_gemini_circuit()
                     break
                 except Exception as exc:
                     last_exc = exc
@@ -1283,7 +1288,10 @@ class IUIPNerusBrain:
                         max_output_tokens=32768,
                     ),
                 )
-                return resp.text or ""
+                out_txt = resp.text or ""
+                if out_txt.strip():
+                    reset_gemini_circuit()
+                return out_txt
             except Exception as exc:
                 last_exc = exc
                 err_kind = classify_gemini_exception(exc)

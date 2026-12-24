@@ -14,6 +14,7 @@ import type {
   DevVaultStorageHealth,
   DraftGenerationResponse,
   EvidenceExtractionResponse,
+  GeminiConnectionTestResponse,
   IPAuditReport,
   IPCaseRecord,
   LegalCoverageReport,
@@ -197,6 +198,7 @@ export async function saveRuntimeSettings(payload: {
   multimodal_model?: string;
   reasoning_model?: string;
   standard_fallback_model?: string;
+  reset_gemini_key_to_env?: boolean;
 }): Promise<{ status: string; system_status: SystemStatus; settings: RuntimeSettings }> {
   const res = await fetchWithTimeout(`${API_BASE}/api/settings`, {
     method: "POST",
@@ -204,6 +206,18 @@ export async function saveRuntimeSettings(payload: {
     body: JSON.stringify(payload),
   });
   return parseJsonOrThrow(res);
+}
+
+export async function testGeminiConnection(): Promise<GeminiConnectionTestResponse> {
+  const res = await fetchWithTimeout(
+    `${API_BASE}/api/settings/test-gemini`,
+    {
+      method: "POST",
+      headers: { ...getAuthHeader() },
+    },
+    30000
+  );
+  return parseJsonOrThrow<GeminiConnectionTestResponse>(res);
 }
 
 export async function fetchSampleCases(): Promise<SampleCase[]> {

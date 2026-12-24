@@ -51,6 +51,13 @@ export interface SystemStatus {
     reasoning_model: string;
     standard_fallback_model?: string;
     mode: string;
+    circuit_open?: boolean;
+    circuit_reason?: string;
+    circuit_detail?: string;
+    circuit_source?: string;
+    circuit_retry_after_s?: number;
+    key_source?: string;
+    env_gemini_key_present?: boolean;
   };
   rag: {
     engine: string;
@@ -81,6 +88,8 @@ export interface SystemStatus {
 export interface RuntimeSettings {
   gemini_api_key_configured: boolean;
   masked_gemini_api_key: string;
+  gemini_api_key_source?: string;
+  env_gemini_key_present?: boolean;
   google_client_id?: string;
   google_client_id_configured?: boolean;
   ollama_base_url: string;
@@ -89,6 +98,19 @@ export interface RuntimeSettings {
   multimodal_model: string;
   reasoning_model: string;
   standard_fallback_model: string;
+}
+
+export interface GeminiConnectionTestResponse {
+  ok: boolean;
+  model: string;
+  masked_api_key: string;
+  key_source: string;
+  latency_ms: number;
+  error_kind: string;
+  http_status: number | null;
+  raw_error: string;
+  diagnosis_bm: string;
+  system_status: SystemStatus;
 }
 
 export interface SampleCase {

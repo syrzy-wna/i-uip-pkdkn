@@ -46,31 +46,93 @@ except Exception:
 
 
 _GEMINI_CIRCUIT_LOCK = threading.RLock()
-_GEMINI_CIRCUIT_TTL_SECONDS = 300.0
+_GEMINI_CIRCUIT_TTL_SECONDS = 90.0
 _GEMINI_CIRCUIT_STATE: Dict[str, Any] = {
+    "open_until": 0.0,
+    "tripped_at": 0.0,
+    "kind": "",
+    "detail": "",
+    "source": "",
+}
+_DECISION_CIRCUIT_STATE: Dict[str, Any] = {
     "open_until": 0.0,
     "kind": "",
     "detail": "",
 }
 
 
+def _extract_http_status_code(exc: Exception) -> Optional[int]:
+    """Mengekstrak kod status HTTP integer secara selamat daripada pengecualian SDK."""
+    raw = getattr(exc, "code", None)
+    if raw is None:
+        raw = getattr(exc, "status_code", None)
+    if raw is None:
+        return None
+    try:
+        val = int(raw)
+        return val if 100 <= val <= 599 else None
+    except (TypeError, ValueError):
+        return None
+
+
+def _sanitize_error_detail(text: str, max_len: int = 200) -> str:
+    """Menyembunyikan sebarang kebocoran kunci API Gemini (AIza...) daripada teks ralat diagnostik."""
+    cleaned = re.sub(r"AIza[A-Za-z0-9_-]{8,}", "AIza***REDACTED***", str(text or ""))
+    return cleaned.strip()[:max_len]
+
+
 def classify_gemini_exception(exc: Exception) -> str:
-    """Mengelaskan ralat API Gemini dengan membezakan HTTP 402 (kredit habis) daripada 429 & 401/403."""
-    code = getattr(exc, "code", None) or getattr(exc, "status_code", None)
+    """Mengelaskan ralat API Gemini dengan membezakan HTTP 402 sebenar daripada 429, 401/403 & ralat lain."""
+    code = _extract_http_status_code(exc)
     status = str(getattr(exc, "status", "") or "").upper()
     msg = f"{type(exc).__name__} {status} {exc}".lower()
-    if code == 402 or any(
-        tok in msg
-        for tok in (" 402", "402 ", "prepayment", "credits are depleted", "payment_required", "billing")
+
+    # 1. HTTP 402 / baki Prepay habis sebenar (BUANG padanan umum 'billing' yang memerangkap 429/403/400)
+    if (
+        code == 402
+        or status == "PAYMENT_REQUIRED"
+        or any(
+            tok in msg
+            for tok in (
+                "prepayment credits are depleted",
+                "prepay credit balance is depleted",
+                "credits are depleted",
+                "payment_required",
+                "prepayment",
+            )
+        )
+        or (code is None and bool(re.search(r"(?:^|[\s\[(:])402(?:[\s\]):,.]|$)", msg)))
     ):
         return "billing_402"
-    if code in (401, 403) or any(
-        tok in msg
-        for tok in ("401", "403", "api_key_invalid", "api key not valid", "permission_denied", "unauthorized", "permissiondenied")
+
+    # 2. HTTP 429 / had kadar & kuota sementara
+    if (
+        code == 429
+        or status == "RESOURCE_EXHAUSTED"
+        or any(tok in msg for tok in ("ratelimit", "rate_limit", "too_many_requests", "resource_exhausted", "quota"))
+        or (code is None and bool(re.search(r"(?:^|[\s\[(:])429(?:[\s\]):,.]|$)", msg)))
+    ):
+        return "rate_limit_429"
+
+    # 3. HTTP 401 / 403 / pengesahan & kebenaran
+    if (
+        code in (401, 403)
+        or status in ("UNAUTHENTICATED", "PERMISSION_DENIED")
+        or any(
+            tok in msg
+            for tok in (
+                "api_key_invalid",
+                "api key not valid",
+                "permission_denied",
+                "permissiondenied",
+                "unauthenticated",
+                "unauthorized",
+            )
+        )
+        or (code is None and bool(re.search(r"(?:^|[\s\[(:])40[13](?:[\s\]):,.]|$)", msg)))
     ):
         return "auth_401_403"
-    if code == 429 or "429" in msg or "ratelimit" in msg or "rate_limit" in msg or "resource_exhausted" in msg or "quota" in msg:
-        return "rate_limit_429"
+
     if any(tok in msg for tok in ("apitimeouterror", "timeoutexception", "timed out", "504", "deadline_exceeded")):
         return "timeout"
     if any(tok in msg for tok in ("apiconnectionerror", "connecterror", "network", "dns")):
@@ -82,22 +144,68 @@ def trip_gemini_circuit(
     kind: str,
     detail: str = "",
     ttl_seconds: float = _GEMINI_CIRCUIT_TTL_SECONDS,
+    source: str = "",
 ) -> None:
-    """Membuka pemutus litar Gemini proses-global bagi ralat kekal (402/401/403) supaya panggilan tidak berulang 5-6 kali."""
+    """Membuka pemutus litar Gemini proses-global bagi ralat kekal (402/401/403) supaya panggilan tidak berulang."""
+    if kind not in ("billing_402", "auth_401_403"):
+        return
+    now = time.monotonic()
+    with _GEMINI_CIRCUIT_LOCK:
+        _GEMINI_CIRCUIT_STATE["open_until"] = now + max(10.0, float(ttl_seconds))
+        _GEMINI_CIRCUIT_STATE["tripped_at"] = now
+        _GEMINI_CIRCUIT_STATE["kind"] = kind
+        _GEMINI_CIRCUIT_STATE["detail"] = _sanitize_error_detail(detail, 200)
+        _GEMINI_CIRCUIT_STATE["source"] = str(source or "")[:80]
+
+
+def trip_decision_circuit(
+    kind: str,
+    detail: str = "",
+    ttl_seconds: float = _GEMINI_CIRCUIT_TTL_SECONDS,
+) -> None:
+    """Membuka pemutus litar berasingan untuk Decisions API sahaja tanpa menyekat gemini-helium."""
     if kind not in ("billing_402", "auth_401_403"):
         return
     with _GEMINI_CIRCUIT_LOCK:
-        _GEMINI_CIRCUIT_STATE["open_until"] = time.monotonic() + max(10.0, float(ttl_seconds))
-        _GEMINI_CIRCUIT_STATE["kind"] = kind
-        _GEMINI_CIRCUIT_STATE["detail"] = str(detail or "")[:200]
+        _DECISION_CIRCUIT_STATE["open_until"] = time.monotonic() + max(10.0, float(ttl_seconds))
+        _DECISION_CIRCUIT_STATE["kind"] = kind
+        _DECISION_CIRCUIT_STATE["detail"] = _sanitize_error_detail(detail, 200)
+
+
+def reset_decision_circuit() -> None:
+    """Menetapkan semula pemutus litar Decisions API."""
+    with _GEMINI_CIRCUIT_LOCK:
+        _DECISION_CIRCUIT_STATE["open_until"] = 0.0
+        _DECISION_CIRCUIT_STATE["kind"] = ""
+        _DECISION_CIRCUIT_STATE["detail"] = ""
+
+
+def get_decision_circuit_status() -> Dict[str, Any]:
+    """Mengembalikan status pemutus litar Decisions API semasa."""
+    now = time.monotonic()
+    with _GEMINI_CIRCUIT_LOCK:
+        open_until = float(_DECISION_CIRCUIT_STATE.get("open_until") or 0.0)
+        if open_until > now:
+            return {
+                "open": True,
+                "kind": str(_DECISION_CIRCUIT_STATE.get("kind") or ""),
+                "detail": str(_DECISION_CIRCUIT_STATE.get("detail") or ""),
+                "retry_after_s": max(1, int(round(open_until - now))),
+            }
+        return {"open": False, "kind": "", "detail": "", "retry_after_s": 0}
 
 
 def reset_gemini_circuit() -> None:
-    """Menetapkan semula pemutus litar Gemini (cth. selepas admin kemas kini kunci API dalam /api/settings)."""
+    """Menetapkan semula pemutus litar Gemini & Decisions API (cth. selepas admin kemas kini kunci API)."""
     with _GEMINI_CIRCUIT_LOCK:
         _GEMINI_CIRCUIT_STATE["open_until"] = 0.0
+        _GEMINI_CIRCUIT_STATE["tripped_at"] = 0.0
         _GEMINI_CIRCUIT_STATE["kind"] = ""
         _GEMINI_CIRCUIT_STATE["detail"] = ""
+        _GEMINI_CIRCUIT_STATE["source"] = ""
+        _DECISION_CIRCUIT_STATE["open_until"] = 0.0
+        _DECISION_CIRCUIT_STATE["kind"] = ""
+        _DECISION_CIRCUIT_STATE["detail"] = ""
 
 
 def get_gemini_circuit_status() -> Dict[str, Any]:
@@ -105,21 +213,42 @@ def get_gemini_circuit_status() -> Dict[str, Any]:
     now = time.monotonic()
     with _GEMINI_CIRCUIT_LOCK:
         open_until = float(_GEMINI_CIRCUIT_STATE.get("open_until") or 0.0)
+        tripped_at = float(_GEMINI_CIRCUIT_STATE.get("tripped_at") or 0.0)
         if open_until > now:
+            elapsed_s = max(0, int(round(now - tripped_at))) if tripped_at > 0.0 else 0
             return {
                 "open": True,
                 "kind": str(_GEMINI_CIRCUIT_STATE.get("kind") or ""),
                 "detail": str(_GEMINI_CIRCUIT_STATE.get("detail") or ""),
+                "source": str(_GEMINI_CIRCUIT_STATE.get("source") or ""),
                 "retry_after_s": max(1, int(round(open_until - now))),
+                "elapsed_s": elapsed_s,
             }
-        return {"open": False, "kind": "", "detail": "", "retry_after_s": 0}
+        return {
+            "open": False,
+            "kind": "",
+            "detail": "",
+            "source": "",
+            "retry_after_s": 0,
+            "elapsed_s": 0,
+        }
+
+
+def maybe_allow_circuit_probe(min_elapsed_s: float = 15.0) -> bool:
+    """Benarkan satu percubaan semula (probe) jika pemutus litar tidak terbuka atau telah melepasi tempoh bertenang minimum."""
+    st = get_gemini_circuit_status()
+    if not st["open"]:
+        return True
+    return float(st.get("elapsed_s") or 0) >= float(min_elapsed_s)
 
 
 def friendly_gemini_circuit_message(kind: str) -> str:
     if kind == "billing_402":
         return (
-            "Kredit perkhidmatan AI (Google AI Studio) telah habis buat sementara waktu. "
-            "Sila maklumkan pentadbir sistem untuk menambah kredit AI; buat masa ini sistem memaparkan rujukan asas akta."
+            "Perkhidmatan AI (Google AI Studio) memulangkan ralat bil/kredit (HTTP 402 — baki Prepay "
+            "dilaporkan habis atau belum disegerakkan pada projek kunci API aktif). Pentadbir boleh "
+            "menyemak kunci aktif dan tekan 'Uji Sambungan AI' di Tetapan Sistem; buat masa ini "
+            "sistem memaparkan rujukan penuh akta & SOP."
         )
     if kind == "auth_401_403":
         return (
@@ -410,6 +539,7 @@ class UIPModelRouter:
 
     def get_system_status(self) -> Dict[str, Any]:
         ollama_ok, ollama_models = self.redactor.check_ollama_status()
+        circ = get_gemini_circuit_status()
         return {
             "system": "UIP-Command",
             "version": "2.1.0-prod",
@@ -430,12 +560,14 @@ class UIPModelRouter:
                 "standard_fallback_model": settings.standard_fallback_model,
                 "mode": (
                     "pemutus-litar-aktif"
-                    if get_gemini_circuit_status()["open"]
+                    if circ["open"]
                     else ("gemini-aktif" if self._genai_client else "enjin-statutori-tempatan")
                 ),
-                "circuit_open": get_gemini_circuit_status()["open"],
-                "circuit_reason": get_gemini_circuit_status()["kind"],
-                "circuit_retry_after_s": get_gemini_circuit_status()["retry_after_s"],
+                "circuit_open": circ["open"],
+                "circuit_reason": circ["kind"],
+                "circuit_detail": circ["detail"],
+                "circuit_source": circ["source"],
+                "circuit_retry_after_s": circ["retry_after_s"],
             },
             "rag": {
                 "engine": self.rag_store.engine_name,
@@ -443,6 +575,109 @@ class UIPModelRouter:
                 "acts_loaded": self.rag_store.list_available_acts(),
             },
         }
+
+    def test_gemini_connection(self) -> Dict[str, Any]:
+        """Menjalankan ujian sambungan hidup ringan ke Gemini API untuk diagnostik pentadbir."""
+        reset_gemini_circuit()
+        model_name = settings.multimodal_model or settings.standard_fallback_model or "gemini-helium"
+        key_source = settings.gemini_api_key_source
+        masked_key = settings.masked_gemini_key
+
+        if not settings.has_gemini_key or self._genai_client is None or genai_types is None:
+            return {
+                "ok": False,
+                "model": model_name,
+                "masked_api_key": masked_key,
+                "key_source": key_source,
+                "latency_ms": 0,
+                "error_kind": "no_key",
+                "http_status": None,
+                "raw_error": "",
+                "diagnosis_bm": (
+                    "Tiada GEMINI_API_KEY aktif dikesan atau SDK google-genai belum tersedia. "
+                    "Masukkan kunci AIza... yang sah daripada Google AI Studio dan simpan."
+                ),
+            }
+
+        cfg_kwargs: Dict[str, Any] = {"max_output_tokens": 16}
+        if not self._is_gemini4_or_helium(model_name):
+            cfg_kwargs["temperature"] = 0.0
+        thinking_cls = getattr(genai_types, "ThinkingConfig", None)
+        resolved_level = self._resolve_thinking_level(
+            model_name=model_name,
+            prefer_flash=True,
+            thinking_level="minimal",
+        )
+        if thinking_cls is not None and resolved_level is not None:
+            cfg_kwargs["thinking_config"] = thinking_cls(thinking_level=resolved_level)
+
+        t0 = time.monotonic()
+        try:
+            cfg = genai_types.GenerateContentConfig(**cfg_kwargs)
+            self._genai_client.models.generate_content(
+                model=model_name,
+                contents="Balas perkataan OK sahaja.",
+                config=cfg,
+            )
+            latency_ms = max(1, int(round((time.monotonic() - t0) * 1000)))
+            reset_gemini_circuit()
+            return {
+                "ok": True,
+                "model": model_name,
+                "masked_api_key": masked_key,
+                "key_source": key_source,
+                "latency_ms": latency_ms,
+                "error_kind": "",
+                "http_status": 200,
+                "raw_error": "",
+                "diagnosis_bm": "Sambungan hidup ke Gemini API berjaya disahkan.",
+            }
+        except Exception as exc:
+            latency_ms = max(1, int(round((time.monotonic() - t0) * 1000)))
+            err_kind = classify_gemini_exception(exc)
+            http_status = _extract_http_status_code(exc)
+            raw_error = _sanitize_error_detail(f"{type(exc).__name__}: {exc}", 280)
+            if err_kind in ("billing_402", "auth_401_403"):
+                trip_gemini_circuit(err_kind, raw_error[:180], source=f"test:{model_name}")
+
+            if err_kind == "billing_402":
+                source_hint = (
+                    " (PERHATIAN: kunci semasa datang daripada override pangkalan data, bukan env Cloud Run — "
+                    "cuba tekan 'Guna Semula Kunci Env Cloud Run' jika anda sudah mengemas kini kunci di Cloud Run.)"
+                    if key_source == "database_override"
+                    else ""
+                )
+                diagnosis = (
+                    "Google memulangkan ralat bil/kredit (HTTP 402). Walaupun anda mempunyai baki RM37, "
+                    "semak 3 punca lazim ini: (1) kredit berada di Google Cloud Billing / GCP Credits dan "
+                    "bukannya baki Prepay Google AI Studio; (2) kunci API aktif merujuk kepada projek berbeza"
+                    f"{source_hint}; atau (3) isu penyegerakan baki Prepay Google AI Studio yang memerlukan "
+                    "manual billing sync daripada sokongan Google AI Studio."
+                )
+            elif err_kind == "rate_limit_429":
+                diagnosis = (
+                    "Google memulangkan HTTP 429 (had kadar/kuota sementara seperti RPM, TPM atau had "
+                    "perbelanjaan 10 minit) — ini BUKAN bermaksud kredit RM37 anda habis. Tunggu 1 minit dan uji semula."
+                )
+            elif err_kind == "auth_401_403":
+                diagnosis = (
+                    "Kunci API tidak sah atau tiada kebenaran untuk projek/model ini (HTTP 401/403). "
+                    "Sahkan sekatan kunci dan pengaktifan Gemini API pada projek Google AI Studio."
+                )
+            else:
+                diagnosis = f"Ujian sambungan gagal ({err_kind}): {raw_error}"
+
+            return {
+                "ok": False,
+                "model": model_name,
+                "masked_api_key": masked_key,
+                "key_source": key_source,
+                "latency_ms": latency_ms,
+                "error_kind": err_kind,
+                "http_status": http_status,
+                "raw_error": raw_error,
+                "diagnosis_bm": diagnosis,
+            }
 
     @staticmethod
     def _parse_json_payload(raw_text: str) -> Dict[str, Any]:
@@ -473,19 +708,38 @@ class UIPModelRouter:
     def _classify_friendly_ai_error(attempt_errors: List[str]) -> str:
         """Menukar ralat teknikal kepada mesej Bahasa Melayu yang jelas untuk PPKP (bezakan 402 vs 429 vs 401/403)."""
         joined = " ".join(attempt_errors).lower()
-        if any(
-            tok in joined
-            for tok in ("billing_402", " 402", "402 ", "prepayment", "credits are depleted", "payment_required")
+        if (
+            "[billing_402]" in joined
+            or "payment_required" in joined
+            or "prepayment credits are depleted" in joined
+            or "prepay credit balance is depleted" in joined
+            or "credits are depleted" in joined
+            or "prepayment" in joined
+            or bool(re.search(r"\b402\b", joined))
         ):
             return friendly_gemini_circuit_message("billing_402")
-        if any(tok in joined for tok in ("apitimeouterror", "timeoutexception", "timed out", "504", "deadline_exceeded")):
+        if (
+            "[rate_limit_429]" in joined
+            or "ratelimit" in joined
+            or "rate_limit" in joined
+            or "too_many_requests" in joined
+            or "resource_exhausted" in joined
+            or "quota" in joined
+            or bool(re.search(r"\b429\b", joined))
+        ):
+            return friendly_gemini_circuit_message("rate_limit_429")
+        if any(tok in joined for tok in ("apitimeouterror", "timeoutexception", "timed out", "deadline_exceeded")) or bool(
+            re.search(r"\b504\b", joined)
+        ):
             return (
                 "Pelayan AI mengambil masa terlalu lama untuk membalas. "
                 "Jawapan dipaparkan mengikut Panduan Akta Rasmi — sila tekan 'Cuba Semula AI' sebentar lagi."
             )
-        if any(tok in joined for tok in ("429", "ratelimit", "rate_limit", "resource_exhausted", "quota")):
-            return friendly_gemini_circuit_message("rate_limit_429")
-        if any(tok in joined for tok in ("auth_401_403", "401", "403", "api_key", "permissiondenied", "permission_denied", "authentication", "unauthorized")):
+        if (
+            "[auth_401_403]" in joined
+            or any(tok in joined for tok in ("api_key_invalid", "api key not valid", "permissiondenied", "permission_denied", "unauthenticated", "unauthorized"))
+            or bool(re.search(r"\b40[13]\b", joined))
+        ):
             return friendly_gemini_circuit_message("auth_401_403")
         if any(tok in joined for tok in ("apiconnectionerror", "connecterror", "network", "dns")):
             return (
@@ -605,13 +859,14 @@ class UIPModelRouter:
             interaction = client.interactions.create(**inter_kwargs)
             text = (getattr(interaction, "output_text", None) or "").strip()
             if text:
+                reset_gemini_circuit()
                 return self._parse_json_payload(text), f"{model_name} (Interactions API)"
             attempt_errors.append(f"{model_name} (Interactions): output kosong")
         except Exception as exc:
             err_kind = classify_gemini_exception(exc)
             if err_kind in ("billing_402", "auth_401_403"):
-                trip_gemini_circuit(err_kind, str(exc)[:180])
-            msg = f"{model_name} (Interactions) [{err_kind}]: {type(exc).__name__} - {str(exc)[:140]}"
+                trip_gemini_circuit(err_kind, str(exc)[:180], source=f"interactions:{model_name}")
+            msg = f"{model_name} (Interactions) [{err_kind}]: {type(exc).__name__} - {_sanitize_error_detail(str(exc), 140)}"
             attempt_errors.append(msg)
             logger.warning("Gemini %s", msg)
         return None
@@ -649,7 +904,9 @@ class UIPModelRouter:
             finish_reason = str(getattr(candidates[0], "finish_reason", "") or "").upper() if candidates else ""
             if text:
                 try:
-                    return self._parse_json_payload(text), f"{model_name} (Gemini API)"
+                    parsed = self._parse_json_payload(text)
+                    reset_gemini_circuit()
+                    return parsed, f"{model_name} (Gemini API)"
                 except ValueError:
                     if "MAX_TOKENS" in finish_reason and (max_output_tokens or 0) < 32768:
                         retry_cfg = self._build_generate_content_config(
@@ -667,14 +924,16 @@ class UIPModelRouter:
                         )
                         text2 = (getattr(resp2, "text", None) or "").strip()
                         if text2:
-                            return self._parse_json_payload(text2), f"{model_name} (Gemini API)"
+                            parsed2 = self._parse_json_payload(text2)
+                            reset_gemini_circuit()
+                            return parsed2, f"{model_name} (Gemini API)"
                     raise
             attempt_errors.append(f"{model_name} (Gemini API): output kosong")
         except Exception as exc:
             err_kind = classify_gemini_exception(exc)
             if err_kind in ("billing_402", "auth_401_403"):
-                trip_gemini_circuit(err_kind, str(exc)[:180])
-            msg = f"{model_name} (Gemini API) [{err_kind}]: {type(exc).__name__} - {str(exc)[:140]}"
+                trip_gemini_circuit(err_kind, str(exc)[:180], source=f"generate_content:{model_name}")
+            msg = f"{model_name} (Gemini API) [{err_kind}]: {type(exc).__name__} - {_sanitize_error_detail(str(exc), 140)}"
             attempt_errors.append(msg)
             logger.warning("Gemini %s", msg)
         return None
@@ -684,21 +943,28 @@ class UIPModelRouter:
         if not attempt_errors:
             return False
         last = attempt_errors[-1].lower()
-        return any(
-            k in last
-            for k in (
-                "billing_402",
-                "auth_401_403",
-                "402",
-                "prepayment",
-                "credits are depleted",
-                "401",
-                "403",
-                "api_key_invalid",
-                "api key not valid",
-                "permission_denied",
-                "unauthorized",
+        if "[rate_limit_429]" in last:
+            return False
+        return (
+            "[billing_402]" in last
+            or "[auth_401_403]" in last
+            or any(
+                k in last
+                for k in (
+                    "payment_required",
+                    "prepayment credits are depleted",
+                    "prepay credit balance is depleted",
+                    "credits are depleted",
+                    "prepayment",
+                    "api_key_invalid",
+                    "api key not valid",
+                    "permission_denied",
+                    "permissiondenied",
+                    "unauthenticated",
+                    "unauthorized",
+                )
             )
+            or bool(re.search(r"\b(?:401|402|403)\b", last))
         )
 
     def _call_gemini_structured_json(
@@ -711,6 +977,7 @@ class UIPModelRouter:
         prefer_fast_gc: bool = False,
         max_output_tokens: Optional[int] = None,
         thinking_level: Optional[str] = None,
+        allow_circuit_probe: bool = False,
     ) -> tuple[Optional[Dict[str, Any]], str]:
         """Menjana JSON berstruktur dengan laluan pantas (~15s), pemutus litar 402/401/403, atau fallback berhad yang tahan ralat."""
         if not self._genai_client:
@@ -721,8 +988,11 @@ class UIPModelRouter:
 
         circ = get_gemini_circuit_status()
         if circ["open"]:
-            self._last_ai_error = friendly_gemini_circuit_message(circ["kind"])
-            return None, "semakan-akta-tempatan"
+            if allow_circuit_probe and maybe_allow_circuit_probe():
+                reset_gemini_circuit()
+            else:
+                self._last_ai_error = friendly_gemini_circuit_message(circ["kind"])
+                return None, "semakan-akta-tempatan"
 
         self._last_ai_error = None
         attempt_errors: List[str] = []
@@ -894,7 +1164,7 @@ class UIPModelRouter:
     ) -> tuple[Optional[List[Dict[str, Any]]], str]:
         """Menjalankan gemini-decision-1 melalui Decisions API v1beta apabila API key aktif."""
         decision_client = self._resolve_decision_client()
-        if not decision_client or get_gemini_circuit_status()["open"]:
+        if not decision_client or get_gemini_circuit_status()["open"] or get_decision_circuit_status()["open"]:
             return None, "Semakan Akta KKM"
 
         cache_sig = hashlib.sha256(
@@ -962,6 +1232,7 @@ class UIPModelRouter:
                     }
                 )
             if formatted:
+                reset_decision_circuit()
                 with self._client_lock:
                     if len(self._decision_cache) >= 64:
                         self._decision_cache.clear()
@@ -970,8 +1241,8 @@ class UIPModelRouter:
         except Exception as exc:
             err_kind = classify_gemini_exception(exc)
             if err_kind in ("billing_402", "auth_401_403"):
-                trip_gemini_circuit(err_kind, str(exc)[:180])
-            logger.warning("Decisions API fallback ke enjin tempatan (%s): %s", type(exc).__name__, str(exc)[:140])
+                trip_decision_circuit(err_kind, str(exc)[:180])
+            logger.warning("Decisions API fallback ke enjin tempatan (%s): %s", type(exc).__name__, _sanitize_error_detail(str(exc), 140))
 
         return None, "Enjin Semakan Statutori KKM"
 
@@ -1132,7 +1403,7 @@ class UIPModelRouter:
         cand_q_clean = re.sub(r"\s+", " ", (candidate_qa_question or "").strip())
         cand_ans_clean = re.sub(r"\s+", " ", (candidate_qa_answer_summary or "").strip())
         decision_client = self._resolve_decision_client()
-        if not q_clean or decision_client is None or get_gemini_circuit_status()["open"]:
+        if not q_clean or decision_client is None or get_gemini_circuit_status()["open"] or get_decision_circuit_status()["open"]:
             return self._route_advisor_query_offline(q_clean, valid_hist, akta_hint, cand_q_clean)
 
         try:
@@ -1294,6 +1565,7 @@ class UIPModelRouter:
                 "model_used": f"{settings.decision_model} (Decisions API)",
                 "used_cloud_decision": True,
             }
+            reset_decision_circuit()
             with self._client_lock:
                 if len(self._advisor_route_cache) >= 128:
                     self._advisor_route_cache.clear()
@@ -1302,8 +1574,8 @@ class UIPModelRouter:
         except Exception as exc:
             err_kind = classify_gemini_exception(exc)
             if err_kind in ("billing_402", "auth_401_403"):
-                trip_gemini_circuit(err_kind, str(exc)[:180])
-            logger.warning("Penghala Decisions API fallback ke tempatan (%s): %s", type(exc).__name__, str(exc)[:140])
+                trip_decision_circuit(err_kind, str(exc)[:180])
+            logger.warning("Penghala Decisions API fallback ke tempatan (%s): %s", type(exc).__name__, _sanitize_error_detail(str(exc), 140))
             return self._route_advisor_query_offline(q_clean, valid_hist, akta_hint, cand_q_clean)
 
     @staticmethod

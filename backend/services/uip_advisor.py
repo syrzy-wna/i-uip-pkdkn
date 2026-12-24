@@ -21,7 +21,12 @@ from pydantic import BaseModel, Field
 
 from backend.core.config import settings
 from backend.core.malaysia_offices import normalize_malaysia_health_office
-from backend.core.model_router import UIPModelRouter, get_gemini_circuit_status
+from backend.core.model_router import (
+    UIPModelRouter,
+    get_gemini_circuit_status,
+    maybe_allow_circuit_probe,
+    reset_gemini_circuit,
+)
 
 logger = logging.getLogger("uip.advisor")
 
@@ -2994,6 +2999,10 @@ class UIPAdvisorService:
 
         ai_requested = bool(use_ai or force_ai) and not effective_scenario_click
         ai_circuit_open = bool(get_gemini_circuit_status().get("open"))
+        allow_circuit_probe = bool(force_ai) and ai_circuit_open and maybe_allow_circuit_probe(min_elapsed_s=15.0)
+        if allow_circuit_probe:
+            reset_gemini_circuit()
+            ai_circuit_open = False
         has_live_ai = bool(self.router._genai_client is not None) and not ai_circuit_open
         qa_min_score = 0.76 if not has_live_ai else (0.92 if ai_requested else 0.85)
 

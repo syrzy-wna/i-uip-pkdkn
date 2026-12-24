@@ -171,12 +171,20 @@ def _build_full_system_status(is_admin: bool = False) -> Dict[str, Any]:
             payload["gemini"] = {
                 **payload["gemini"],
                 "masked_api_key": "",
+                "circuit_detail": "",
+                "circuit_source": "",
             }
         if isinstance(payload.get("ollama"), dict):
             payload["ollama"] = {
                 **payload["ollama"],
                 "base_url": "",
             }
+    elif isinstance(payload.get("gemini"), dict):
+        payload["gemini"] = {
+            **payload["gemini"],
+            "key_source": settings.gemini_api_key_source,
+            "env_gemini_key_present": bool(settings._env_gemini_api_key),
+        }
     payload["cloud_run_revision"] = os.getenv("K_REVISION") or "local"
     payload["statute_library_version"] = get_legal_library().statute_library_version
     payload["agent_search_enabled"] = bool(settings.enable_agent_search)
@@ -426,6 +434,7 @@ class RuntimeSettingsRequest(BaseModel):
     multimodal_model: Optional[str] = None
     reasoning_model: Optional[str] = None
     standard_fallback_model: Optional[str] = None
+    reset_gemini_key_to_env: bool = False
 
 
 class UpsertCaseRequest(BaseModel):
@@ -497,7 +506,7 @@ def get_runtime_settings(
 ) -> Dict[str, Any]:
     caller = _resolve_current_officer(authorization, x_auth_token)
     is_admin = bool(caller and str(caller.get("email") or "").strip().lower() in settings.dev_admin_emails)
-    return {
+    resp: Dict[str, Any] = {
         "gemini_api_key_configured": settings.has_gemini_key,
         "masked_gemini_api_key": settings.masked_gemini_key if is_admin else "",
         "google_client_id": settings.google_client_id,
@@ -509,6 +518,10 @@ def get_runtime_settings(
         "reasoning_model": settings.reasoning_model,
         "standard_fallback_model": settings.standard_fallback_model,
     }
+    if is_admin:
+        resp["gemini_api_key_source"] = settings.gemini_api_key_source
+        resp["env_gemini_key_present"] = bool(settings._env_gemini_api_key)
+    return resp
 
 
 @app.post("/api/settings")
@@ -517,8 +530,13 @@ def update_runtime_settings(
     _admin: Dict[str, Any] = Depends(_require_dev_admin),
 ) -> Dict[str, Any]:
     dump = req.model_dump()
+    reset_to_env = bool(dump.pop("reset_gemini_key_to_env", False))
     if dump.get("ollama_base_url") is not None:
         dump["ollama_base_url"] = _validate_ollama_base_url(dump["ollama_base_url"])
+    if reset_to_env:
+        db_service.clear_runtime_setting("gemini_api_key")
+        settings.restore_env_gemini_key()
+        dump.pop("gemini_api_key", None)
     db_service.save_runtime_settings(dump)
     router_service.refresh_clients()
     advisor_service.clear_cache()
@@ -528,6 +546,8 @@ def update_runtime_settings(
         "settings": {
             "gemini_api_key_configured": settings.has_gemini_key,
             "masked_gemini_api_key": settings.masked_gemini_key,
+            "gemini_api_key_source": settings.gemini_api_key_source,
+            "env_gemini_key_present": bool(settings._env_gemini_api_key),
             "google_client_id": settings.google_client_id,
             "google_client_id_configured": bool(settings.google_client_id),
             "ollama_base_url": settings.ollama_base_url,
@@ -537,6 +557,17 @@ def update_runtime_settings(
             "reasoning_model": settings.reasoning_model,
             "standard_fallback_model": settings.standard_fallback_model,
         },
+    }
+
+
+@app.post("/api/settings/test-gemini")
+def test_gemini_connection_endpoint(
+    _admin: Dict[str, Any] = Depends(_require_dev_admin),
+) -> Dict[str, Any]:
+    probe = router_service.test_gemini_connection()
+    return {
+        **probe,
+        "system_status": _build_full_system_status(is_admin=True),
     }
 
 

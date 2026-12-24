@@ -5545,6 +5545,182 @@ def test_advisor_402_credit_depleted_answers_fully_via_local_rag() -> None:
     assert is_agent_search_circuit_open() is False
 
 
+def test_strict_gemini_exception_classification_and_isolated_decision_circuit(monkeypatch) -> None:
+    """Pastikan ralat 429/403/400 yang menyebut 'billing' TIDAK disalah label sebagai billing_402 dan Decisions API tidak menyekat gemini-helium."""
+    from types import SimpleNamespace
+    from backend.core.model_router import (
+        UIPModelRouter,
+        classify_gemini_exception,
+        get_decision_circuit_status,
+        get_gemini_circuit_status,
+        reset_gemini_circuit,
+    )
+
+    class _HttpErr(Exception):
+        def __init__(self, msg: str, code: int | None = None, status: str = "") -> None:
+            super().__init__(msg)
+            self.code = code
+            self.status = status
+
+    assert (
+        classify_gemini_exception(
+            _HttpErr(
+                "You exceeded your current quota, please check your plan and billing details.",
+                code=429,
+                status="RESOURCE_EXHAUSTED",
+            )
+        )
+        == "rate_limit_429"
+    )
+    assert (
+        classify_gemini_exception(
+            _HttpErr("Billing account restricted", code=403, status="PERMISSION_DENIED")
+        )
+        == "auth_401_403"
+    )
+    assert (
+        classify_gemini_exception(
+            _HttpErr("Please enable billing for this project", code=400, status="FAILED_PRECONDITION")
+        )
+        == "other"
+    )
+    assert (
+        classify_gemini_exception(
+            _HttpErr("Your prepayment credits are depleted", code=402, status="PAYMENT_REQUIRED")
+        )
+        == "billing_402"
+    )
+    assert (
+        classify_gemini_exception(
+            Exception("402 RESOURCE_EXHAUSTED: Your prepayment credits are depleted")
+        )
+        == "billing_402"
+    )
+    assert classify_gemini_exception(Exception("Request id 40299 failed")) == "other"
+
+    router = UIPModelRouter()
+
+    class _FailDecisions:
+        def create(self, **kwargs):
+            raise _HttpErr("Permission denied for decision model", code=403, status="PERMISSION_DENIED")
+
+    reset_gemini_circuit()
+    monkeypatch.setattr(router, "_resolve_decision_client", lambda: SimpleNamespace(decisions=_FailDecisions()))
+    try:
+        out = router.route_advisor_query(question="premis makanan kotor ada tikus di dapur")
+        assert out["used_cloud_decision"] is False
+        assert get_decision_circuit_status()["open"] is True
+        assert get_gemini_circuit_status()["open"] is False
+    finally:
+        reset_gemini_circuit()
+        assert get_decision_circuit_status()["open"] is False
+
+
+def test_admin_status_circuit_detail_test_gemini_and_reset_to_env(monkeypatch) -> None:
+    """Sahkan circuit_detail disembunyikan daripada awam, /api/settings/test-gemini berfungsi & reset_gemini_key_to_env memulihkan kunci env."""
+    from types import SimpleNamespace
+    from backend.core.config import settings
+    from backend.core.model_router import reset_gemini_circuit, trip_gemini_circuit
+    from backend.main import db_service, router_service
+
+    user_headers = _get_auth_headers()
+    admin_headers = _get_dev_admin_headers()
+
+    orig_key = settings.gemini_api_key
+    orig_env_key = settings._env_gemini_api_key
+    orig_source = settings.gemini_api_key_source
+    orig_client = router_service._genai_client
+
+    try:
+        # 1. Status menyembunyikan circuit_detail daripada awam & pengguna biasa, memaparkannya kepada admin
+        trip_gemini_circuit("billing_402", "Prepayment credits depleted AIzaSySecretKey1234567890", source="test:gemini-helium")
+        pub = client.get("/api/status")
+        assert pub.status_code == 200
+        pub_gem = pub.json()["gemini"]
+        assert pub_gem["circuit_open"] is True
+        assert pub_gem["circuit_detail"] == ""
+        assert pub_gem["circuit_source"] == ""
+        assert "key_source" not in pub_gem
+
+        usr = client.get("/api/status", headers=user_headers)
+        assert usr.status_code == 200
+        assert usr.json()["gemini"]["circuit_detail"] == ""
+
+        adm = client.get("/api/status", headers=admin_headers)
+        assert adm.status_code == 200
+        adm_gem = adm.json()["gemini"]
+        assert "AIza***REDACTED***" in adm_gem["circuit_detail"]
+        assert "AIzaSySecretKey1234567890" not in adm_gem["circuit_detail"]
+        assert adm_gem["circuit_source"] == "test:gemini-helium"
+        assert "key_source" in adm_gem
+
+        # 2. Pengguna biasa disekat daripada /api/settings/test-gemini
+        deny = client.post("/api/settings/test-gemini", headers=user_headers)
+        assert deny.status_code == 403
+
+        # 3. test-gemini ok=True menetapkan semula pemutus litar
+        settings.gemini_api_key = "AIzaSyTestLiveKey1234567890"
+        settings.gemini_api_key_source = "database_override"
+        mock_ok = SimpleNamespace(
+            models=SimpleNamespace(generate_content=lambda **kw: SimpleNamespace(text="OK"))
+        )
+        monkeypatch.setattr(router_service, "_genai_client", mock_ok)
+        ok_resp = client.post("/api/settings/test-gemini", headers=admin_headers)
+        assert ok_resp.status_code == 200
+        ok_body = ok_resp.json()
+        assert ok_body["ok"] is True
+        assert ok_body["http_status"] == 200
+        assert ok_body["latency_ms"] >= 1
+        assert ok_body["system_status"]["gemini"]["circuit_open"] is False
+
+        # 4. test-gemini 402 memulangkan error_kind=billing_402, menapis kunci AIza, & memberi diagnosis BM
+        class _Err402(Exception):
+            code = 402
+            status = "PAYMENT_REQUIRED"
+
+        def _fail_402(**kw):
+            raise _Err402("Your prepayment credits are depleted for key AIzaSyLeakAttempt987654321")
+
+        mock_402 = SimpleNamespace(models=SimpleNamespace(generate_content=_fail_402))
+        monkeypatch.setattr(router_service, "_genai_client", mock_402)
+        err_resp = client.post("/api/settings/test-gemini", headers=admin_headers)
+        assert err_resp.status_code == 200
+        err_body = err_resp.json()
+        assert err_body["ok"] is False
+        assert err_body["error_kind"] == "billing_402"
+        assert err_body["http_status"] == 402
+        assert "AIzaSyLeakAttempt987654321" not in err_body["raw_error"]
+        assert "AIza***REDACTED***" in err_body["raw_error"]
+        assert "RM37" in err_body["diagnosis_bm"]
+        assert err_body["system_status"]["gemini"]["circuit_open"] is True
+
+        # 5. reset_gemini_key_to_env memadam override DB dan memulihkan kunci env
+        settings._env_gemini_api_key = "AIzaSyEnvCloudRunKey00001111"
+        db_service.save_runtime_settings({"gemini_api_key": "AIzaSyOldDbOverrideKey9999"})
+        assert settings.gemini_api_key == "AIzaSyOldDbOverrideKey9999"
+        assert settings.gemini_api_key_source == "database_override"
+
+        rst_resp = client.post(
+            "/api/settings",
+            headers=admin_headers,
+            json={"reset_gemini_key_to_env": True},
+        )
+        assert rst_resp.status_code == 200
+        rst_body = rst_resp.json()
+        assert rst_body["settings"]["gemini_api_key_source"] == "environment_var"
+        assert settings.gemini_api_key == "AIzaSyEnvCloudRunKey00001111"
+        assert rst_body["system_status"]["gemini"]["circuit_open"] is False
+    finally:
+        reset_gemini_circuit()
+        db_service.clear_runtime_setting("gemini_api_key")
+        settings._env_gemini_api_key = orig_env_key
+        settings.gemini_api_key = orig_key
+        settings.gemini_api_key_source = orig_source
+        router_service._genai_client = orig_client
+        router_service.refresh_clients()
+
+
+
 
 
 

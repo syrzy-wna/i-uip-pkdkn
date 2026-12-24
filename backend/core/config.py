@@ -83,6 +83,10 @@ class Settings:
     """Tetapan persekitaran dan pemetaan model AI UIP-Command yang boleh dikemas kini secara runtime."""
 
     gemini_api_key: str = os.getenv("GEMINI_API_KEY", "").strip()
+    _env_gemini_api_key: str = os.getenv("GEMINI_API_KEY", "").strip()
+    gemini_api_key_source: str = (
+        "environment_var" if os.getenv("GEMINI_API_KEY", "").strip() else "none"
+    )
     google_client_id: str = os.getenv("GOOGLE_CLIENT_ID", DEFAULT_GOOGLE_CLIENT_ID).strip()
     ollama_base_url: str = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434").rstrip("/")
     ollama_model: str = os.getenv("OLLAMA_MODEL", "gemma3:12b").strip()
@@ -259,6 +263,12 @@ class Settings:
             cand_gem = str(overrides["gemini_api_key"]).strip()
             if cand_gem or allow_empty_secrets:
                 self.gemini_api_key = cand_gem
+                if not cand_gem:
+                    self.gemini_api_key_source = "none"
+                elif self._env_gemini_api_key and cand_gem == self._env_gemini_api_key:
+                    self.gemini_api_key_source = "environment_var"
+                else:
+                    self.gemini_api_key_source = "database_override"
         if "google_client_id" in overrides and overrides["google_client_id"] is not None:
             cand_gid = str(overrides["google_client_id"]).strip()
             if cand_gid or allow_empty_secrets:
@@ -284,6 +294,11 @@ class Settings:
             self.sop_brain_router_model = sanitize_gemini_model_id("sop_brain_router_model", str(overrides["sop_brain_router_model"]))
         if "sop_brain_answer_model" in overrides and overrides["sop_brain_answer_model"]:
             self.sop_brain_answer_model = sanitize_gemini_model_id("sop_brain_answer_model", str(overrides["sop_brain_answer_model"]))
+
+    def restore_env_gemini_key(self) -> None:
+        """Memulihkan GEMINI_API_KEY kepada nilai asal pemboleh ubah persekitaran (env Cloud Run)."""
+        self.gemini_api_key = self._env_gemini_api_key
+        self.gemini_api_key_source = "environment_var" if self._env_gemini_api_key else "none"
 
 
 settings = Settings()

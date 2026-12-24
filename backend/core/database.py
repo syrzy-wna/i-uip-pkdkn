@@ -1553,6 +1553,16 @@ class UIPDatabase:
         settings.apply_overrides(saved, allow_empty_secrets=True)
         return saved
 
+    def clear_runtime_setting(self, key: str) -> bool:
+        """Memadam satu kekunci tetapan daripada runtime_settings (cth. pulihkan GEMINI_API_KEY ke env Cloud Run)."""
+        clean_key = str(key or "").strip()
+        if not clean_key:
+            return False
+        with self._connect() as conn:
+            conn.execute("DELETE FROM runtime_settings WHERE key = ?", (clean_key,))
+            conn.commit()
+        return True
+
     def _seed_initial_cases_if_empty(self) -> None:
         with self._connect() as conn:
             count_row = conn.execute("SELECT COUNT(*) AS cnt FROM ip_cases").fetchone()
