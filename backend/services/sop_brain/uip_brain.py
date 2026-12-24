@@ -329,13 +329,50 @@ class IUIPNerusBrain:
 
     @property
     def has_api_key(self) -> bool:
+        try:
+            from backend.core.config import settings as _settings
+
+            if not self._api_key_override and _settings.has_vertex_ai_config:
+                return genai is not None and types is not None
+        except Exception:
+            pass
         return bool(self._resolve_api_key()) and genai is not None and types is not None
 
     @property
     def client(self) -> Any:
-        """Klien `google.genai.Client` dibina secara malas (lazy) supaya import/ujian offline tidak ralat."""
+        """Klien `google.genai.Client` (Vertex AI atau AI Studio) dibina secara malas (lazy)."""
+        if genai is None:
+            return None
+        try:
+            from backend.core.config import settings as _settings
+
+            use_vertex = (not self._api_key_override) and _settings.has_vertex_ai_config
+            v_project = _settings.gcp_project_id
+            v_location = _settings.vertex_ai_location
+        except Exception:
+            use_vertex = False
+            v_project = ""
+            v_location = "global"
+
+        if use_vertex:
+            vertex_sig = f"vertex:{v_project}:{v_location}"
+            with self._client_lock:
+                if self._client is None or self._client_key_used != vertex_sig:
+                    self._client = genai.Client(
+                        vertexai=True,
+                        project=v_project,
+                        location=v_location,
+                        http_options={
+                            "timeout": 30_000,
+                            "retry_options": {"attempts": 2, "initial_delay": 0.5, "max_delay": 4.0},
+                        },
+                    )
+                    self._client_key_used = vertex_sig
+                    self._active_cache_name = None
+                return self._client
+
         key = self._resolve_api_key()
-        if not key or genai is None:
+        if not key:
             return None
         with self._client_lock:
             if self._client is None or self._client_key_used != key:
@@ -367,10 +404,25 @@ class IUIPNerusBrain:
                 pass
 
     def _candidate_models(self, primary: str, role: str) -> List[str]:
-        """Senarai calon model Gemini dengan fallback selamat berpusat pada `settings` (tanpa model mati)."""
+        """Senarai calon model Gemini/Vertex AI dengan fallback selamat berpusat pada `settings`."""
         from backend.core.config import settings as _settings
 
-        cands: List[str] = [primary]
+        use_vertex = (not self._api_key_override) and _settings.has_vertex_ai_config
+        prefer_lite = role == "router"
+        raw_cands: List[str] = [primary]
+        if use_vertex:
+            pool = (
+                (_settings.vertex_ai_lite_model, _settings.vertex_ai_fallback_model, _settings.vertex_ai_model)
+                if prefer_lite
+                else (_settings.vertex_ai_model, _settings.vertex_ai_fallback_model, _settings.vertex_ai_lite_model)
+            )
+            cands: List[str] = []
+            for m in (*raw_cands, *pool):
+                resolved = _settings.resolve_vertex_model(m, prefer_lite=prefer_lite and m == primary)
+                if resolved and resolved not in cands:
+                    cands.append(resolved)
+            return cands
+
         if role == "router":
             pool = (
                 _settings.sop_brain_router_model,
@@ -385,9 +437,9 @@ class IUIPNerusBrain:
                 _settings.standard_fallback_model,
             )
         for m in pool:
-            if m and m not in cands:
-                cands.append(m)
-        return [m for m in cands if m]
+            if m and m not in raw_cands:
+                raw_cands.append(m)
+        return [m for m in raw_cands if m]
 
     def _sanitize_route_decision(self, decision: RouteDecision) -> RouteDecision:
         """Lapisan keselamatan keras: buang sebarang kod PPKHT / tidak sah dan normalkan ke `sop_id` rasmi."""
@@ -1087,9 +1139,17 @@ class IUIPNerusBrain:
             try:
                 from backend.core.config import settings as _settings
 
-                guna_cache = bool(_settings.sop_brain_use_context_cache)
+                guna_cache = bool(_settings.sop_brain_use_context_cache) and not _settings.has_vertex_ai_config
             except Exception:
                 guna_cache = False
+        else:
+            try:
+                from backend.core.config import settings as _settings
+
+                if _settings.has_vertex_ai_config and not self._api_key_override:
+                    guna_cache = False
+            except Exception:
+                pass
 
         route = self.route_question(soalan, allow_local_fallback=True)
 

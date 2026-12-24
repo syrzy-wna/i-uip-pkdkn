@@ -13,7 +13,9 @@ def _isolate_live_gemini_and_circuit(monkeypatch: pytest.MonkeyPatch):
 
     reset_gemini_circuit()
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("USE_VERTEX_AI", raising=False)
     monkeypatch.setattr(settings, "gemini_api_key", "")
+    monkeypatch.setattr(settings, "use_vertex_ai", False)
 
     # Kosongkan klien sebenar jika main.py / sop_brain sudah dimuatkan sebelum ujian bermula
     import sys
@@ -24,6 +26,7 @@ def _isolate_live_gemini_and_circuit(monkeypatch: pytest.MonkeyPatch):
         if r_svc is not None:
             monkeypatch.setattr(r_svc, "_genai_client", None, raising=False)
             monkeypatch.setattr(r_svc, "_decision_client", None, raising=False)
+            monkeypatch.setattr(r_svc, "_genai_provider", "none", raising=False)
 
     brain_mod = sys.modules.get("backend.services.sop_brain.uip_brain")
     if brain_mod is not None:

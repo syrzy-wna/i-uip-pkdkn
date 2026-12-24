@@ -37,6 +37,8 @@ export default function SystemSettingsModal({
   const [showKey, setShowKey] = useState(false);
   const [maskedKey, setMaskedKey] = useState("");
   const [keySource, setKeySource] = useState<string>("");
+  const [aiProvider, setAiProvider] = useState<string>("");
+  const [effectiveModel, setEffectiveModel] = useState<string>("");
   const [envKeyPresent, setEnvKeyPresent] = useState<boolean>(false);
   const [googleClientId, setGoogleClientId] = useState("");
   const [ollamaUrl, setOllamaUrl] = useState("http://localhost:11434");
@@ -67,6 +69,8 @@ export default function SystemSettingsModal({
         if (!active) return;
         setMaskedKey(s.masked_gemini_api_key || "");
         setKeySource(s.gemini_api_key_source || "");
+        setAiProvider(s.ai_provider || "");
+        setEffectiveModel(s.effective_model || "");
         setEnvKeyPresent(Boolean(s.env_gemini_key_present));
         setGoogleClientId(s.google_client_id || "");
         setOllamaUrl(s.ollama_base_url || "http://localhost:11434");
@@ -129,6 +133,8 @@ export default function SystemSettingsModal({
       onStatusUpdated(res.system_status);
       setMaskedKey(res.settings.masked_gemini_api_key || "");
       setKeySource(res.settings.gemini_api_key_source || "");
+      setAiProvider(res.settings.ai_provider || "");
+      setEffectiveModel(res.settings.effective_model || "");
       setEnvKeyPresent(Boolean(res.settings.env_gemini_key_present));
       setGeminiKey("");
       setMessage("Override pangkalan data dipadam — sistem kembali menggunakan GEMINI_API_KEY env Cloud Run.");
@@ -170,6 +176,8 @@ export default function SystemSettingsModal({
       onStatusUpdated(res.system_status);
       setMaskedKey(res.settings.masked_gemini_api_key || "");
       setKeySource(res.settings.gemini_api_key_source || "");
+      setAiProvider(res.settings.ai_provider || "");
+      setEffectiveModel(res.settings.effective_model || "");
       setEnvKeyPresent(Boolean(res.settings.env_gemini_key_present));
       setGeminiKey("");
       setMessage("Tetapan disimpan. Menguji sambungan hidup ke Gemini API...");
@@ -182,13 +190,19 @@ export default function SystemSettingsModal({
     }
   };
 
+  const effectiveProvider = aiProvider || status?.gemini?.provider || "";
+  const isVertexAi = effectiveProvider === "vertex_ai" || Boolean(status?.gemini?.vertex_ai_enabled);
+  const shownEffectiveModel =
+    effectiveModel || status?.gemini?.effective_model || status?.gemini?.multimodal_model || geminiModel;
   const effectiveSource = keySource || status?.gemini?.key_source || "";
   const sourceLabel =
-    effectiveSource === "database_override"
-      ? "Override Pangkalan Data"
-      : effectiveSource === "environment_var"
-        ? "Env Cloud Run"
-        : "Belum ditetapkan";
+    isVertexAi || effectiveSource === "vertex_ai_gcp_billing"
+      ? "Vertex AI (Kredit Google Cloud Billing)"
+      : effectiveSource === "database_override"
+        ? "Override Pangkalan Data"
+        : effectiveSource === "environment_var"
+          ? "Env Cloud Run"
+          : "Belum ditetapkan";
   const circuitOpen = Boolean(status?.gemini?.circuit_open);
   const circuitDetail = status?.gemini?.circuit_detail || "";
 
@@ -246,24 +260,34 @@ export default function SystemSettingsModal({
             </div>
             <div className="grid grid-cols-1 gap-1 text-[11px] text-slate-700 sm:grid-cols-2">
               <div>
-                <span className="font-semibold text-slate-500">Sumber Kunci:</span>{" "}
+                <span className="font-semibold text-slate-500">Sumber Kuasa AI:</span>{" "}
                 <span
                   className={
-                    effectiveSource === "database_override"
-                      ? "font-bold text-amber-800"
-                      : "font-semibold text-slate-800"
+                    isVertexAi
+                      ? "font-bold text-emerald-800"
+                      : effectiveSource === "database_override"
+                        ? "font-bold text-amber-800"
+                        : "font-semibold text-slate-800"
                   }
                 >
                   {sourceLabel}
                 </span>
               </div>
               <div>
-                <span className="font-semibold text-slate-500">Kunci Aktif:</span>{" "}
+                <span className="font-semibold text-slate-500">
+                  {isVertexAi ? "Model Aktif:" : "Kunci Aktif:"}
+                </span>{" "}
                 <code className="rounded bg-white px-1 py-0.5 font-mono text-[10px] text-slate-800 border border-slate-200">
-                  {maskedKey || "Tiada"}
+                  {isVertexAi ? shownEffectiveModel : maskedKey || "Tiada"}
                 </code>
               </div>
             </div>
+            {isVertexAi && (
+              <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-2 text-[11px] leading-relaxed text-emerald-900">
+                Mod <strong>Vertex AI (Kredit Google Cloud Billing)</strong> aktif. Dompet prabayar (Prepay)
+                Google AI Studio <strong>tidak diperlukan</strong> kerana panggilan AI dicaj terus ke kredit GCP anda.
+              </div>
+            )}
             {circuitOpen && (
               <div className="rounded-lg border border-amber-200 bg-amber-50 p-2 text-[11px] text-amber-950">
                 <div className="font-bold">

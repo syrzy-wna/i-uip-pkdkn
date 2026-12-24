@@ -461,6 +461,7 @@ class UIPModelRouter:
         self._client_lock = threading.RLock()
         self._thread_state = threading.local()
         self._genai_client = None
+        self._genai_provider: str = "none"
         self._decision_client = None
         self._real_genai_client = None
         self._real_decision_client = None
@@ -468,6 +469,12 @@ class UIPModelRouter:
         self._decision_cache: Dict[str, tuple[List[Dict[str, Any]], str]] = {}
         self._advisor_route_cache: Dict[str, Dict[str, Any]] = {}
         self.refresh_clients()
+
+    def _effective_model(self, model_name: str, *, prefer_lite: bool = False) -> str:
+        """Memetakan model kepada ID yang disokong apabila beroperasi dalam mod Vertex AI."""
+        if self._genai_provider == "vertex_ai":
+            return settings.resolve_vertex_model(model_name, prefer_lite=prefer_lite)
+        return model_name
 
     @property
     def _last_ai_error(self) -> Optional[str]:
@@ -487,8 +494,29 @@ class UIPModelRouter:
 
         new_genai = None
         new_decision = None
+        new_provider = "none"
         init_err: Optional[str] = None
-        if GENAI_SDK_AVAILABLE and settings.has_gemini_key:
+        if GENAI_SDK_AVAILABLE and settings.has_vertex_ai_config:
+            try:
+                new_genai = genai.Client(
+                    vertexai=True,
+                    project=settings.gcp_project_id,
+                    location=settings.vertex_ai_location,
+                    http_options={
+                        "timeout": 30_000,
+                        "retry_options": {"attempts": 2, "initial_delay": 0.5, "max_delay": 4.0},
+                    },
+                )
+                new_decision = None
+                new_provider = "vertex_ai"
+            except Exception as exc:
+                init_err = "Tetapan sambungan Vertex AI gagal dimulakan."
+                logger.warning(
+                    "Gagal membina klien Vertex AI (%s): %s",
+                    type(exc).__name__,
+                    _sanitize_error_detail(str(exc), 180),
+                )
+        if new_genai is None and GENAI_SDK_AVAILABLE and settings.has_gemini_key:
             try:
                 new_genai = genai.Client(
                     api_key=settings.gemini_api_key,
@@ -506,6 +534,8 @@ class UIPModelRouter:
                         "retry_options": {"attempts": 2, "initial_delay": 0.4, "max_delay": 3.0},
                     },
                 )
+                new_provider = "ai_studio"
+                init_err = None
             except Exception as exc:
                 init_err = "Tetapan sambungan AI gagal dimulakan."
                 logger.warning("Gagal membina klien Gemini (%s): %s", type(exc).__name__, str(exc)[:180])
@@ -514,6 +544,7 @@ class UIPModelRouter:
             self._decision_cache.clear()
             self._advisor_route_cache.clear()
             self._genai_client = new_genai
+            self._genai_provider = new_provider
             self._decision_client = new_decision
             self._real_genai_client = new_genai
             self._real_decision_client = new_decision
@@ -552,12 +583,22 @@ class UIPModelRouter:
             },
             "gemini": {
                 "sdk_installed": GENAI_SDK_AVAILABLE,
+                "provider": self._genai_provider,
+                "vertex_ai_enabled": settings.has_vertex_ai_config,
+                "gcp_project_id": settings.gcp_project_id if settings.has_vertex_ai_config else "",
+                "vertex_ai_location": settings.vertex_ai_location if settings.has_vertex_ai_config else "",
+                "ai_backend_ready": bool(self._genai_client is not None),
                 "api_key_configured": settings.has_gemini_key,
                 "masked_api_key": settings.masked_gemini_key,
-                "decision_model": settings.decision_model,
+                "decision_model": (
+                    settings.vertex_ai_lite_model
+                    if self._genai_provider == "vertex_ai"
+                    else settings.decision_model
+                ),
                 "multimodal_model": settings.multimodal_model,
                 "reasoning_model": settings.reasoning_model,
                 "standard_fallback_model": settings.standard_fallback_model,
+                "effective_model": self._effective_model(settings.multimodal_model),
                 "mode": (
                     "pemutus-litar-aktif"
                     if circ["open"]
@@ -577,15 +618,19 @@ class UIPModelRouter:
         }
 
     def test_gemini_connection(self) -> Dict[str, Any]:
-        """Menjalankan ujian sambungan hidup ringan ke Gemini API untuk diagnostik pentadbir."""
+        """Menjalankan ujian sambungan hidup ringan ke Vertex AI atau Gemini API untuk diagnostik pentadbir."""
         reset_gemini_circuit()
-        model_name = settings.multimodal_model or settings.standard_fallback_model or "gemini-helium"
-        key_source = settings.gemini_api_key_source
+        is_vertex = self._genai_provider == "vertex_ai"
+        model_name = self._effective_model(
+            settings.multimodal_model or settings.standard_fallback_model or "gemini-4-hydrogen"
+        )
+        key_source = "vertex_ai_gcp_billing" if is_vertex else settings.gemini_api_key_source
         masked_key = settings.masked_gemini_key
 
-        if not settings.has_gemini_key or self._genai_client is None or genai_types is None:
+        if self._genai_client is None or genai_types is None or (not is_vertex and not settings.has_gemini_key):
             return {
                 "ok": False,
+                "provider": self._genai_provider,
                 "model": model_name,
                 "masked_api_key": masked_key,
                 "key_source": key_source,
@@ -594,8 +639,8 @@ class UIPModelRouter:
                 "http_status": None,
                 "raw_error": "",
                 "diagnosis_bm": (
-                    "Tiada GEMINI_API_KEY aktif dikesan atau SDK google-genai belum tersedia. "
-                    "Masukkan kunci AIza... yang sah daripada Google AI Studio dan simpan."
+                    "Tiada sambungan AI aktif (Vertex AI atau GEMINI_API_KEY) dikesan atau SDK google-genai belum tersedia. "
+                    "Aktifkan USE_VERTEX_AI dengan projek GCP atau masukkan kunci AIza... yang sah."
                 ),
             }
 
@@ -623,6 +668,7 @@ class UIPModelRouter:
             reset_gemini_circuit()
             return {
                 "ok": True,
+                "provider": self._genai_provider,
                 "model": model_name,
                 "masked_api_key": masked_key,
                 "key_source": key_source,
@@ -630,7 +676,11 @@ class UIPModelRouter:
                 "error_kind": "",
                 "http_status": 200,
                 "raw_error": "",
-                "diagnosis_bm": "Sambungan hidup ke Gemini API berjaya disahkan.",
+                "diagnosis_bm": (
+                    "Sambungan hidup ke Vertex AI (Kredit Google Cloud Billing) berjaya disahkan."
+                    if is_vertex
+                    else "Sambungan hidup ke Gemini API berjaya disahkan."
+                ),
             }
         except Exception as exc:
             latency_ms = max(1, int(round((time.monotonic() - t0) * 1000)))
@@ -661,14 +711,20 @@ class UIPModelRouter:
                 )
             elif err_kind == "auth_401_403":
                 diagnosis = (
-                    "Kunci API tidak sah atau tiada kebenaran untuk projek/model ini (HTTP 401/403). "
-                    "Sahkan sekatan kunci dan pengaktifan Gemini API pada projek Google AI Studio."
+                    "Akaun perkhidmatan Cloud Run atau model Vertex AI memulangkan HTTP 401/403. "
+                    "Sahkan peranan roles/aiplatform.user dan keserasian model (gemini-4-hydrogen / gemini-3.5-flash)."
+                    if is_vertex
+                    else (
+                        "Kunci API tidak sah atau tiada kebenaran untuk projek/model ini (HTTP 401/403). "
+                        "Sahkan sekatan kunci dan pengaktifan Gemini API pada projek Google AI Studio."
+                    )
                 )
             else:
                 diagnosis = f"Ujian sambungan gagal ({err_kind}): {raw_error}"
 
             return {
                 "ok": False,
+                "provider": self._genai_provider,
                 "model": model_name,
                 "masked_api_key": masked_key,
                 "key_source": key_source,
@@ -885,9 +941,11 @@ class UIPModelRouter:
         client = self._genai_client
         if client is None or genai_types is None or not model_name:
             return None
+        actual_model = self._effective_model(model_name, prefer_lite=False)
+        provider_label = "Vertex AI" if self._genai_provider == "vertex_ai" else "Gemini API"
         try:
             cfg = self._build_generate_content_config(
-                model_name=model_name,
+                model_name=actual_model,
                 temperature=temperature,
                 schema=schema,
                 prefer_flash=prefer_flash,
@@ -895,7 +953,7 @@ class UIPModelRouter:
                 thinking_level=thinking_level,
             )
             resp = client.models.generate_content(
-                model=model_name,
+                model=actual_model,
                 contents=gc_contents,
                 config=cfg,
             )
@@ -906,11 +964,11 @@ class UIPModelRouter:
                 try:
                     parsed = self._parse_json_payload(text)
                     reset_gemini_circuit()
-                    return parsed, f"{model_name} (Gemini API)"
+                    return parsed, f"{actual_model} ({provider_label})"
                 except ValueError:
                     if "MAX_TOKENS" in finish_reason and (max_output_tokens or 0) < 32768:
                         retry_cfg = self._build_generate_content_config(
-                            model_name=model_name,
+                            model_name=actual_model,
                             temperature=temperature,
                             schema=schema,
                             prefer_flash=prefer_flash,
@@ -918,7 +976,7 @@ class UIPModelRouter:
                             thinking_level=thinking_level,
                         )
                         resp2 = client.models.generate_content(
-                            model=model_name,
+                            model=actual_model,
                             contents=gc_contents,
                             config=retry_cfg,
                         )
@@ -926,14 +984,21 @@ class UIPModelRouter:
                         if text2:
                             parsed2 = self._parse_json_payload(text2)
                             reset_gemini_circuit()
-                            return parsed2, f"{model_name} (Gemini API)"
+                            return parsed2, f"{actual_model} ({provider_label})"
                     raise
-            attempt_errors.append(f"{model_name} (Gemini API): output kosong")
+            attempt_errors.append(f"{actual_model} ({provider_label}): output kosong")
         except Exception as exc:
             err_kind = classify_gemini_exception(exc)
-            if err_kind in ("billing_402", "auth_401_403"):
-                trip_gemini_circuit(err_kind, str(exc)[:180], source=f"generate_content:{model_name}")
-            msg = f"{model_name} (Gemini API) [{err_kind}]: {type(exc).__name__} - {_sanitize_error_detail(str(exc), 140)}"
+            exc_low = str(exc).lower()
+            if (
+                err_kind == "auth_401_403"
+                and self._genai_provider == "vertex_ai"
+                and "eligible paid billing account" in exc_low
+            ):
+                err_kind = "model_403"
+            elif err_kind in ("billing_402", "auth_401_403"):
+                trip_gemini_circuit(err_kind, str(exc)[:180], source=f"generate_content:{actual_model}")
+            msg = f"{actual_model} ({provider_label}) [{err_kind}]: {type(exc).__name__} - {_sanitize_error_detail(str(exc), 140)}"
             attempt_errors.append(msg)
             logger.warning("Gemini %s", msg)
         return None
@@ -943,7 +1008,7 @@ class UIPModelRouter:
         if not attempt_errors:
             return False
         last = attempt_errors[-1].lower()
-        if "[rate_limit_429]" in last:
+        if "[rate_limit_429]" in last or "[model_403]" in last:
             return False
         return (
             "[billing_402]" in last
@@ -1007,6 +1072,31 @@ class UIPModelRouter:
                     else input_payload
                 )
             return gc_contents_cache
+
+        if self._genai_provider == "vertex_ai":
+            raw_v_cands = [
+                *(self._effective_model(m) for m in model_candidates if m),
+                settings.vertex_ai_model,
+                settings.vertex_ai_fallback_model,
+            ]
+            v_unique = list(dict.fromkeys(m for m in raw_v_cands if m))
+            for idx, m_name in enumerate(v_unique[:3]):
+                res = self._try_generate_content_json(
+                    model_name=m_name,
+                    gc_contents=_get_gc_contents(),
+                    schema=schema,
+                    temperature=temperature,
+                    prefer_flash=prefer_flash or idx > 0,
+                    max_output_tokens=max_output_tokens,
+                    attempt_errors=attempt_errors,
+                    thinking_level=thinking_level,
+                )
+                if res:
+                    return res
+                if self._is_permanent_auth_error(attempt_errors):
+                    break
+            self._last_ai_error = self._classify_friendly_ai_error(attempt_errors)
+            return None, "semakan-akta-tempatan"
 
         if prefer_fast_gc or prefer_flash:
             gc_list: List[str] = []
@@ -1403,7 +1493,17 @@ class UIPModelRouter:
         cand_q_clean = re.sub(r"\s+", " ", (candidate_qa_question or "").strip())
         cand_ans_clean = re.sub(r"\s+", " ", (candidate_qa_answer_summary or "").strip())
         decision_client = self._resolve_decision_client()
-        if not q_clean or decision_client is None or get_gemini_circuit_status()["open"] or get_decision_circuit_status()["open"]:
+        use_vertex_router = (
+            decision_client is None
+            and self._genai_provider == "vertex_ai"
+            and self._genai_client is not None
+            and genai_types is not None
+            and not get_gemini_circuit_status()["open"]
+        )
+        if not q_clean or (
+            not use_vertex_router
+            and (decision_client is None or get_gemini_circuit_status()["open"] or get_decision_circuit_status()["open"])
+        ):
             return self._route_advisor_query_offline(q_clean, valid_hist, akta_hint, cand_q_clean)
 
         try:
@@ -1447,6 +1547,92 @@ class UIPModelRouter:
             f"SOALAN SEMASA PPKP:\n{safe_q}{cand_block}"
         )
         akta_choices = ("Akta 852", "Akta 281", "Akta 154", "Akta 342", "Akta 574", "Akta Lain")
+        if use_vertex_router:
+            try:
+                router_model = settings.vertex_ai_lite_model or "gemini-3.5-flash-lite"
+
+                class _VertexRouteSchema(BaseModel):
+                    akta_utama: str
+                    akta_confidence: float = 0.85
+                    is_followup: bool = False
+                    is_followup_score: float = 0.05
+                    need_deep_ai: bool = True
+                    need_deep_ai_score: float = 0.75
+                    is_same_legal_question: bool = False
+                    is_same_legal_question_score: float = 0.05
+
+                v_prompt = (
+                    "Anda ialah penghala pantas pertanyaan undang-undang PPKP KKM.\n"
+                    "Pilih SATU `akta_utama` daripada: Akta 852, Akta 281, Akta 154, Akta 342, Akta 574, Akta Lain.\n"
+                    "- Akta 852: rokok, vape, tembakau, larangan merokok, tanda larangan, iklan/pameran vape, OBD.\n"
+                    "- Akta 281: Akta Makanan 1983, PPKM 2009, PPM 1985, kebersihan restoran, tifoid/SLPM, makanan import/borong, label, BKKM, makmal.\n"
+                    "- Akta 154: pembiakan Aedes, jentik-jentik/larva, fogging, S.8/S.13.\n"
+                    "- Akta 342: penyakit berjangkit, Tibi/TB, COVID-19, HFMD, kuarantin, pengasingan.\n"
+                    "- Akta 574: halang tugas PPKP (S.186), ugut (S.189/506), serang (S.353), penyamaran, pemalsuan.\n"
+                    "- Akta Lain: KTJ 593, Tafsiran 388, Mahkamah Rendah 92, Keterangan 56, Polis 344, Kanak-Kanak 611, PBT 171.\n"
+                    "Tetapkan `is_followup=true` HANYA jika soalan semasa sambungan terus kepada sejarah perbualan.\n"
+                    "Tetapkan `need_deep_ai=true` jika kes mempunyai nuansa, pembelaan, dokumen BKKM/makmal atau luar templat.\n"
+                    + (
+                        "Tetapkan `is_same_legal_question=true` (score >=0.88) HANYA jika CALON REKOD Q&A 100% setara dari segi fakta, pelaku, lokasi, seksyen & isu hukum.\n"
+                        if cand_q_clean
+                        else ""
+                    )
+                    + f"\n{shared_input}"
+                )
+                cfg_kwargs: Dict[str, Any] = {
+                    "response_mime_type": "application/json",
+                    "response_schema": _VertexRouteSchema,
+                    "max_output_tokens": 256,
+                }
+                thinking_cls = getattr(genai_types, "ThinkingConfig", None)
+                if thinking_cls is not None:
+                    cfg_kwargs["thinking_config"] = thinking_cls(thinking_level="minimal")
+                v_resp = self._genai_client.models.generate_content(
+                    model=router_model,
+                    contents=v_prompt,
+                    config=genai_types.GenerateContentConfig(**cfg_kwargs),
+                )
+                parsed_v = self._parse_json_payload((getattr(v_resp, "text", None) or "").strip())
+                raw_act = str(parsed_v.get("akta_utama") or "").strip()
+                resolved_act = raw_act if raw_act in akta_choices else "Akta Lain"
+                a_conf = round(min(0.99, max(0.01, float(parsed_v.get("akta_confidence", 0.85) or 0.85))), 4)
+                f_score = round(min(0.99, max(0.01, float(parsed_v.get("is_followup_score", 0.05) or 0.05))), 4)
+                is_fup = bool(valid_hist) and (bool(parsed_v.get("is_followup")) or f_score >= 0.55)
+                d_score = round(min(0.99, max(0.01, float(parsed_v.get("need_deep_ai_score", 0.75) or 0.75))), 4)
+                n_deep = bool(parsed_v.get("need_deep_ai", True)) or d_score >= 0.60
+                same_s = round(
+                    min(0.99, max(0.01, float(parsed_v.get("is_same_legal_question_score", 0.05) or 0.05))),
+                    4,
+                )
+                is_same = bool(cand_q_clean) and bool(parsed_v.get("is_same_legal_question")) and same_s >= 0.88
+                routed_v = {
+                    "akta_utama": resolved_act,
+                    "akta_confidence": a_conf,
+                    "akta_probabilities": {
+                        c: (a_conf if c == resolved_act else 0.0) for c in akta_choices
+                    },
+                    "is_followup": is_fup,
+                    "is_followup_score": f_score if valid_hist else 0.01,
+                    "need_deep_ai": n_deep,
+                    "need_deep_ai_score": d_score,
+                    "is_same_legal_question": is_same,
+                    "is_same_legal_question_score": same_s if cand_q_clean else 0.0,
+                    "model_used": f"{router_model} (Vertex AI Router)",
+                    "used_cloud_decision": True,
+                }
+                with self._client_lock:
+                    if len(self._advisor_route_cache) >= 128:
+                        self._advisor_route_cache.clear()
+                    self._advisor_route_cache[cache_sig] = dict(routed_v)
+                return routed_v
+            except Exception as exc:
+                logger.warning(
+                    "Penghala Vertex AI fallback ke tempatan (%s): %s",
+                    type(exc).__name__,
+                    _sanitize_error_detail(str(exc), 140),
+                )
+                return self._route_advisor_query_offline(q_clean, valid_hist, akta_hint, cand_q_clean)
+
         questions_payload: Dict[str, Any] = {
             "akta_utama": {
                 "type": "choice",
@@ -1688,7 +1874,7 @@ class UIPModelRouter:
                     warnings=warnings,
                 )
 
-        if not settings.has_gemini_key and is_image:
+        if not self._genai_client and is_image:
             warnings.append(
                 "Fungsi bacaan teks daripada gambar tidak tersedia buat sementara. Sila taip atau salin butiran penting daripada gambar di ruangan bawah."
             )

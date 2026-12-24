@@ -196,6 +196,23 @@ class Settings:
         os.getenv("AGENT_SEARCH_TIMEOUT_SECONDS", "8.0")
     )
 
+    # Vertex AI (menggunakan kredit Google Cloud Billing melalui ADC Cloud Run tanpa dompet Prepay AI Studio)
+    use_vertex_ai: bool = (
+        os.getenv("USE_VERTEX_AI", "false").strip().lower() in ("1", "true", "yes", "on")
+    )
+    vertex_ai_location: str = (
+        os.getenv("VERTEX_AI_LOCATION", os.getenv("GCP_LOCATION", "global")).strip() or "global"
+    )
+    vertex_ai_model: str = (
+        os.getenv("VERTEX_AI_MODEL", "gemini-4-hydrogen").strip() or "gemini-4-hydrogen"
+    )
+    vertex_ai_fallback_model: str = (
+        os.getenv("VERTEX_AI_FALLBACK_MODEL", "gemini-3.5-flash").strip() or "gemini-3.5-flash"
+    )
+    vertex_ai_lite_model: str = (
+        os.getenv("VERTEX_AI_LITE_MODEL", "gemini-3.5-flash-lite").strip() or "gemini-3.5-flash-lite"
+    )
+
     @property
     def dev_admin_emails(self) -> List[str]:
         return [
@@ -232,9 +249,44 @@ class Settings:
         return without_scheme.split("/", 1)[0]
 
     @property
+    def has_vertex_ai_config(self) -> bool:
+        return bool(self.use_vertex_ai and self.gcp_project_id.strip())
+
+    @property
     def has_gemini_key(self) -> bool:
         key = self.gemini_api_key.strip()
         return bool(key) and key != "your_gemini_api_key_here"
+
+    @property
+    def has_ai_backend(self) -> bool:
+        return bool(self.has_vertex_ai_config or self.has_gemini_key)
+
+    @property
+    def ai_provider_mode(self) -> str:
+        if self.has_vertex_ai_config:
+            return "vertex_ai"
+        if self.has_gemini_key:
+            return "ai_studio"
+        return "none"
+
+    def resolve_vertex_model(self, model_name: str, *, prefer_lite: bool = False) -> str:
+        """Memetakan model yang disekat pada Vertex AI (cth. helium/carbon/neon) ke model GCP aktif."""
+        val = str(model_name or "").strip()
+        low = val.lower()
+        restricted = (
+            "gemini-helium",
+            "gemini-4-carbon",
+            "gemini-4-neon",
+            "gemini-4-argon",
+            "gemini-decision-1",
+        )
+        if not val or any(low.startswith(r) or r in low for r in restricted) or any(
+            low.startswith(p) or p in low for p in _LEGACY_MODEL_PREFIXES
+        ):
+            return self.vertex_ai_lite_model if prefer_lite else self.vertex_ai_model
+        if prefer_lite and low == self.vertex_ai_model.lower():
+            return self.vertex_ai_lite_model
+        return val
 
     @property
     def masked_gemini_key(self) -> str:

@@ -5720,6 +5720,162 @@ def test_admin_status_circuit_detail_test_gemini_and_reset_to_env(monkeypatch) -
         router_service.refresh_clients()
 
 
+def test_vertex_ai_config_model_mapping():
+    """Sahkan resolve_vertex_model memetakan model disekat Vertex (helium/carbon/neon/decision) ke model GCP aktif."""
+    from backend.core.config import settings
+
+    assert settings.resolve_vertex_model("gemini-helium") == "gemini-4-hydrogen"
+    assert settings.resolve_vertex_model("gemini-helium", prefer_lite=True) == "gemini-3.5-flash-lite"
+    assert settings.resolve_vertex_model("gemini-4-carbon") == "gemini-4-hydrogen"
+    assert settings.resolve_vertex_model("gemini-4-neon") == "gemini-4-hydrogen"
+    assert settings.resolve_vertex_model("gemini-decision-1", prefer_lite=True) == "gemini-3.5-flash-lite"
+    assert settings.resolve_vertex_model("gemini-4-hydrogen") == "gemini-4-hydrogen"
+    assert settings.resolve_vertex_model("gemini-3.5-flash") == "gemini-3.5-flash"
+    assert settings.resolve_vertex_model("gemini-3.5-flash-lite") == "gemini-3.5-flash-lite"
+
+
+def test_vertex_ai_router_client_skips_interactions_and_maps_models(monkeypatch):
+    """Sahkan UIPModelRouter.refresh_clients membina klien Vertex AI, melangkau Interactions API, dan memetakan model."""
+    from types import SimpleNamespace
+    from backend.core import model_router as mr
+    from backend.core.config import settings
+
+    created_kwargs = []
+    generate_calls = []
+    interactions_called = []
+
+    class _FakeClient:
+        def __init__(self, **kwargs):
+            created_kwargs.append(kwargs)
+            self.models = SimpleNamespace(generate_content=self._gen)
+            self.interactions = SimpleNamespace(create=self._inter)
+
+        def _gen(self, **kw):
+            generate_calls.append(kw)
+            return SimpleNamespace(text='{"ok": true, "akta": "Akta 281"}', candidates=[])
+
+        def _inter(self, **kw):
+            interactions_called.append(kw)
+            raise AssertionError("Interactions API tidak boleh dipanggil dalam mod Vertex AI!")
+
+    monkeypatch.setattr(mr, "genai", SimpleNamespace(Client=_FakeClient))
+    monkeypatch.setattr(settings, "use_vertex_ai", True)
+    monkeypatch.setattr(settings, "gcp_project_id", "gen-lang-client-0742709224")
+    monkeypatch.setattr(settings, "vertex_ai_location", "global")
+    monkeypatch.setattr(settings, "gemini_api_key", "")
+
+    router = mr.UIPModelRouter()
+    assert router._genai_provider == "vertex_ai"
+    assert router._decision_client is None
+    assert created_kwargs[0]["vertexai"] is True
+    assert created_kwargs[0]["project"] == "gen-lang-client-0742709224"
+    assert created_kwargs[0]["location"] == "global"
+    assert "api_version" not in created_kwargs[0].get("http_options", {})
+
+    parsed, label = router._call_gemini_structured_json(
+        model_candidates=["gemini-helium"],
+        input_payload="Kedai makan kotor ada lipas.",
+        schema={"type": "object", "properties": {"ok": {"type": "boolean"}, "akta": {"type": "string"}}},
+        prefer_flash=False,
+        prefer_fast_gc=False,
+    )
+    assert parsed == {"ok": True, "akta": "Akta 281"}
+    assert label == "gemini-4-hydrogen (Vertex AI)"
+    assert interactions_called == []
+    assert generate_calls[0]["model"] == "gemini-4-hydrogen"
+
+
+def test_vertex_ai_advisor_router_uses_flash_lite(monkeypatch):
+    """Sahkan route_advisor_query() dalam mod Vertex AI menggunakan gemini-3.5-flash-lite & memulangkan used_cloud_decision=True."""
+    from types import SimpleNamespace
+    from backend.core import model_router as mr
+    from backend.core.config import settings
+
+    calls = []
+
+    class _FakeVertexClient:
+        def __init__(self):
+            self.models = SimpleNamespace(generate_content=self._gen)
+
+        def _gen(self, **kw):
+            calls.append(kw)
+            return SimpleNamespace(
+                text=(
+                    '{"akta_utama":"Akta 281","akta_confidence":0.96,"is_followup":false,'
+                    '"is_followup_score":0.04,"need_deep_ai":true,"need_deep_ai_score":0.82,'
+                    '"is_same_legal_question":false,"is_same_legal_question_score":0.05}'
+                )
+            )
+
+    monkeypatch.setattr(settings, "use_vertex_ai", True)
+    monkeypatch.setattr(settings, "gcp_project_id", "gen-lang-client-0742709224")
+    monkeypatch.setattr(settings, "vertex_ai_lite_model", "gemini-3.5-flash-lite")
+
+    router = mr.UIPModelRouter()
+    fake = _FakeVertexClient()
+    router._genai_client = fake
+    router._real_genai_client = fake
+    router._decision_client = None
+    router._genai_provider = "vertex_ai"
+
+    routed = router.route_advisor_query(
+        question="Bolehkah makanan borong dari Thailand dijual tanpa label Bahasa Melayu?",
+        conversation_history=[{"role": "user", "content": "Remaja hisap vape di kedai"}],
+    )
+    assert routed["used_cloud_decision"] is True
+    assert routed["akta_utama"] == "Akta 281"
+    assert routed["is_followup"] is False
+    assert "gemini-3.5-flash-lite" in routed["model_used"]
+    assert calls[0]["model"] == "gemini-3.5-flash-lite"
+
+
+def test_vertex_ai_connection_probe_without_api_key(monkeypatch):
+    """Sahkan test_gemini_connection() berfungsi dalam mod Vertex AI walaupun GEMINI_API_KEY kosong."""
+    from types import SimpleNamespace
+    from backend.core import model_router as mr
+    from backend.core.config import settings
+
+    monkeypatch.setattr(settings, "use_vertex_ai", True)
+    monkeypatch.setattr(settings, "gcp_project_id", "gen-lang-client-0742709224")
+    monkeypatch.setattr(settings, "gemini_api_key", "")
+    monkeypatch.setattr(settings, "multimodal_model", "gemini-helium")
+
+    router = mr.UIPModelRouter()
+    fake = SimpleNamespace(
+        models=SimpleNamespace(generate_content=lambda **kw: SimpleNamespace(text="OK"))
+    )
+    router._genai_client = fake
+    router._genai_provider = "vertex_ai"
+
+    probe = router.test_gemini_connection()
+    assert probe["ok"] is True
+    assert probe["provider"] == "vertex_ai"
+    assert probe["key_source"] == "vertex_ai_gcp_billing"
+    assert probe["model"] == "gemini-4-hydrogen"
+    assert "Vertex AI" in probe["diagnosis_bm"]
+
+
+def test_sop_brain_vertex_ai_candidate_models(monkeypatch):
+    """Sahkan IUIPNerusBrain memetakan calon model Vertex AI tanpa gemini-helium."""
+    from backend.core.config import settings
+    from backend.services.sop_brain import uip_brain
+
+    monkeypatch.setattr(settings, "use_vertex_ai", True)
+    monkeypatch.setattr(settings, "gcp_project_id", "gen-lang-client-0742709224")
+    monkeypatch.setattr(settings, "vertex_ai_model", "gemini-4-hydrogen")
+    monkeypatch.setattr(settings, "vertex_ai_fallback_model", "gemini-3.5-flash")
+    monkeypatch.setattr(settings, "vertex_ai_lite_model", "gemini-3.5-flash-lite")
+
+    brain = uip_brain.IUIPNerusBrain()
+    ans_cands = brain._candidate_models("gemini-helium", role="answer")
+    rtr_cands = brain._candidate_models("gemini-helium", role="router")
+    assert "gemini-helium" not in ans_cands
+    assert "gemini-helium" not in rtr_cands
+    assert ans_cands[0] == "gemini-4-hydrogen"
+    assert "gemini-3.5-flash" in ans_cands
+    assert rtr_cands[0] == "gemini-3.5-flash-lite"
+
+
 
 
 

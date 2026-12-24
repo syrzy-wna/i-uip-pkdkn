@@ -44,12 +44,17 @@ export interface SystemStatus {
   };
   gemini: {
     sdk_installed: boolean;
+    provider?: string;
+    vertex_ai_enabled?: boolean;
+    vertex_ai_location?: string;
+    ai_backend_ready?: boolean;
     api_key_configured: boolean;
     masked_api_key?: string;
     decision_model: string;
     multimodal_model: string;
     reasoning_model: string;
     standard_fallback_model?: string;
+    effective_model?: string;
     mode: string;
     circuit_open?: boolean;
     circuit_reason?: string;
@@ -86,6 +91,10 @@ export interface SystemStatus {
 }
 
 export interface RuntimeSettings {
+  ai_provider?: string;
+  vertex_ai_enabled?: boolean;
+  vertex_ai_model?: string;
+  effective_model?: string;
   gemini_api_key_configured: boolean;
   masked_gemini_api_key: string;
   gemini_api_key_source?: string;
@@ -102,6 +111,7 @@ export interface RuntimeSettings {
 
 export interface GeminiConnectionTestResponse {
   ok: boolean;
+  provider?: string;
   model: string;
   masked_api_key: string;
   key_source: string;

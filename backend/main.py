@@ -173,6 +173,7 @@ def _build_full_system_status(is_admin: bool = False) -> Dict[str, Any]:
                 "masked_api_key": "",
                 "circuit_detail": "",
                 "circuit_source": "",
+                "gcp_project_id": "",
             }
         if isinstance(payload.get("ollama"), dict):
             payload["ollama"] = {
@@ -182,7 +183,11 @@ def _build_full_system_status(is_admin: bool = False) -> Dict[str, Any]:
     elif isinstance(payload.get("gemini"), dict):
         payload["gemini"] = {
             **payload["gemini"],
-            "key_source": settings.gemini_api_key_source,
+            "key_source": (
+                "vertex_ai_gcp_billing"
+                if router_service._genai_provider == "vertex_ai"
+                else settings.gemini_api_key_source
+            ),
             "env_gemini_key_present": bool(settings._env_gemini_api_key),
         }
     payload["cloud_run_revision"] = os.getenv("K_REVISION") or "local"
@@ -507,6 +512,10 @@ def get_runtime_settings(
     caller = _resolve_current_officer(authorization, x_auth_token)
     is_admin = bool(caller and str(caller.get("email") or "").strip().lower() in settings.dev_admin_emails)
     resp: Dict[str, Any] = {
+        "ai_provider": router_service._genai_provider,
+        "vertex_ai_enabled": settings.has_vertex_ai_config,
+        "vertex_ai_model": settings.vertex_ai_model,
+        "effective_model": router_service._effective_model(settings.multimodal_model),
         "gemini_api_key_configured": settings.has_gemini_key,
         "masked_gemini_api_key": settings.masked_gemini_key if is_admin else "",
         "google_client_id": settings.google_client_id,
@@ -519,7 +528,11 @@ def get_runtime_settings(
         "standard_fallback_model": settings.standard_fallback_model,
     }
     if is_admin:
-        resp["gemini_api_key_source"] = settings.gemini_api_key_source
+        resp["gemini_api_key_source"] = (
+            "vertex_ai_gcp_billing"
+            if router_service._genai_provider == "vertex_ai"
+            else settings.gemini_api_key_source
+        )
         resp["env_gemini_key_present"] = bool(settings._env_gemini_api_key)
     return resp
 
@@ -544,9 +557,17 @@ def update_runtime_settings(
         "status": "disimpan",
         "system_status": _build_full_system_status(is_admin=True),
         "settings": {
+            "ai_provider": router_service._genai_provider,
+            "vertex_ai_enabled": settings.has_vertex_ai_config,
+            "vertex_ai_model": settings.vertex_ai_model,
+            "effective_model": router_service._effective_model(settings.multimodal_model),
             "gemini_api_key_configured": settings.has_gemini_key,
             "masked_gemini_api_key": settings.masked_gemini_key,
-            "gemini_api_key_source": settings.gemini_api_key_source,
+            "gemini_api_key_source": (
+                "vertex_ai_gcp_billing"
+                if router_service._genai_provider == "vertex_ai"
+                else settings.gemini_api_key_source
+            ),
             "env_gemini_key_present": bool(settings._env_gemini_api_key),
             "google_client_id": settings.google_client_id,
             "google_client_id_configured": bool(settings.google_client_id),
