@@ -1066,4 +1066,84 @@ export async function fetchActiveSopDetail(
   return parseJsonOrThrow<ActiveSopDetail>(res);
 }
 
+// =====================================================================
+// MODUL KHAS PPKP UNIT TIBI (GP TIBI 2026 — SP KPK BIL. 28/2026)
+// =====================================================================
+
+export async function fetchTbUnitReference(): Promise<import("./types").TbUnitReference> {
+  const res = await fetchWithTimeout(`${API_BASE}/api/tb-unit/reference`, {
+    cache: "no-store",
+  });
+  return parseJsonOrThrow(res);
+}
+
+export async function calculateTbSla(
+  mode: string,
+  startDate: string
+): Promise<import("./types").TbSlaResponse> {
+  const res = await fetchWithTimeout(`${API_BASE}/api/tb-unit/calculate-sla`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ mode, start_date: startDate }),
+  });
+  return parseJsonOrThrow(res);
+}
+
+export async function assessTbContactRisk(payload: {
+  kategori_kontak: string;
+  bergejala: boolean;
+  faktor_hos: string[];
+  faktor_indeks: string[];
+  faktor_persekitaran: string[];
+}): Promise<import("./types").TbContactRiskResult> {
+  const res = await fetchWithTimeout(`${API_BASE}/api/tb-unit/assess-contact`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  return parseJsonOrThrow(res);
+}
+
+export async function calculateTbZone(payload: {
+  cases_3y: number[];
+  population: number;
+  setting_cases_12m: number;
+  epi_linked: boolean;
+}): Promise<import("./types").TbBurdenZoneResult> {
+  const res = await fetchWithTimeout(`${API_BASE}/api/tb-unit/calculate-zone`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  return parseJsonOrThrow(res);
+}
+
+export async function downloadTbOfficialDocx(
+  payload: import("./types").TbDocxPayload,
+  authToken?: string | null
+): Promise<string> {
+  const res = await fetchWithTimeout(
+    `${API_BASE}/api/tb-unit/generate-docx`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...getAuthHeader(authToken),
+      },
+      body: JSON.stringify(payload),
+    },
+    35000
+  );
+  if (!res.ok) {
+    await throwBlobResponseError(res, "Gagal menjana borang rasmi Word (.docx)");
+  }
+  const blob = await res.blob();
+  const fname = extractFilenameFromDisposition(
+    res.headers.get("Content-Disposition"),
+    `${payload.doc_type}_tibi_2026.docx`
+  );
+  triggerBrowserBlobDownload(blob, fname);
+  return fname;
+}
+
 

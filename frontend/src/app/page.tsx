@@ -15,6 +15,7 @@ import {
   Scale,
   Search,
   Sparkles,
+  Stethoscope,
   Zap,
 } from "lucide-react";
 import dynamic from "next/dynamic";
@@ -40,6 +41,7 @@ const DraftDocxEditor = dynamic(() => import("@/components/DraftDocxEditor"), { 
 const LeftEvidencePane = dynamic(() => import("@/components/LeftEvidencePane"), { ssr: false });
 const OnboardingCardsModal = dynamic(() => import("@/components/OnboardingCardsModal"), { ssr: false });
 const SystemSettingsModal = dynamic(() => import("@/components/SystemSettingsModal"), { ssr: false });
+const TBUnitModulePanel = dynamic(() => import("@/components/TBUnitModulePanel"), { ssr: false });
 const WhatsNewModal = dynamic(() => import("@/components/WhatsNewModal"), { ssr: false });
 import {
   type AuditFixContext,
@@ -1700,8 +1702,8 @@ export default function UIPCommandPage() {
             </section>
           )}
 
-          {/* 3. 3 Kad Ruang Kerja Utama (Tenang & Jelas Input → Hasil) */}
-          <section className="grid grid-cols-1 gap-3.5 md:grid-cols-3">
+          {/* 3. 4 Kad Ruang Kerja Utama (Termasuk Modul Khas PPKP Unit TB) */}
+          <section className="grid grid-cols-1 gap-3.5 md:grid-cols-2 lg:grid-cols-4">
             <button
               type="button"
               onClick={() => handleSelectMode("advisor")}
@@ -1776,6 +1778,33 @@ export default function UIPCommandPage() {
               </div>
               <div className="mt-4 inline-flex items-center gap-1 text-xs font-extrabold text-[#0f2744]">
                 Buka Fail IP <ArrowRight className="h-3.5 w-3.5" />
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleSelectMode("tb_unit")}
+              className="group flex flex-col justify-between rounded-2xl border border-teal-200 bg-gradient-to-br from-teal-50/70 to-white p-5 text-left shadow-sm transition hover:border-teal-600 hover:shadow-md"
+            >
+              <div>
+                <div className="flex items-center justify-between">
+                  <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-teal-100 text-teal-800 transition group-hover:bg-teal-700 group-hover:text-white">
+                    <Stethoscope className="h-5 w-5" />
+                  </div>
+                  <span className="rounded-full bg-teal-100 px-2.5 py-0.5 text-[11px] font-bold text-teal-900">
+                    GP Tibi 2026
+                  </span>
+                </div>
+                <h3 className="mt-4 text-base font-extrabold text-slate-900">
+                  Modul Khas PPKP Unit TB
+                </h3>
+                <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
+                  SP KPK Bil. 28/2026: kalkulator SLA 8/21/27 hari, risiko Lampiran 13, zon beban
+                  Bab 11, borang Word S.15/S.14/Kaunseling &amp; Flow Paper UIPD.
+                </p>
+              </div>
+              <div className="mt-4 inline-flex items-center gap-1 text-xs font-extrabold text-teal-800">
+                Buka Unit TB <ArrowRight className="h-3.5 w-3.5" />
               </div>
             </button>
           </section>
@@ -1877,6 +1906,29 @@ export default function UIPCommandPage() {
           />
         </ErrorBoundary>
       </main>
+
+      {/* PAPARAN 1B: MODUL KHAS PPKP UNIT TIBI (GP TIBI 2026) */}
+      {activeTab === "tb_unit" && (
+        <main className="mx-auto w-full max-w-[1440px] flex-1 p-3 sm:p-5">
+          <ErrorBoundary
+            resetKey="tb-unit-panel"
+            title="Paparan Modul Unit TB Tergendala"
+            message="Paparan Modul Khas PPKP Unit TB mengalami gangguan sementara — sila tekan Cuba Semula atau kembali ke Utama."
+            onClose={() => handleSelectMode("home")}
+          >
+            <TBUnitModulePanel
+              officer={officer}
+              authToken={authToken}
+              onRequireAuth={() => {
+                setAuthInitialTab("login");
+                setAuthOpen(true);
+              }}
+              onAskAdvisor={handleHomeAskSubmit}
+              onApplyToCaseBuilder={handleApplyFromAdvisorOrDirectory}
+            />
+          </ErrorBoundary>
+        </main>
+      )}
 
       {/* PAPARAN 2: NOTIS KOMPAUN */}
       {activeTab === "compound" && (

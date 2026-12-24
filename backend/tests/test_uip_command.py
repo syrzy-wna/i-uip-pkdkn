@@ -467,7 +467,7 @@ def test_uip_advisor_scenarios_and_consult() -> None:
     resp_list = client.get("/api/advisor/scenarios", headers=headers)
     assert resp_list.status_code == 200
     scenarios = resp_list.json()["scenarios"]
-    assert len(scenarios) == 26
+    assert len(scenarios) == 29
     acts = {s["akta_utama"] for s in scenarios}
     assert {
         "Akta 852",
@@ -5874,6 +5874,144 @@ def test_sop_brain_vertex_ai_candidate_models(monkeypatch):
     assert ans_cands[0] == "gemini-4-hydrogen"
     assert "gemini-3.5-flash" in ans_cands
     assert rtr_cands[0] == "gemini-3.5-flash-lite"
+
+
+def test_gp_tibi_2026_offences_and_pu_a_139_2025_truth():
+    """Sahkan 3 kesalahan baharu GP Tibi 2026 wujud dalam master_offences_matrix dengan status kompaun tepat P.U.(A) 139/2025."""
+    from backend.rag.legal_engine import get_legal_library
+
+    lib = get_legal_library()
+    by_id = {x["offence_id"]: x for x in lib.master_offences_matrix}
+
+    for oid in ("AKTA_342_S22_B_KONTAK_S15", "AKTA_342_S22_C", "AKTA_342_S22_D", "AKTA_342_S22_A"):
+        assert oid in by_id, f"{oid} tiada dalam master_offences_matrix"
+
+    assert by_id["AKTA_342_S22_B_KONTAK_S15"]["compound_info"]["is_compoundable"] is True
+    assert by_id["AKTA_342_S22_C"]["compound_info"]["is_compoundable"] is True
+    # Warta AGC Jadual Pertama (f) P.U.(A) 139/2025 menyenaraikan perenggan 22(d)
+    assert by_id["AKTA_342_S22_D"]["compound_info"]["is_compoundable"] is True
+    assert "Izin Dakwa" in by_id["AKTA_342_S22_D"]["compound_info"]["compound_amount_or_limit"]
+    assert by_id["AKTA_342_S22_A"]["compound_info"]["is_compoundable"] is False
+
+
+def test_gp_tibi_2026_advisor_answers_offline():
+    """Sahkan Tanya Pakar memulangkan panduan tepat GP Tibi 2026 bagi kes kontak S.15, S.21C/S.22(c), dan cicir rawatan S.14."""
+    from backend.main import advisor_service
+
+    r_s15 = advisor_service.consult(
+        question="Kontak rapat Tibi enggan hadir saringan selepas TBIS 10C-1 dan Perintah Pemerhatian Seksyen 15 Akta 342",
+        akta_hint="Akta 342",
+        use_ai=False,
+    )
+    blob_s15 = str(r_s15).lower()
+    assert r_s15["akta_disyorkan"] == "Akta 342"
+    assert "seksyen 15" in blob_s15 or "s.15" in blob_s15
+    assert "ppkht" not in blob_s15
+    assert "seksyen 22(b) akta 514" not in blob_s15
+
+    r_s22 = advisor_service.consult(
+        question="Majikan enggan memberi senarai kontak pekerja Tibi di bawah Seksyen 21C dan seorang lagi menipu alamat kontak",
+        akta_hint="Akta 342",
+        use_ai=False,
+    )
+    blob_s22 = str(r_s22).lower()
+    assert r_s22["akta_disyorkan"] == "Akta 342"
+    assert "22(c)" in blob_s22
+    assert "22(d)" in blob_s22
+
+    r_s14 = advisor_service.consult(
+        question="Pesakit Tibi cicir rawatan 1 dos ubat — bagaimana aliran TBIS 10D dan Perintah Hadir Stesen Kuarantin Seksyen 14 Akta 342?",
+        akta_hint="Akta 342",
+        use_ai=False,
+    )
+    blob_s14 = str(r_s14).lower()
+    assert r_s14["akta_disyorkan"] == "Akta 342"
+    assert "stesen kuarantin" in blob_s14
+    assert "seksyen 14" in blob_s14 or "s.14" in blob_s14
+
+
+def test_tb_unit_endpoints_and_all_docx_generators():
+    """Sahkan kesemua 5 endpoint /api/tb-unit/* berfungsi termasuk janaan 4 borang Word (.docx) rasmi."""
+    import io
+    import zipfile
+
+    headers = _get_auth_headers()
+
+    ref_resp = client.get("/api/tb-unit/reference")
+    assert ref_resp.status_code == 200
+    ref = ref_resp.json()
+    assert "28/2026" in ref["metadata"]["pekeliling_rujukan"]
+    assert len(ref["borang_kaunseling_12_klausa"]) == 12
+    assert len(ref["senarai_semak_lampiran_17"]["s15_kontak"]["items"]) == 7
+
+    sla_resp = client.post(
+        "/api/tb-unit/calculate-sla",
+        json={"mode": "kontak_serumah_21_hari", "start_date": "2026-06-01"},
+    )
+    assert sla_resp.status_code == 200
+    sla = sla_resp.json()
+    assert sla["jumlah_hari"] == 21
+    assert sla["tarikh_tamat_keseluruhan"] == "2026-06-22"
+    assert len(sla["jadual_susulan_2_tahun"]) == 4
+
+    risk_resp = client.post(
+        "/api/tb-unit/assess-contact",
+        json={
+            "kategori_kontak": "SERUMAH",
+            "bergejala": True,
+            "faktor_hos": ["umur_bawah_5"],
+            "faktor_indeks": ["smear_positif"],
+            "faktor_persekitaran": ["serumah_intim"],
+        },
+    )
+    assert risk_resp.status_code == 200
+    risk = risk_resp.json()
+    assert risk["tahap_keutamaan"] == "KEUTAMAAN TINGGI"
+    assert risk["tempoh_serahan_tbis10c1"] == "24 jam"
+    assert risk["tempoh_hadir_pr"] == "3 hari"
+
+    zone_resp = client.post(
+        "/api/tb-unit/calculate-zone",
+        json={"cases_3y": [100, 120, 140], "population": 100000, "setting_cases_12m": 3, "epi_linked": True},
+    )
+    assert zone_resp.status_code == 200
+    zone = zone_resp.json()
+    assert zone["zon"] == "Zon 2"
+    assert zone["matriks_b_setting"]["kategori"] == "Kawalan Intensif Setting Khusus"
+
+    # Unauthenticated docx denied
+    unauth = client.post("/api/tb-unit/generate-docx", json={"doc_type": "perintah_s15"})
+    assert unauth.status_code == 401
+
+    expected_markers = {
+        "perintah_s15": "SEKSYEN 15",
+        "perintah_s14": "STESEN KUARANTIN",
+        "borang_kaunseling": "KAUNSELING PENYAKIT TIBI",
+        "flow_paper_uipd": "Lampiran 17",
+    }
+    for doc_type, marker in expected_markers.items():
+        resp = client.post(
+            "/api/tb-unit/generate-docx",
+            headers=headers,
+            json={
+                "doc_type": doc_type,
+                "no_siri": "PKD/TB/01/2026",
+                "ruj_kami": "NTBR-2026-0099",
+                "tarikh_keluar": "2026-12-25",
+                "nama_penama": "Ahmad Bin Ali",
+                "no_kp": "900101-11-5521",
+                "alamat": "No 1 Jalan Sihat",
+                "fasiliti_kesihatan": "Klinik Kesihatan Nerus",
+                "jenis_senarai_semak": "s15_kontak",
+                "checked_items": [0, 1, 2, 3],
+                "catatan": "Ujian janaan GP Tibi 2026",
+            },
+        )
+        assert resp.status_code == 200, f"Gagal jana {doc_type}: {resp.text}"
+        assert resp.content[:2] == b"PK"
+        with zipfile.ZipFile(io.BytesIO(resp.content)) as zf:
+            xml_text = zf.read("word/document.xml").decode("utf-8")
+            assert marker in xml_text, f"Penanda '{marker}' tidak dijumpai dalam {doc_type}"
 
 
 

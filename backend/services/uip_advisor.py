@@ -732,7 +732,7 @@ UIP_SCENARIO_LIBRARY: List[Dict[str, Any]] = [
             "belum mula rawatan", "taknak mulakan", "taknak mula", "enggan mulakan", "enggan mula",
             "mula rawatan", "mulakan rawatan", "presumptive",
         ],
-        "incompatible_with": ["ak342_tibi_smear_negatif_enggan_mula"],
+        "incompatible_with": ["ak342_tibi_smear_negatif_enggan_mula", "ak342_tibi_kontak_ingkar_s15", "ak342_tibi_halang_enggan_maklumat_s22"],
         "keputusan_tindakan": "BUKA IP TERUS TANPA KOMPAUN (Seksyen 22(b) & Seksyen 24(a) Akta 342 Pindaan Akta A1742)",
         "sesuai_buka_ip": True,
         "alasan_keputusan": (
@@ -749,10 +749,11 @@ UIP_SCENARIO_LIBRARY: List[Dict[str, Any]] = [
             }
         ],
         "sop_lapangan": [
-            "Pastikan Notis Arahan Menjalani Rawatan Penyakit Berjangkit telah dikeluarkan dan DISERAHKAN SECARA TANGAN kepada pesakit dengan tandatangan terima pesakit dan saksi PPKP.",
-            "Jika pesakit gagal hadir klinik mengikut tarikh ditetapkan, lengkapkan notis cicir TBIS 10D/10Da, jalankan lawatan pengesanan ke rumah & rekod setiap usaha pengesanan dalam Diari Siasatan (DS).",
-            "Susun Kronologi Kes lengkap (tarikh mula diagnosis, tarikh AOR/cicir, tarikh serahan notis arahan, tarikh gagal hadir), Kertas Cadangan IO, serta Minit IP (Am 6) semakan KPPKP U7 & UIP JKN.",
-            "Rakam percakapan S.112 KTJ PPKP pengesan/pegawai perubatan, siapkan Sijil 90A (bagi e-Notifikasi & foto), dan pohon Izin Dakwa TPR bagi mengeluarkan Saman (Mahkamah 111) & Pertuduhan (Mahkamah 114).",
+            "Takrif cicir rawatan (GP Tibi 2026): gagal mengambil walaupun SATU DOS ubat anti-Tibi yang dijadualkan (DOT/VOT).",
+            "Hari 1: PR telefon pesakit & rekod Buku Aduan Cicir. Hari 2: PR lawatan rumah. Hari 3: Lawatan ulangan & hantar TBIS 10D Pertama ke PKD.",
+            "Hari 4–7: PPKP Unit Tibi kesan di rumah/tempat kerja, beri kaunseling (Lampiran 15) & serah Notis Peringatan Hadir Ke Pusat Rawatan; pulangkan keratan maklum balas TBIS 10D ke PR.",
+            "Hari 7: Jika masih tidak hadir, PR hantar TBIS 10D Kedua ke PKD. Hari 7–10: PPKP kesan kali ke-2 & serah Perintah Hadir Ke Stesen Kuarantin Seksyen 14 Akta 342 (tempoh hadir 3 hari; bantuan polis Seksyen 5 jika enggan terima).",
+            "Jika masih ingkar hadir dalam 3 hari: Stesen Kuarantin maklum PPKP Unit Tibi → PPKP serah Diari Siasatan & dokumen TBIS ke UIPD sebagai aduan Seksyen 22(b) Akta 342. Ulang pengesanan mingguan sehingga 8 minggu (TBIS 10D ke-3..8); jika PATI, maklum Imigresen (Akta 155).",
         ],
         "eksibit_wajib": [
             "Borang Notifikasi (e-Notifikasi / Peraturan Borang Notis 2005) + Sijil S.90A",
@@ -830,6 +831,180 @@ UIP_SCENARIO_LIBRARY: List[Dict[str, Any]] = [
             "Kesalahan / Siasatan: Pengendalian kes disaring Tibi / PTB Smear Negatif (AFB Negatif) yang enggan memulakan rawatan di klinik kesihatan. "
             "Tindakan undang-undang dijalankan mengikut Seksyen 14A(1) / Seksyen 14 Akta Pencegahan dan Pengawalan Penyakit Berjangkit 1988 [Akta 342] (Pindaan Akta A1742) selepas pengesahan diagnosis oleh Pegawai Perubatan melalui X-Ray/GeneXpert/Kultur TBIS 20C serta e-Notifikasi Seksyen 10, "
             "sebelum pertimbangan pendakwaan Seksyen 22(b) & Seksyen 24(a) Akta 342 sekiranya notis perintah bertulis serahan tangan diingkari."
+        ),
+    },
+    {
+        "id": "ak342_tibi_kontak_ingkar_s15",
+        "akta_utama": "Akta 342",
+        "tajuk": "Kontak Rapat Tibi Enggan Hadir Saringan Selepas TBIS 10C-1 & Perintah Pemerhatian Seksyen 15 (GP Tibi 2026)",
+        "keywords": [
+            "kontak tibi", "kontak rapat tibi", "tbis 10c-1", "tbis 10c", "perintah pemerhatian",
+            "seksyen 15", "s.15", "saringan kontak", "gagal hadir saringan", "lampiran 14",
+            "lampiran 17(i)", "flow paper", "kontak serumah", "pekeliling 28/2026", "gp tibi 2026",
+            "seksyen 87", "mahkamah majistret kelas pertama",
+        ],
+        "negative_keywords": ["cicir rawatan", "cicir ubat", "stesen kuarantin", "seksyen 14", "smear negatif", "hfmd", "covid"],
+        "incompatible_with": ["ak342_tibi_ingkar", "ak342_tibi_cicir_kuarantin_s14", "ak342_tibi_smear_negatif_enggan_mula"],
+        "keputusan_tindakan": "BOLEH KOMPAUN (IZIN KOMPAUN TPR) — Seksyen 22(b) dibaca bersama Seksyen 15(1) Akta 342 [P.U.(A) 139/2025]; jika masih enggan saringan, keluar Perintah S.15 ke-2 → Izin Dakwa S.23",
+        "sesuai_buka_ip": True,
+        "alasan_keputusan": (
+            "Mengikut SP KPK Bil. 28/2026 & GP Tibi 2026 (Lampiran B / m.s. 129), kontak rapat Tibi (berkongsi ruang udara ≥8 jam/minggu kumulatif dalam 3 bulan) "
+            "yang gagal hadir saringan selepas TBIS 10C-1, TBIS 10D pertama dan Perintah Pemerhatian Seksyen 15(1) Akta 342 (tempoh hadir 3 hari) melakukan kesalahan "
+            "di bawah Seksyen 22(b) Akta 342. Unit Tibi PKD sedia & serah Flow Paper (Lampiran 17(i) — 7 item) ke UIPD dalam tempoh 3 hari; UIPD sedia IP Izin Kompaun dalam tempoh 7 hari "
+            "(jumlah 21 hari kontak serumah / 27 hari lain-lain kontak). Jika kontak masih tidak menjalani saringan semasa bayaran kompaun, keluarkan Perintah S.15 kedua — ingkar kali ke-2 diteruskan dengan Izin Dakwa TPR (Seksyen 23). "
+            "Peringatan Seksyen 87 Akta Mahkamah Rendah 1948: mahkamah tidak akan mengeluarkan perintah saringan kontak kepada kontak yang dibicarakan di mahkamah."
+        ),
+        "cadangan_pertuduhan": [
+            {
+                "perihal": "Kontak rapat Tibi gagal hadir pemeriksaan saringan selepas Perintah Pemerhatian S.15(1) Akta 342",
+                "seksyen_kesalahan": "Seksyen 22(b) (dibaca bersama Seksyen 15(1)) Akta 342",
+                "seksyen_hukuman": "Seksyen 24(a) [Individu] / Seksyen 24(b) [Syarikat] Akta 342 (Pindaan Akta A1742)",
+                "hukuman_maksimum": "Individu: Denda maks RM10,000 atau penjara maks 2 tahun atau kedua-duanya | Syarikat: Denda maks RM100,000",
+                "boleh_kompaun": "BOLEH KOMPAUN DENGAN IZIN BERTULIS TPR (S.25 / Jadual Pertama (d) P.U.(A) 139/2025, maks RM5,000 individu). Ingkar Perintah S.15 ke-2 → Izin Dakwa S.23.",
+            }
+        ],
+        "sop_lapangan": [
+            "Serah TBIS 10C-1 dalam 24 jam (kontak serumah — hadir PR dalam 3 hari) atau 5 hari (lain-lain kontak rapat — hadir PR dalam 5 hari).",
+            "Jika gagal hadir, PR telefon hari pertama (3 cubaan berbeza) & hantar TBIS 10D pertama ke PKD dalam 24 jam.",
+            "Dalam 2 hari, PPKP Unit Tibi kesan di lapangan, beri kaunseling (Lampiran 15) & serah Perintah Pemerhatian Seksyen 15(1) Akta 342 (Lampiran 14, tempoh hadir 3 hari). Jika agresif, mohon bantuan polis S.5 Akta 342.",
+            "Jika masih ingkar selepas TBIS 10D kedua: Unit Tibi serah Flow Paper lengkap (Lampiran 17(i) — 7 item) ke UIPD dalam 3 hari; UIPD buka IP Izin Kompaun TPR dalam 7 hari.",
+            "Jika kontak masih enggan saringan semasa bayar kompaun: keluar Perintah S.15 kedua; ingkar kedua → Izin Dakwa TPR (S.23) di Mahkamah Majistret Kelas Pertama (S.24A).",
+        ],
+        "eksibit_wajib": [
+            "1. Borang Notifikasi Penyakit Berjangkit CDCIS (+ Sijil S.90A(2))",
+            "2. Salinan Borang TBIS 10C-1 (Notis Menjalani Pengesahan Penyakit Tibi)",
+            "3. Salinan TBIS 10D (Pertama & Kedua) serta Maklumbalas Pengesanan",
+            "4. Salinan asal Perintah Pemerhatian S.15 Akta 342 (Lampiran 14) bertandatangan akuan terima",
+            "5. Diari Siasatan lengkap & 6. Rekod Bantuan Lanjutan (+ Borang Kaunseling Lampiran 15)",
+            "7. Laporan Polis (jika berkaitan / bantuan polis S.5)",
+        ],
+        "perangkap_kesilapan": [
+            "JANGAN terus buka IP pendakwaan tanpa melalui TBIS 10C-1 → TBIS 10D → Perintah S.15 bertulis serahan tangan.",
+            "Ingat S.87 Akta Mahkamah Rendah 1948: perbicaraan di Mahkamah Majistret Kelas Pertama (S.24A Akta 342) TIDAK membolehkan mahkamah mengeluarkan perintah saringan kontak.",
+            "Jangan petik Akta 514 (OSHA 1994); tindakan kontak Tibi ialah di bawah Akta 342.",
+        ],
+        "templat_ringkas": (
+            "Kesalahan: Kontak rapat penyakit Tuberkulosis di bawah Seksyen 2 Akta 342 gagal hadir menjalani saringan penyakit Tibi sebagaimana diarahkan di bawah "
+            "Perintah Pemerhatian Seksyen 15(1) Akta 342 (Lampiran 14) — melanggar Seksyen 22(b) & boleh dihukum di bawah Seksyen 24(a) Akta 342 (Pindaan Akta A1742). "
+            "Tindakan UIPD mengikut SP KPK Bil. 28/2026: Izin Kompaun TPR (7 hari) di bawah S.25 & P.U.(A) 139/2025."
+        ),
+    },
+    {
+        "id": "ak342_tibi_halang_enggan_maklumat_s22",
+        "akta_utama": "Akta 342",
+        "tajuk": "Enggan Beri Maklumat Kontak (S.21C & S.22(c)), Maklumat Palsu (S.22(d)) atau Halang PPKP Unit Tibi (S.22(a) / S.186 KK)",
+        "keywords": [
+            "seksyen 21c", "s.21c", "seksyen 22(c)", "22(c)", "seksyen 22(d)", "22(d)",
+            "seksyen 22(a)", "22(a)", "enggan beri maklumat", "enggan memberi maklumat",
+            "maklumat palsu", "tipu alamat", "halang ppkp", "menghalang tugas", "ugut ppkp",
+            "lampiran 16", "lampiran 17(ii)", "sebut awal", "seksyen 186", "uip-umum-01-24",
+            "majikan enggan", "senarai kontak pekerja",
+        ],
+        "negative_keywords": ["hfmd", "covid", "aedes", "restoran", "vape", "rokok"],
+        "incompatible_with": ["ak342_tibi_ingkar", "ak342_tibi_kontak_ingkar_s15"],
+        "keputusan_tindakan": "BEZAKAN 3 KESALAHAN: S.22(c) Enggan Maklumat → Izin Kompaun TPR | S.22(d) Maklumat Palsu → Syor IP Izin Dakwa (tersenarai P.U.(A) 139/2025) | S.22(a) Halang Tanpa Kekerasan → WAJIB Buka IP Izin Dakwa + Surat Sebut Awal (S.186 KK ke PDRM jika kasar/cedera)",
+        "sesuai_buka_ip": True,
+        "alasan_keputusan": (
+            "Mengikut GP Tibi 2026 (Bahagian 5.2, 8.6, Rajah 11 m.s. 63–64 & Lampiran 16 UIP-UMUM-01-24), kuasa menghendaki maklumat di bawah Seksyen 21C Akta A1742 "
+            "dan kuasa siasatan di bawah Seksyen 21B (mengikut KTJ Akta 593) melindungi PPKP Unit Tibi di lapangan. "
+            "Tindakan berbeza mengikut perbuatan: (1) Enggan memberi maklumat kontak/identiti/alamat → Subseksyen 22(c) (Permohonan Izin Kompaun TPR, P.U.(A) 139/2025); "
+            "(2) Memberi maklumat palsu → Subseksyen 22(d) (tersenarai item (f) P.U.(A) 139/2025, namun amalan UIP mengesyorkan Buka IP Izin Dakwa TPR bagi pemalsuan serius); "
+            "(3) Menghalang tugas/enggan benarkan masuk tanpa kekerasan → Subseksyen 22(a) (TIDAK boleh kompaun, wajib Buka IP Izin Dakwa S.23 + Surat Permohonan Sebut Awal mahkamah); "
+            "(4) Kekasaran fizikal atau kecederaan → serahkan kepada PDRM untuk Seksyen 186 Kanun Keseksaan [Akta 574] berserta laporan perubatan."
+        ),
+        "cadangan_pertuduhan": [
+            {
+                "perihal": "Enggan memberi maklumat yang dikehendaki PPKP (senarai kontak/alamat/identiti)",
+                "seksyen_kesalahan": "Seksyen 22(c) (dibaca bersama Seksyen 21C) Akta 342",
+                "seksyen_hukuman": "Seksyen 24(a)/(b) Akta 342 (Akta A1742)",
+                "hukuman_maksimum": "Individu: RM10,000 / 2 tahun | Syarikat: RM100,000",
+                "boleh_kompaun": "BOLEH KOMPAUN DENGAN IZIN BERTULIS TPR (Jadual Pertama (e) P.U.(A) 139/2025).",
+            },
+            {
+                "perihal": "Memberi maklumat palsu semasa siasatan Tibi",
+                "seksyen_kesalahan": "Seksyen 22(d) (dibaca bersama Seksyen 21C) Akta 342",
+                "seksyen_hukuman": "Seksyen 24(a)/(b) Akta 342 (Akta A1742)",
+                "hukuman_maksimum": "Individu: RM10,000 / 2 tahun | Syarikat: RM100,000",
+                "boleh_kompaun": "Jadual Pertama (f) P.U.(A) 139/2025 (dengan izin bertulis TPR); amalan UIP syor Buka IP Izin Dakwa S.23.",
+            },
+            {
+                "perihal": "Menghalang tugas tanpa kekerasan (enggan benarkan masuk / tidak bekerjasama)",
+                "seksyen_kesalahan": "Seksyen 22(a) Akta 342 [atau S.186 KK oleh PDRM jika kasar/cedera]",
+                "seksyen_hukuman": "Seksyen 24(a)/(b) Akta 342 (Akta A1742)",
+                "hukuman_maksimum": "Individu: RM10,000 / 2 tahun | Syarikat: RM100,000",
+                "boleh_kompaun": "TIDAK BOLEH KOMPAUN — Wajib Buka IP Izin Dakwa S.23 + Surat Permohonan Sebut Awal.",
+            },
+        ],
+        "sop_lapangan": [
+            "Tunjukkan Kad Kuasa KKM dan terangkan dengan jelas sifat serta akibat perundangan menghalang tugas / enggan memberi maklumat (S.22, S.24 & S.25 Akta 342).",
+            "Jika masih enggan bekerjasama atau agresif, mohon bantuan polis di bawah Seksyen 5 Akta 342 dan buat laporan polis (dapatkan salinan laporan).",
+            "Jika berlaku kekasaran fizikal atau kecederaan, dapatkan laporan perubatan & serahkan kes kepada PDRM untuk siasatan/pendakwaan Seksyen 186 Kanun Keseksaan.",
+            "Sediakan laporan bertulis, Diari Siasatan dan Senarai Semak Lampiran 17(ii) (4 item) untuk semakan PKP/KPPKP/PPKPK sebelum dimajukan ke UIPD (UIP-UMUM-01-24).",
+            "Bagi kes S.22(a) yang mendapat Izin Dakwa dan didaftarkan di mahkamah, UIPD boleh memohon tarikh sebutan awal melalui 'Surat Permohonan Sebut Awal'.",
+        ],
+        "eksibit_wajib": [
+            "1. Borang Notifikasi Penyakit Berjangkit CDCIS (+ Sijil S.90A(2))",
+            "2. Diari Siasatan lengkap merekodkan permintaan S.21C, amaran & perbuatan halangan",
+            "3. Salinan Borang TBIS 10C-1 (Notis Menjalani Pengesahan Penyakit Tibi)",
+            "4. Laporan Polis (+ laporan perubatan jika ada kekasaran/kecederaan)",
+        ],
+        "perangkap_kesilapan": [
+            "JANGAN tawarkan kompaun bagi Seksyen 22(a) — tiada dalam Jadual Pertama P.U.(A) 139/2025!",
+            "Jangan petik Seksyen 90 Akta Polis 1967 bagi halangan terhadap PPKP; S.90 hanya melindungi pegawai polis.",
+        ],
+        "templat_ringkas": (
+            "Kesalahan: Individu/pemunya/majikan menghalang tugas PPKP Unit Tibi atau enggan/memalsukan maklumat kontak di bawah Seksyen 21C & Seksyen 22(a)/(c)/(d) "
+            "Akta 342 (Pindaan Akta A1742) mengikut GP Tibi 2026 Rajah 11 & Prosedur UIP-UMUM-01-24 (Pindaan 2024)."
+        ),
+    },
+    {
+        "id": "ak342_tibi_cicir_kuarantin_s14",
+        "akta_utama": "Akta 342",
+        "tajuk": "Pesakit Tibi Cicir Rawatan (≥1 Dos) — Perintah Hadir Stesen Kuarantin Seksyen 14 & Pengesanan 8 Minggu (GP Tibi 2026)",
+        "keywords": [
+            "stesen kuarantin", "seksyen 14", "s.14", "1 dos", "satu dos", "tbis 10f",
+            "notis peringatan hadir", "tbis 10d kedua", "8 minggu", "terhenti rawatan",
+            "pati tibi", "imigresen", "akta 155", "lampiran 10",
+        ],
+        "negative_keywords": ["smear negatif", "belum mula rawatan", "hfmd", "covid", "kontak rapat"],
+        "incompatible_with": ["ak342_tibi_kontak_ingkar_s15", "ak342_tibi_smear_negatif_enggan_mula"],
+        "keputusan_tindakan": "ALIRAN 3-PERINGKAT S.14 → JIKA INGKAR BUKA IP S.22(b) TANPA KOMPAUN (GP Tibi 2026 Bahagian 7.7 & Lampiran 10)",
+        "sesuai_buka_ip": True,
+        "alasan_keputusan": (
+            "Di bawah GP Tibi 2026 (Bahagian 7.7 & Lampiran 10), 'cicir rawatan' ialah gagal mengambil walaupun SATU DOS ubat anti-Tibi yang dijadualkan (DOT/VOT). "
+            "PPKP Unit Tibi melaksanakan pengesanan selepas TBIS 10D pertama (Notis Peringatan Hadir), dan selepas TBIS 10D kedua (Hari ke-7) mengeluarkan Perintah Hadir Ke Stesen Kuarantin di bawah Seksyen 14 Akta 342 (tempoh hadir 3 hari; bantuan polis S.5 jika enggan terima). "
+            "Jika pesakit masih tidak hadir dalam 3 hari, Stesen Kuarantin memaklumkan PPKP Unit Tibi untuk penyerahan Diari Siasatan & dokumen TBIS ke UIPD bagi tindakan Seksyen 22(b) Akta 342. "
+            "Pengesanan diteruskan setiap minggu sehingga 8 minggu (TBIS 10D ke-3 hingga ke-8) sebelum dikategorikan 'terhenti rawatan'; bagi PATI, maklumkan Jabatan Imigresen Malaysia di bawah Akta 155."
+        ),
+        "cadangan_pertuduhan": [
+            {
+                "perihal": "Pesakit Tibi cicir rawatan ingkar Perintah Hadir Ke Stesen Kuarantin Seksyen 14 Akta 342",
+                "seksyen_kesalahan": "Seksyen 22(b) (dibaca bersama Seksyen 14) Akta 342",
+                "seksyen_hukuman": "Seksyen 24(a) Akta 342 (Pindaan Akta A1742)",
+                "hukuman_maksimum": "Individu: Denda maks RM10,000 atau penjara maks 2 tahun atau kedua-duanya",
+                "boleh_kompaun": "TIDAK DISYORKAN KOMPAUN — Buka IP Izin Dakwa TPR (risiko penularan & MDR-TB).",
+            }
+        ],
+        "sop_lapangan": [
+            "Hari 1: PR telefon pesakit (rekod Buku Aduan Cicir). Hari 2: PR lawatan rumah. Hari 3: Lawatan ulangan & hantar TBIS 10D pertama ke PKD.",
+            "Hari 4–7: PPKP kesan pesakit, beri kaunseling (Lampiran 15) & serah Notis Peringatan Hadir Ke Pusat Rawatan; pulangkan keratan TBIS 10D ke PR.",
+            "Hari 7–10: Selepas TBIS 10D kedua, PPKP kesan kali ke-2 & serah Perintah Hadir Ke Stesen Kuarantin S.14 Akta 342 (tempoh hadir 3 hari; bantuan polis S.5 jika enggan terima). Hantar salinan ke Stesen Kuarantin.",
+            "Jika pesakit dimasukkan ke wad kuarantin: Pakar/MO wajib berbincang dengan PKD sebelum discaj & hantar TBIS 10F ke PR1/PR2 asal.",
+            "Jika tidak hadir dalam 3 hari: Stesen Kuarantin maklum PPKP → PPKP serah Diari Siasatan & memo dokumen TBIS ke UIPD (S.22(b)). Teruskan carian mingguan 8 minggu (TBIS 10D ke-3..8) + LHDN/JPN/JPJ/Imigresen + laporan polis; PATI rujuk Imigresen (Akta 155).",
+        ],
+        "eksibit_wajib": [
+            "Borang Notifikasi CDCIS (+ Sijil S.90A(2)) & Keputusan Makmal TBIS 20C",
+            "TBIS 10I / 101D (rekod kehadiran DOT/VOT), TBIS 10D Pertama & Kedua",
+            "Notis Peringatan Hadir & Perintah Hadir Ke Stesen Kuarantin S.14 Akta 342 bertandatangan terima",
+            "Diari Siasatan lengkap, laporan polis (jika bantuan S.5) & maklum balas Stesen Kuarantin / TBIS 10F",
+        ],
+        "perangkap_kesilapan": [
+            "Jangan terus buka IP tanpa membuktikan serahan Notis Peringatan & Perintah S.14 bertulis yang sah.",
+            "Pastikan semakan LHDN/JPN/JPJ/Imigresen direkodkan sebelum menghentikan pengesanan selepas 2 bulan (8 minggu).",
+        ],
+        "templat_ringkas": (
+            "Kesalahan: Pesakit Tibi cicir rawatan (gagal ≥1 dos ubat) enggan mematuhi Perintah Hadir Ke Stesen Kuarantin di bawah Seksyen 14 Akta 342 — "
+            "melanggar Seksyen 22(b) & boleh dihukum di bawah Seksyen 24(a) Akta 342 (Pindaan Akta A1742), selaras GP Tibi 2026 Lampiran 10."
         ),
     },
     {
@@ -1055,6 +1230,9 @@ UIP_SCENARIO_LIBRARY: List[Dict[str, Any]] = [
         "incompatible_with": [
             "ak342_tibi_ingkar",
             "ak342_tibi_smear_negatif_enggan_mula",
+            "ak342_tibi_kontak_ingkar_s15",
+            "ak342_tibi_cicir_kuarantin_s14",
+            "ak342_tibi_halang_enggan_maklumat_s22",
             "ak342_wabak_tutup_premis_hfmd",
         ],
         "keputusan_tindakan": (
@@ -1700,9 +1878,46 @@ class UIPAdvisorService:
         "ak281_lesen_pbt_vs_fosim",
         "ak342_covid_positif_tempat_kerja",
         "ak342_tibi_smear_negatif_enggan_mula",
+        "ak342_tibi_kontak_ingkar_s15",
+        "ak342_tibi_halang_enggan_maklumat_s22",
+        "ak342_tibi_cicir_kuarantin_s14",
         "ak_silang_agensi_kacau_ganggu_racun",
         "unindexed_statute_guard",
     }
+
+    _gp_tibi_2026_cache: Optional[Dict[str, Any]] = None
+
+    @classmethod
+    def _get_gp_tibi_2026_context(cls, question: str) -> str:
+        """Memuatkan rujukan rasmi GP Tibi 2026 (SP KPK Bil. 28/2026) apabila soalan menyentuh Tibi / TB / TBIS."""
+        q_low = (question or "").lower()
+        if not re.search(
+            r"\b(?:tibi|tuberkulosis|tb|ptb|tbis|mdr-tb|dot|vot|ntbr|cicir\s+rawatan|stesen\s+kuarantin|"
+            r"kontak\s+tibi|kontak\s+rapat|perintah\s+pemerhatian|flow\s+paper|pekeliling\s+28/2026|"
+            r"s\.?21b|s\.?21c|21b|21c|22\(c\)|22\(d\)|seksyen\s+87|igra|tst|kluster\s+tibi)\b",
+            q_low,
+        ):
+            return ""
+        if cls._gp_tibi_2026_cache is None:
+            try:
+                p = Path(__file__).resolve().parents[2] / "data" / "rujukan" / "gp_tibi_2026_knowledge.json"
+                cls._gp_tibi_2026_cache = json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
+            except Exception:
+                cls._gp_tibi_2026_cache = {}
+        data = cls._gp_tibi_2026_cache or {}
+        if not data:
+            return ""
+        meta = data.get("metadata") or {}
+        return "\n".join([
+            f"SUMBER RASMI: {meta.get('title', 'Garis Panduan Pengendalian Tibi 2026')} — {meta.get('pekeliling_rujukan', 'SP KPK Bil. 28/2026')} (ISBN {meta.get('isbn', '978-629-94358-5-3')})",
+            "- NOTIFIKASI & PENDAFTARAN KES (8 HARI): Input notifikasi (CDCIS eNotifikasi / Borang Notis, S.10) 24 jam → Verifikasi & daftar notifikasi 3 hari (lokaliti: 1. alamat semasa, 2. pusat rawatan, 3. lokaliti pendedahan) → Siasatan lapangan (TBIS 10A-3 & Diari Siasatan) 3 hari → Sokong & lulus daftar kes 1 hari.",
+            "- DEFINISI KONTAK RAPAT: Kongsi ruang udara ≥8 jam seminggu (kumulatif) dlm 3 bulan sebelum rawatan/onset (6 kategori: Serumah, Institusi, Tempat Kerja, Sosial, Keluarga, Perjalanan [2 baris depan/belakang atau radius 2m]).",
+            "- SLA KONTAK SERUMAH (21 HARI) / LAIN-LAIN (27 HARI): TBIS 10C-1 (24 jam / 5 hari) → Hadir PR (3 hari / 5 hari) → TBIS 10D-1 (24 jam) → PPKP kesan & serah Perintah S.15 (Lampiran 14, tempoh hadir 3 hari) → TBIS 10D-2 → Flow Paper ke UIPD (3 hari, Lampiran 17(i) 7 item) → UIPD IP Izin Kompaun TPR (7 hari, S.25 / P.U.(A) 139/2025). Masih ingkar bayar kompaun → Perintah S.15 ke-2 → Izin Dakwa S.23. S.87 AMR 1948: mahkamah TIDAK mengeluarkan perintah saringan kontak.",
+            "- SUSULAN KONTAK 2 TAHUN (4 KALI): 0, 3, 9, 21 bulan (TST negatif: teruskan 2 tahun; IGRA negatif: boleh didiscaj).",
+            "- CICIR RAWATAN (≥1 DOS, LAMPIRAN 10): Hari 1 telefon → Hari 2 lawatan rumah → Hari 3 TBIS 10D-1 → Hari 4–7 Notis Peringatan Hadir → Hari 7 TBIS 10D-2 → Hari 7–10 Perintah Hadir Stesen Kuarantin S.14 (3 hari; bantuan polis S.5) → jika ingkar, aduan UIPD S.22(b). Discaj wad kuarantin wajib bincang PKD & hantar TBIS 10F. Pengesanan mingguan 8 minggu (TBIS 10D ke-3..8) + LHDN/JPN/JPJ/Imigresen + polis; PATI maklum Imigresen (Akta 155).",
+            "- KUASA & KESALAHAN AKTA 342 (AKTA A1742): S.21B (kuasa siasatan KTJ Akta 593), S.21C (kuasa minta maklumat), S.22(a) halang tanpa kekerasan (TIDAK boleh kompaun → IP Izin Dakwa + Surat Sebut Awal; kasar/cedera → S.186 KK serah PDRM), S.22(b) ingkar perintah S.14/S.15 (kompaun dgn izin TPR di bawah P.U.(A) 139/2025; cicir S.14 disyor IP terus), S.22(c) enggan beri maklumat (Izin Kompaun TPR), S.22(d) maklumat palsu (item (f) P.U.(A) 139/2025 — amalan UIP syor IP Izin Dakwa S.23), S.24(a) maks RM10,000/2 tahun, S.24(b) syarikat RM100,000, S.24A Mahkamah Majistret Kelas Pertama.",
+            "- STRATIFIKASI ZON BEBAN (BAB 11): Matriks A (Zon 1 ≥150, Zon 2 100–<150, Zon 3 50–<100, Zon 4 10–<50, Zon 5 <10 per 100,000) & Matriks B Setting Khusus (Rutin / Diperkukuh ≥2 kes dlm 12 bln / Intensif ≥2 kes berkait epidemiologi).",
+        ])
 
     def __init__(self, router: UIPModelRouter, db: Optional[Any] = None) -> None:
         self.router = router
@@ -2419,6 +2634,9 @@ class UIPAdvisorService:
             ]
             if agent_summary:
                 reason_parts.append(f"Ringkasan Rujukan Tambahan KKM: {agent_summary[:650]}")
+            gp_tibi_fb = cls._get_gp_tibi_2026_context(question)
+            if gp_tibi_fb:
+                reason_parts.append("Rujukan Rasmi GP Tibi 2026 (SP KPK Bil. 28/2026): " + gp_tibi_fb.replace("\n", " | ")[:850])
             reason_txt = " ".join(p.strip() for p in reason_parts if p.strip())
 
             # Bina langkah SOP sebenar daripada 33 SOP berstruktur + special_legal_requirements
@@ -3198,6 +3416,9 @@ class UIPAdvisorService:
         fast_handled_nuance_ids = {
             "ak852_tanda_larangan_premis",
             "ak342_tibi_smear_negatif_enggan_mula",
+            "ak342_tibi_kontak_ingkar_s15",
+            "ak342_tibi_halang_enggan_maklumat_s22",
+            "ak342_tibi_cicir_kuarantin_s14",
             "ak342_covid_positif_tempat_kerja",
         }
         if not is_outdoor_parking_nuance:
@@ -3719,6 +3940,7 @@ class UIPAdvisorService:
                     f"SOALAN PPKP:\n{safe_question_for_llm}\n\n"
                     f"DOKUMEN SOP KKM PENUH YANG DISUNTIK:\n{full_sops_xml}\n\n"
                     f"{bkkm_prompt_block}"
+                    f"{('<GARIS_PANDUAN_TIBI_2026_RASMI>' + chr(10) + self._get_gp_tibi_2026_context(effective_question) + chr(10) + '</GARIS_PANDUAN_TIBI_2026_RASMI>' + chr(10) + chr(10)) if self._get_gp_tibi_2026_context(effective_question) else ''}"
                     f"{ref_block}"
                     f"<STATUT_TERKINI_DISAHKAN>\n{statutory_context_block}\n</STATUT_TERKINI_DISAHKAN>"
                 )

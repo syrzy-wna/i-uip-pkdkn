@@ -12,6 +12,7 @@ import {
   Scale,
   Settings,
   Sparkles,
+  Stethoscope,
   UserCheck,
 } from "lucide-react";
 import type { OfficerProfile, SystemStatus } from "@/lib/types";
@@ -20,6 +21,7 @@ export type ActiveAppMode =
   | "home"
   | "advisor"
   | "directory"
+  | "tb_unit"
   | "compound"
   | "audit"
   | "draft"
@@ -61,6 +63,12 @@ const PRIMARY_MODES: Array<{
     matches: ["advisor", "directory"],
     label: "Pakar & Akta",
     icon: <MessageSquareQuote className="h-4 w-4" />,
+  },
+  {
+    id: "tb_unit",
+    matches: ["tb_unit"],
+    label: "Unit TB",
+    icon: <Stethoscope className="h-4 w-4" />,
   },
   {
     id: "compound",
@@ -265,6 +273,17 @@ export default function TopNavbar({
 
             {showMobileMenu && (
               <div className="absolute right-0 z-40 mt-2 w-56 rounded-xl border border-slate-200 bg-white p-1.5 text-slate-800 shadow-xl">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowMobileMenu(false);
+                    onSelectMode("tb_unit");
+                  }}
+                  className="flex min-h-[44px] w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-bold text-slate-800 hover:bg-slate-100"
+                >
+                  <Stethoscope className="h-4 w-4 text-teal-700" />
+                  Modul Khas Unit TB
+                </button>
                 {onOpenWhatsNew && (
                   <button
                     type="button"

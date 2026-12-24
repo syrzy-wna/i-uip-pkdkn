@@ -2007,4 +2007,117 @@ def retry_dev_vault_s3_sync(
     return res
 
 
+# =====================================================================
+# MODUL KHAS PPKP UNIT TIBI (GARIS PANDUAN PENGENDALIAN TIBI 2026 — SP KPK BIL. 28/2026)
+# =====================================================================
+
+
+class TbSlaRequest(BaseModel):
+    mode: str = "kontak_serumah_21_hari"
+    start_date: str = ""
+
+
+class TbAssessContactRequest(BaseModel):
+    kategori_kontak: str = "SERUMAH"
+    bergejala: bool = False
+    faktor_hos: List[str] = Field(default_factory=list)
+    faktor_indeks: List[str] = Field(default_factory=list)
+    faktor_persekitaran: List[str] = Field(default_factory=list)
+
+
+class TbZoneRequest(BaseModel):
+    cases_3y: List[int] = Field(default_factory=list)
+    population: int = 100000
+    setting_cases_12m: int = 0
+    epi_linked: bool = False
+
+
+class TbDocxRequest(BaseModel):
+    doc_type: str = "perintah_s15"
+    no_siri: str = ""
+    ruj_kami: str = ""
+    tarikh_keluar: str = ""
+    tarikh_hadir: str = ""
+    nama_penama: str = ""
+    no_kp: str = ""
+    alamat: str = ""
+    fasiliti_kesihatan: str = ""
+    pejabat_pkd: str = ""
+    pegawai_nama: str = ""
+    pegawai_jawatan: str = ""
+    pegawai_kp: str = ""
+    jenis_senarai_semak: str = "s15_kontak"
+    checked_items: List[int] = Field(default_factory=list)
+    catatan: str = ""
+
+
+@app.get("/api/tb-unit/reference")
+def get_tb_unit_reference_endpoint() -> Dict[str, Any]:
+    from backend.services.tb_unit_service import get_tb_unit_reference
+
+    return get_tb_unit_reference()
+
+
+@app.post("/api/tb-unit/calculate-sla")
+def calculate_tb_sla_endpoint(req: TbSlaRequest) -> Dict[str, Any]:
+    from backend.services.tb_unit_service import calculate_tb_sla
+
+    try:
+        return calculate_tb_sla(req.mode, req.start_date)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/tb-unit/assess-contact")
+def assess_tb_contact_endpoint(req: TbAssessContactRequest) -> Dict[str, Any]:
+    from backend.services.tb_unit_service import assess_contact_risk
+
+    return assess_contact_risk(req.model_dump())
+
+
+@app.post("/api/tb-unit/calculate-zone")
+def calculate_tb_zone_endpoint(req: TbZoneRequest) -> Dict[str, Any]:
+    from backend.services.tb_unit_service import calculate_burden_zone
+
+    try:
+        return calculate_burden_zone(
+            cases_3y=req.cases_3y,
+            population=req.population,
+            setting_cases_12m=req.setting_cases_12m,
+            epi_linked=req.epi_linked,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/tb-unit/generate-docx")
+def generate_tb_docx_endpoint(
+    req: TbDocxRequest,
+    current_officer: Dict[str, Any] = Depends(_require_authenticated_officer),
+) -> Response:
+    from backend.services.tb_unit_service import generate_tb_official_docx
+
+    payload = req.model_dump()
+    if not payload.get("pegawai_nama"):
+        payload["pegawai_nama"] = str(current_officer.get("full_name") or "")
+    if not payload.get("pejabat_pkd"):
+        payload["pejabat_pkd"] = str(current_officer.get("district_pkd") or "Pejabat Kesihatan Daerah")
+    try:
+        docx_bytes, filename = generate_tb_official_docx(req.doc_type, payload)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    safe_fname = sanitize_filename(filename, "borang_tibi_2026.docx")
+    encoded_fname = quote(safe_fname)
+    return Response(
+        content=docx_bytes,
+        media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        headers={
+            "Content-Disposition": f'attachment; filename="{safe_fname}"; filename*=UTF-8\'\'{encoded_fname}',
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "no-store, private",
+        },
+    )
+
+
 app.include_router(dev_router)

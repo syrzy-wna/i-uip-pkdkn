@@ -1108,3 +1108,137 @@ export interface DevVaultListResponse {
   offset: number;
   items: DevVaultRecordSummary[];
 }
+
+export interface TbSlaStep {
+  bil: number;
+  hari_mula: number;
+  hari_tamat: number;
+  tempoh_label: string;
+  tindakan: string;
+  pelaksana: string;
+  dokumen: string;
+  tarikh_mula?: string;
+  tarikh_tamat?: string;
+  tarikh_mula_my?: string;
+  tarikh_tamat_my?: string;
+}
+
+export interface TbSlaResponse {
+  mode: string;
+  label: string;
+  rujukan: string;
+  tarikh_mula: string;
+  tarikh_mula_my: string;
+  tarikh_tamat_keseluruhan: string;
+  tarikh_tamat_keseluruhan_my: string;
+  jumlah_hari: number;
+  definisi?: string;
+  nota_makmal?: string;
+  prinsip_lokaliti?: string[];
+  langkah: TbSlaStep[];
+  jadual_susulan_2_tahun?: Array<{
+    pemeriksaan: string;
+    bulan: number;
+    catatan: string;
+    tarikh_sasaran: string;
+    tarikh_sasaran_my: string;
+  }>;
+}
+
+export interface TbContactRiskResult {
+  kategori_kontak: string;
+  nama_kategori: string;
+  tahap_keutamaan: string;
+  skor_risiko: number;
+  ulasan_keutamaan: string;
+  tempoh_serahan_tbis10c1: string;
+  tempoh_hadir_pr: string;
+  laluan_saringan: string;
+  nota_keputusan: string;
+  faktor_dikesan: string[];
+  bergejala: boolean;
+}
+
+export interface TbBurdenZoneResult {
+  kadar_tahunan_per_100k: number[];
+  kadar_purata_3_tahun: number;
+  populasi: number;
+  zon: string;
+  label_kadar: string;
+  tahap_beban: string;
+  kategori_operasi: string;
+  tindakan_wajib: string[];
+  matriks_b_setting: {
+    kategori: string;
+    kekerapan: string;
+    kriteria: string;
+  };
+}
+
+export interface TbUnitReference {
+  metadata: {
+    id: string;
+    title: string;
+    pekeliling_rujukan: string;
+    pekeliling_tarikh: string;
+    isbn: string;
+    edisi: string;
+    penerbit: string;
+    rujukan_tambahan?: string[];
+  };
+  definisi_kontak_rapat: {
+    kriteria_teras: string;
+    kategori: Array<{
+      kod: string;
+      nama: string;
+      huraian: string;
+      serahan_tbis10c1: string;
+      hadir_pr: string;
+    }>;
+  };
+  triad_penilaian_risiko: {
+    hos_hrg: Array<{ kod: string; label: string }>;
+    kes_indeks: Array<{ kod: string; label: string }>;
+    persekitaran: Array<{ kod: string; label: string }>;
+  };
+  punca_kuasa_akta_342: Array<{
+    seksyen: string;
+    tajuk: string;
+    ringkasan: string;
+  }>;
+  borang_kaunseling_12_klausa: string[];
+  senarai_semak_lampiran_17: {
+    s15_kontak: { kod: string; tajuk: string; items: string[] };
+    s22_halang: { kod: string; tajuk: string; items: string[] };
+  };
+  kod_borang_tbis: Array<{ kod: string; kegunaan: string }>;
+  soalan_pantas_pakar: string[];
+  kesalahan_akta_342?: Array<{
+    offence_id: string;
+    offence_section: string;
+    offence_title: string;
+    is_compoundable: boolean;
+    compound_summary: string;
+    penalty_summary: string;
+    mandatory_exhibits: string[];
+  }>;
+}
+
+export interface TbDocxPayload {
+  doc_type: "perintah_s15" | "perintah_s14" | "borang_kaunseling" | "flow_paper_uipd";
+  no_siri?: string;
+  ruj_kami?: string;
+  tarikh_keluar?: string;
+  tarikh_hadir?: string;
+  nama_penama?: string;
+  no_kp?: string;
+  alamat?: string;
+  fasiliti_kesihatan?: string;
+  pejabat_pkd?: string;
+  pegawai_nama?: string;
+  pegawai_jawatan?: string;
+  pegawai_kp?: string;
+  jenis_senarai_semak?: "s15_kontak" | "s22_halang";
+  checked_items?: number[];
+  catatan?: string;
+}

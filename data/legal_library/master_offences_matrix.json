@@ -1734,6 +1734,207 @@
     "verified_status": "DRAFT_PENDING_REVIEW"
   },
   {
+    "offence_id": "AKTA_342_S22_B_KONTAK_S15",
+    "statute_id": "AKTA_342",
+    "offence_section": "Seksyen 22(b) (dibaca bersama Seksyen 15(1))",
+    "read_together_with": [
+      "Seksyen 15(1) Akta 342 (Perintah Pemerhatian/Pengawasan Kontak)",
+      "Seksyen 24(a)/(b) Akta 342 (Pindaan Akta A1742)",
+      "Seksyen 25 Akta 342 & P.U. (A) 139/2025",
+      "Seksyen 23 & Seksyen 24A Akta 342"
+    ],
+    "offence_title": "Kontak rapat penyakit Tibi gagal hadir pemeriksaan/saringan selepas diserahkan Perintah Pemerhatian Seksyen 15(1) Akta 342 (GP Tibi 2026 — SP KPK Bil. 28/2026)",
+    "target_offender": "INDIVIDU",
+    "mandatory_elements": [
+      {
+        "element_no": 1,
+        "description": "OKT dikenal pasti sebagai 'kontak' di bawah Seksyen 2 Akta 342 (berkongsi ruang udara ≥8 jam seminggu kumulatif dalam 3 bulan sebelum rawatan atau dari tarikh onset) dan telah diserahkan Notis TBIS 10C-1 (24 jam serumah / 5 hari lain-lain).",
+        "must_prove": "Borang Notifikasi CDCIS, TBIS 10C-1, Borang Penilaian Risiko Kontak (Lampiran 13) & TBIS 10D pertama."
+      },
+      {
+        "element_no": 2,
+        "description": "Perintah Pemerhatian Bagi Penyakit Tibi di bawah Seksyen 15(1) Akta 342 (Lampiran 14) telah dikeluarkan oleh Pegawai Diberi Kuasa dan diserahkan secara sah dengan tempoh hadir 3 hari.",
+        "must_prove": "Salinan asal Perintah Pemerhatian S.15 bertandatangan akuan terima penama/penjaga & saksi PPKP serta Borang Kaunseling (Lampiran 15)."
+      },
+      {
+        "element_no": 3,
+        "description": "Kontak gagal hadir menjalani saringan/pemeriksaan di klinik/hospital dalam tempoh 3 hari tanpa alasan munasabah walaupun selepas TBIS 10D kedua.",
+        "must_prove": "TBIS 10D kedua, Diari Siasatan, Senarai Semak Lampiran 17(i) (7 item) & rekod bantuan lanjutan."
+      }
+    ],
+    "explicit_exclusions_and_traps": [
+      "ALIRAN SP KPK BIL. 28/2026: Unit Tibi PKD sedia & serah Flow Paper ke UIPD dalam tempoh 3 hari dari TBIS 10D diterima; UIPD sedia Kertas Siasatan Izin Kompaun dalam tempoh 7 hari (jumlah 21 hari kontak serumah / 27 hari lain-lain kontak).",
+      "JIKA MASIH INGKAR SELEPAS KOMPAUN: Keluarkan Perintah Pemerhatian S.15 KEDUA. Jika masih ingkar perintah kedua, barulah pohon Izin Dakwa TPR (Seksyen 23 Akta 342).",
+      "PERINGATAN SEKSYEN 87 AKTA MAHKAMAH RENDAH 1948: Perbicaraan di Mahkamah Majistret Kelas Pertama (S.24A Akta 342), dan mahkamah TIDAK akan mengeluarkan perintah menjalani saringan kontak kepada kontak yang dibicarakan di mahkamah."
+    ],
+    "penalty_section": "Seksyen 24(a) [Individu] / Seksyen 24(b) [Pertubuhan Perbadanan] Akta 342 (Pindaan Akta A1742)",
+    "penalty_first_offence": {
+      "max_fine_rm": 10000,
+      "max_jail_months": 24,
+      "other_orders": "Pertubuhan Perbadanan [Seksyen 24(b)]: Denda tidak melebihi RM100,000.00 (Akta A1742)",
+      "verbatim_penalty": "Individu [S.24(a)]: Denda tidak melebihi RM10,000.00 atau penjara tidak melebihi dua (2) tahun atau kedua-duanya."
+    },
+    "penalty_subsequent_offence": null,
+    "compound_info": {
+      "is_compoundable": true,
+      "compound_authority_section": "Seksyen 25 Akta 342 (Pindaan Akta A1742)",
+      "compound_regulation_ref": "Jadual Pertama (d) P.U. (A) 139/2025",
+      "compound_amount_or_limit": "Boleh dikompaun dengan keizinan bertulis Pendakwa Raya (TPR): maks RM5,000 (individu) / RM50,000 (pertubuhan perbadanan). UIPD sedia IP Izin Kompaun dalam tempoh 7 hari; jika masih enggan saringan, keluar Perintah S.15 ke-2 → Izin Dakwa S.23.",
+      "max_compound_rm": 5000,
+      "payment_days": 14,
+      "notice_section": "Perintah Pemerhatian Bagi Penyakit Tibi Seksyen 15(1) Akta 342 (Lampiran 14)"
+    },
+    "special_legal_requirements": [
+      "Senarai Semak Flow Paper Lampiran 17(i) (7 item) disemak penyelia PPKP Unit Tibi sebelum dimajukan ke UIPD",
+      "Keizinan bertulis Pendakwa Raya (TPR) wajib sebelum tawaran kompaun S.25 atau pendakwaan S.23",
+      "Sijil Seksyen 90A(2) Akta Keterangan 1950 bagi cetakan CDCIS eNotifikasi"
+    ],
+    "mandatory_exhibits": [
+      "1. Borang Notifikasi Penyakit Berjangkit CDCIS (+ Sijil S.90A(2))",
+      "2. Salinan Borang TBIS 10C-1 (Notis Menjalani Pengesahan Penyakit Tibi)",
+      "3. Salinan TBIS 10D (Pertama & Kedua) serta Maklumbalas Pengesanan",
+      "4. Salinan asal Perintah Pemerhatian Bagi Penyakit Tibi Seksyen 15 Akta 342 (Lampiran 14) bertandatangan akuan terima",
+      "5. Diari Siasatan lengkap (Unit Tibi & UIPD)",
+      "6. Rekod Bantuan Lanjutan & Borang Kaunseling (Lampiran 15)",
+      "7. Laporan Polis (jika berkaitan / bantuan polis S.5 Akta 342)"
+    ],
+    "charge_sheet_template_bm": "Bahawa kamu, sebagai seorang kontak penyakit Tuberkulosis di bawah Seksyen 2 Akta 342, pada [TARIKH], jam lebih kurang [MASA], bertempat di [TEMPAT_KEJADIAN], di dalam Daerah [DAERAH], di dalam Negeri [NEGERI], telah didapati tidak mematuhi suatu perintah yang sah iaitu gagal hadir menjalani pemeriksaan saringan penyakit Tibi sebagaimana diarahkan di bawah Perintah Pemerhatian Bagi Penyakit Tibi Seksyen 15(1) Akta 342; dan oleh yang demikian kamu telah melakukan suatu kesalahan di bawah Seksyen 22(b) Akta Pencegahan dan Pengawalan Penyakit Berjangkit 1988 [Akta 342] yang boleh dihukum di bawah Seksyen 24(a) Akta yang sama.",
+    "source_section_doc_ids": [
+      "AKTA_342__S2",
+      "AKTA_342__S15",
+      "AKTA_342__S22",
+      "AKTA_342__S24",
+      "AKTA_342__S25",
+      "AKTA_342_PERATURAN_KOMPAUN_2025__P2"
+    ],
+    "verified_status": "DRAFT_PENDING_REVIEW"
+  },
+  {
+    "offence_id": "AKTA_342_S22_C",
+    "statute_id": "AKTA_342",
+    "offence_section": "Seksyen 22(c)",
+    "read_together_with": [
+      "Seksyen 21C Akta 342 (Pindaan Akta A1742 — Kuasa Menghendaki Maklumat)",
+      "Seksyen 24(a)/(b) & Seksyen 25 Akta 342 (Akta A1742)",
+      "P.U. (A) 139/2025 Jadual Pertama (e)"
+    ],
+    "offence_title": "Enggan memberikan apa-apa maklumat yang dikehendaki oleh Pegawai Diberi Kuasa bagi maksud Akta 342 (cth. enggan mendedahkan senarai kontak rapat / identiti / alamat semasa siasatan Tibi)",
+    "target_offender": "INDIVIDU",
+    "mandatory_elements": [
+      {
+        "element_no": 1,
+        "description": "Pegawai Diberi Kuasa menjalankan siasatan sah di bawah Akta 342 dan menggunakan kuasa Seksyen 21C (Akta A1742) untuk menghendaki maklumat berkaitan pencegahan & pengawalan penyakit berjangkit.",
+        "must_prove": "Salinan Kad Kuasa KKM, e-Notifikasi CDCIS & Diari Siasatan."
+      },
+      {
+        "element_no": 2,
+        "description": "OKT dengan sengaja enggan memberikan maklumat yang dikehendaki (seperti senarai kontak rapat di rumah/tempat kerja, no. KP atau alamat).",
+        "must_prove": "Rekod permintaan maklumat bertulis/lisan, saksi pengiring S.112 KTJ, Borang Kaunseling & Laporan Polis (jika ada)."
+      }
+    ],
+    "explicit_exclusions_and_traps": [
+      "Bezakan Subseksyen 22(c) (enggan memberi maklumat → Permohonan Izin Kompaun TPR) daripada Subseksyen 22(a) (menghalang tugas fizikal/enggan benarkan masuk → Izin Dakwa TPR).",
+      "GP Tibi 2026 Rajah 11 (m.s. 64): Keizinan bertulis Pendakwa Raya wajib sebelum tawaran kompaun di bawah S.25 / P.U.(A) 139/2025."
+    ],
+    "penalty_section": "Seksyen 24(a) [Individu] / Seksyen 24(b) [Pertubuhan Perbadanan] Akta 342 (Pindaan Akta A1742)",
+    "penalty_first_offence": {
+      "max_fine_rm": 10000,
+      "max_jail_months": 24,
+      "other_orders": "Pertubuhan Perbadanan [Seksyen 24(b)]: Denda tidak melebihi RM100,000.00 (Akta A1742)",
+      "verbatim_penalty": "Individu [S.24(a)]: Denda tidak melebihi RM10,000.00 atau penjara tidak melebihi dua (2) tahun atau kedua-duanya."
+    },
+    "penalty_subsequent_offence": null,
+    "compound_info": {
+      "is_compoundable": true,
+      "compound_authority_section": "Seksyen 25 Akta 342 (Pindaan Akta A1742)",
+      "compound_regulation_ref": "Jadual Pertama (e) P.U. (A) 139/2025",
+      "compound_amount_or_limit": "Boleh dikompaun dengan keizinan bertulis Pendakwa Raya (TPR): maks RM5,000 (individu) / RM50,000 (pertubuhan perbadanan).",
+      "max_compound_rm": 5000,
+      "payment_days": 14,
+      "notice_section": "Permintaan Maklumat Seksyen 21C Akta 342 (Akta A1742)"
+    },
+    "special_legal_requirements": [
+      "Senarai Semak Lampiran 17(ii) GP Tibi 2026 & Prosedur UIP-UMUM-01-24 (Pindaan 2024)",
+      "Keizinan bertulis Pendakwa Raya wajib sebelum kompaun S.25"
+    ],
+    "mandatory_exhibits": [
+      "Borang Notifikasi Penyakit Berjangkit CDCIS (+ Sijil S.90A(2))",
+      "Diari Siasatan lengkap merekodkan permintaan maklumat & keengganan OKT",
+      "Salinan Borang TBIS 10C-1 (jika berkaitan kontak Tibi)",
+      "Laporan Polis & Rakaman percakapan S.112 KTJ saksi pengiring"
+    ],
+    "charge_sheet_template_bm": "Bahawa kamu, pada [TARIKH], jam lebih kurang [MASA], bertempat di [TEMPAT_KEJADIAN], di dalam Daerah [DAERAH], di dalam Negeri [NEGERI], apabila dikehendaki oleh seorang pegawai diberi kuasa di bawah Seksyen 21C Akta 342 untuk memberikan maklumat yang berhubungan dengan pencegahan dan pengawalan penyakit Tuberkulosis, telah enggan memberikan maklumat tersebut; dan oleh yang demikian kamu telah melakukan suatu kesalahan di bawah Seksyen 22(c) Akta Pencegahan dan Pengawalan Penyakit Berjangkit 1988 [Akta 342] yang boleh dihukum di bawah Seksyen 24(a) Akta yang sama.",
+    "source_section_doc_ids": [
+      "AKTA_342__S22",
+      "AKTA_342__S24",
+      "AKTA_342__S25",
+      "AKTA_342_PERATURAN_KOMPAUN_2025__P2"
+    ],
+    "verified_status": "DRAFT_PENDING_REVIEW"
+  },
+  {
+    "offence_id": "AKTA_342_S22_D",
+    "statute_id": "AKTA_342",
+    "offence_section": "Seksyen 22(d)",
+    "read_together_with": [
+      "Seksyen 21C Akta 342 (Pindaan Akta A1742)",
+      "Seksyen 24(a)/(b) & Seksyen 25 Akta 342 (Akta A1742)",
+      "P.U. (A) 139/2025 Jadual Pertama (f)"
+    ],
+    "offence_title": "Memberikan maklumat palsu apabila dikehendaki memberikan maklumat di bawah Akta 342 (cth. menipu alamat, nombor telefon atau menyembunyikan kontak rapat Tibi)",
+    "target_offender": "INDIVIDU",
+    "mandatory_elements": [
+      {
+        "element_no": 1,
+        "description": "OKT dikehendaki memberikan maklumat di bawah Akta 342 / Seksyen 21C Akta A1742 bagi maksud pencegahan atau pengawalan penyakit berjangkit.",
+        "must_prove": "Borang siasatan / TBIS 10A-3 / Diari Siasatan & keterangan pegawai penyoal."
+      },
+      {
+        "element_no": 2,
+        "description": "Maklumat yang diberikan oleh OKT terbukti palsu apabila disemak dengan rekod rasmi atau siasatan lapangan.",
+        "must_prove": "Bukti perbandingan (cth. rekod JPN/majikan/kediaman sebenar berbanding pernyataan OKT) & rakaman S.112 KTJ saksi."
+      }
+    ],
+    "explicit_exclusions_and_traps": [
+      "STATUS KOMPAUN TEPAT (WARTA P.U. (A) 139/2025): Perenggan 22(d) TERSENARAI sebagai item (f) Jadual Pertama P.U. (A) 139/2025 (boleh dikompaun dengan keizinan bertulis TPR maks RM5,000 individu / RM50,000 syarikat). Namun bagi kes pemalsuan maklumat serius yang menjejaskan pengesanan kontak Tibi, dasar UIP lazimnya mengesyorkan Buka IP untuk Izin Dakwa TPR (Seksyen 23)."
+    ],
+    "penalty_section": "Seksyen 24(a) [Individu] / Seksyen 24(b) [Pertubuhan Perbadanan] Akta 342 (Pindaan Akta A1742)",
+    "penalty_first_offence": {
+      "max_fine_rm": 10000,
+      "max_jail_months": 24,
+      "other_orders": "Pertubuhan Perbadanan [Seksyen 24(b)]: Denda tidak melebihi RM100,000.00 (Akta A1742)",
+      "verbatim_penalty": "Individu [S.24(a)]: Denda tidak melebihi RM10,000.00 atau penjara tidak melebihi dua (2) tahun atau kedua-duanya."
+    },
+    "penalty_subsequent_offence": null,
+    "compound_info": {
+      "is_compoundable": true,
+      "compound_authority_section": "Seksyen 25 Akta 342 (Pindaan Akta A1742)",
+      "compound_regulation_ref": "Jadual Pertama (f) P.U. (A) 139/2025",
+      "compound_amount_or_limit": "Tersenarai dalam Jadual Pertama (f) P.U.(A) 139/2025 — boleh dikompaun HANYA dengan keizinan bertulis TPR (maks RM5,000 individu / RM50,000 syarikat). Amalan UIP: Buka IP Izin Dakwa TPR disyorkan bagi pemalsuan serius.",
+      "max_compound_rm": 5000,
+      "payment_days": 14,
+      "notice_section": "Permintaan Maklumat Seksyen 21C Akta 342"
+    },
+    "special_legal_requirements": [
+      "Bukti dokumen pengesahan percanggahan maklumat palsu & Sijil S.90A(2) jika cetakan sistem",
+      "Keizinan bertulis Pendakwa Raya (TPR) wajib sebelum tawaran kompaun S.25 atau pendakwaan S.23"
+    ],
+    "mandatory_exhibits": [
+      "Borang Notifikasi CDCIS & Rekod Siasatan TBIS 10A-3 mengandungi maklumat yang diberikan OKT",
+      "Dokumen pengesahan fakta sebenar (JPN / majikan / saksi kediaman)",
+      "Diari Siasatan lengkap & Rakaman percakapan S.112 KTJ",
+      "Laporan Polis (jika berkaitan)"
+    ],
+    "charge_sheet_template_bm": "Bahawa kamu, pada [TARIKH], jam lebih kurang [MASA], bertempat di [TEMPAT_KEJADIAN], di dalam Daerah [DAERAH], di dalam Negeri [NEGERI], apabila dikehendaki memberikan maklumat di bawah Seksyen 21C Akta 342 bagi maksud pengawalan penyakit Tuberkulosis, telah memberikan maklumat palsu iaitu [BUTIRAN_PALSU]; dan oleh yang demikian kamu telah melakukan suatu kesalahan di bawah Seksyen 22(d) Akta Pencegahan dan Pengawalan Penyakit Berjangkit 1988 [Akta 342] yang boleh dihukum di bawah Seksyen 24(a) Akta yang sama.",
+    "source_section_doc_ids": [
+      "AKTA_342__S22",
+      "AKTA_342__S24",
+      "AKTA_342__S25",
+      "AKTA_342_PERATURAN_KOMPAUN_2025__P2"
+    ],
+    "verified_status": "DRAFT_PENDING_REVIEW"
+  },
+  {
     "offence_id": "AKTA_574_S186",
     "statute_id": "AKTA_574",
     "offence_section": "Seksyen 186",

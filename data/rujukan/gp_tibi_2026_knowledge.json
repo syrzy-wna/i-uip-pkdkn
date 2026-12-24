@@ -1,0 +1,211 @@
+{
+  "metadata": {
+    "id": "GP_TIBI_2026_KKM",
+    "title": "Garis Panduan Pengendalian Tibi (Semakan 2026)",
+    "pekeliling_rujukan": "Surat Pekeliling Ketua Pengarah Kesihatan Bil. 28/2026 (KKM.600-29/4/33 Jld. 15 (49))",
+    "pekeliling_tarikh": "November 2026",
+    "isbn": "978-629-94358-5-3",
+    "edisi": "Semakan 2026 (Edaran 16 Disember 2026)",
+    "penerbit": "Sektor Kawalan Tibi dan Kusta, Bahagian Kawalan Penyakit, Kementerian Kesihatan Malaysia",
+    "rujukan_tambahan": [
+      "Surat Pekeliling KPK Bil. 8/2024: Pengukuhan Program Saringan Golongan Berisiko Tinggi (HRG) Tibi (12 Jun 2024, KKM.600-29/4/36 Jld. 2(21))",
+      "Akta Pencegahan dan Pengawalan Penyakit Berjangkit 1988 [Akta 342] & Pindaan Akta A1742 (kuat kuasa 1 Mei 2025)",
+      "Peraturan-Peraturan Pencegahan dan Pengawalan Penyakit Berjangkit (Pengkompaunan Kesalahan-Kesalahan) (Pindaan) 2025 [P.U. (A) 139/2025]"
+    ]
+  },
+  "sla_timelines": {
+    "notifikasi_8_hari": {
+      "label": "Notifikasi, Siasatan & Pendaftaran Kes Tibi (Jumlah 8 Hari)",
+      "rujukan": "SP KPK Bil. 28/2026 Lampiran A & GP Tibi 2026 Bahagian 5",
+      "jumlah_hari": 8,
+      "prinsip_lokaliti": [
+        "1. Alamat tempat tinggal semasa pesakit",
+        "2. Pusat rawatan (PR) tempat pesakit menerima rawatan sehingga tamat",
+        "3. Lokaliti pendedahan jangkitan (jika dapat dikenal pasti)"
+      ],
+      "nota_makmal": "Mikroskopi sapuan langsung / molekular pantas: 24 jam bekerja (sebelum jam 5.00 petang hari berikutnya). Sampel ekstrapulmonari: 7 hari.",
+      "langkah": [
+        { "bil": 1, "hari_mula": 0, "hari_tamat": 1, "tempoh_label": "24 jam", "tindakan": "Input notifikasi wajib (CDCIS eNotifikasi / Borang Notis) dari tarikh diagnosa", "pelaksana": "Pengamal Perubatan", "dokumen": "CDCIS eNotifikasi / Borang Notis (Seksyen 10 Akta 342)" },
+        { "bil": 2, "hari_mula": 1, "hari_tamat": 4, "tempoh_label": "3 hari", "tindakan": "Verifikasi awal (lokaliti & ujian makmal) serta daftar notifikasi dalam CDCIS eNotifikasi", "pelaksana": "Pasukan Survelan Tibi (PKD/PKB/PKS)", "dokumen": "TBIS 10A-1, TBIS 10A-3, CDCIS eNotifikasi" },
+        { "bil": 3, "hari_mula": 4, "hari_tamat": 7, "tempoh_label": "3 hari", "tindakan": "Siasatan lapangan (telefon / lawatan rumah / tempat kerja) & mohon daftar kes", "pelaksana": "PPKP / Pasukan Survelan Tibi", "dokumen": "TBIS 10A-3, Diari Siasatan, CDCIS eNotifikasi" },
+        { "bil": 4, "hari_mula": 7, "hari_tamat": 8, "tempoh_label": "1 hari (24 jam)", "tindakan": "Sokong daftar (penyelia survelan) & lulus daftar kes (Pegawai Epid Daerah / PKD)", "pelaksana": "Penyelia Survelan & Pegawai Epid/PKD", "dokumen": "CDCIS eNotifikasi & NTBR" }
+      ]
+    },
+    "kontak_serumah_21_hari": {
+      "label": "Pengendalian Kontak Rapat Serumah (21 Hari ke TPR)",
+      "rujukan": "SP KPK Bil. 28/2026 Lampiran B & GP Tibi 2026 m.s. 129",
+      "jumlah_hari": 21,
+      "langkah": [
+        { "bil": 1, "hari_mula": 0, "hari_tamat": 1, "tempoh_label": "24 jam", "tindakan": "Daftar notifikasi, kenal pasti & senaraikan kontak serumah, penilaian risiko (Lampiran 13) & serah TBIS 10C-1", "pelaksana": "Pasukan Survelan Tibi / PR", "dokumen": "TBIS 10A-1, TBIS 10C-1, Borang Penilaian Risiko (Lampiran 13)" },
+        { "bil": 2, "hari_mula": 1, "hari_tamat": 4, "tempoh_label": "3 hari", "tindakan": "Tempoh kehadiran kontak serumah ke Pusat Rawatan (PR) untuk saringan penyakit Tibi", "pelaksana": "Kontak / Pasukan PR", "dokumen": "TBIS 10C-1" },
+        { "bil": 3, "hari_mula": 4, "hari_tamat": 5, "tempoh_label": "1 hari (24 jam)", "tindakan": "Jika gagal hadir: PR telefon hari pertama (3x cubaan berbeza & bantu kes indeks). Jika masih gagal hadir, hantar TBIS 10D pertama ke PKD", "pelaksana": "Pasukan Pusat Rawatan", "dokumen": "TBIS 10D Pertama, Diari Pengurusan Kontak" },
+        { "bil": 4, "hari_mula": 5, "hari_tamat": 7, "tempoh_label": "2 hari", "tindakan": "PPKP Unit Tibi kesan kontak di lapangan, beri kaunseling (Lampiran 15) & serah Perintah Pemerhatian Seksyen 15 Akta 342 (tempoh hadir 3 hari)", "pelaksana": "PPKP Unit Tibi PKD", "dokumen": "TBIS 10D Maklumbalas, Perintah S.15 (Lampiran 14), Borang Kaunseling (Lampiran 15)" },
+        { "bil": 5, "hari_mula": 7, "hari_tamat": 11, "tempoh_label": "4 hari (3+1)", "tindakan": "Pantau kehadiran dalam 3 hari perintah S.15. Jika masih ingkar, PR hantar TBIS 10D kedua ke PKD", "pelaksana": "PR & PPKP Unit Tibi", "dokumen": "TBIS 10D Kedua" },
+        { "bil": 6, "hari_mula": 11, "hari_tamat": 14, "tempoh_label": "3 hari", "tindakan": "Unit Tibi PKD sedia & serah Flow Paper lengkap (disemak penyelia PPKP Unit Tibi) ke UIPD sebagai aduan S.22(b) Akta 342", "pelaksana": "PPKP Unit Tibi & Penyelia", "dokumen": "Flow Paper, Diari Siasatan, Senarai Semak Lampiran 17(i)" },
+        { "bil": 7, "hari_mula": 14, "hari_tamat": 21, "tempoh_label": "7 hari", "tindakan": "UIPD buka Kertas Siasatan lengkap & hantar permohonan Izin Kompaun (S.25 / P.U.(A) 139/2025) kepada TPR Daerah", "pelaksana": "Unit Inspektorat & Perundangan (UIPD)", "dokumen": "IP Lengkap, UIP-UMUM-02-07 (Pindaan 2024)" }
+      ]
+    },
+    "kontak_lain_27_hari": {
+      "label": "Pengendalian Lain-lain Kontak Rapat (27 Hari ke TPR)",
+      "rujukan": "SP KPK Bil. 28/2026 Lampiran B & GP Tibi 2026 m.s. 129",
+      "jumlah_hari": 27,
+      "langkah": [
+        { "bil": 1, "hari_mula": 0, "hari_tamat": 5, "tempoh_label": "5 hari", "tindakan": "Pengenalpastian, carian kontak, penilaian risiko (Lampiran 13) & serahan TBIS 10C-1", "pelaksana": "Pasukan Survelan Tibi", "dokumen": "TBIS 10C-1, Borang Penilaian Risiko (Lampiran 13)" },
+        { "bil": 2, "hari_mula": 5, "hari_tamat": 10, "tempoh_label": "5 hari", "tindakan": "Tempoh kehadiran lain-lain kontak rapat ke Pusat Rawatan (PR) untuk saringan", "pelaksana": "Kontak / Pasukan PR", "dokumen": "TBIS 10C-1" },
+        { "bil": 3, "hari_mula": 10, "hari_tamat": 11, "tempoh_label": "1 hari (24 jam)", "tindakan": "Jika gagal hadir: telefon 3x cubaan berbeza & hantar TBIS 10D pertama ke PKD", "pelaksana": "Pasukan Pusat Rawatan", "dokumen": "TBIS 10D Pertama" },
+        { "bil": 4, "hari_mula": 11, "hari_tamat": 13, "tempoh_label": "2 hari", "tindakan": "PPKP kesan kontak di lapangan, beri kaunseling & serah Perintah Pemerhatian Seksyen 15 Akta 342 (tempoh hadir 3 hari)", "pelaksana": "PPKP Unit Tibi PKD", "dokumen": "Perintah S.15 (Lampiran 14), Borang Kaunseling (Lampiran 15)" },
+        { "bil": 5, "hari_mula": 13, "hari_tamat": 17, "tempoh_label": "4 hari (3+1)", "tindakan": "Pantau kehadiran 3 hari perintah S.15. Jika ingkar, PR hantar TBIS 10D kedua ke PKD", "pelaksana": "PR & PPKP Unit Tibi", "dokumen": "TBIS 10D Kedua" },
+        { "bil": 6, "hari_mula": 17, "hari_tamat": 20, "tempoh_label": "3 hari", "tindakan": "Unit Tibi PKD serah Flow Paper lengkap ke UIPD sebagai aduan S.22(b) Akta 342", "pelaksana": "PPKP Unit Tibi & Penyelia", "dokumen": "Flow Paper, Senarai Semak Lampiran 17(i)" },
+        { "bil": 7, "hari_mula": 20, "hari_tamat": 27, "tempoh_label": "7 hari", "tindakan": "UIPD buka Kertas Siasatan lengkap & hantar permohonan Izin Kompaun TPR", "pelaksana": "UIPD", "dokumen": "IP Lengkap, UIP-UMUM-02-07 (Pindaan 2024)" }
+      ]
+    },
+    "cicir_rawatan_s14": {
+      "label": "Pengurusan Pesakit Tibi Cicir Rawatan (≥1 Dos) & Perintah S.14",
+      "rujukan": "GP Tibi 2026 Bahagian 7.7 & Lampiran 10 (m.s. 42–48, 122–124)",
+      "jumlah_hari": 56,
+      "definisi": "Gagal mengambil walaupun SATU DOS ubat anti-Tibi yang telah dijadualkan (melalui seliaan DOT atau virtual DOT / VOT).",
+      "langkah": [
+        { "bil": 1, "hari_mula": 0, "hari_tamat": 1, "tempoh_label": "Hari 1", "tindakan": "Hubungi pesakit melalui telefon pada hari yang sama tercicir rawatan & rekod dalam Buku Aduan Cicir", "pelaksana": "Pasukan Pusat Rawatan (PR1/PR2)", "dokumen": "Buku Aduan Cicir/Engkar Rawatan, TBIS 10I / 101D" },
+        { "bil": 2, "hari_mula": 1, "hari_tamat": 2, "tempoh_label": "Hari 2", "tindakan": "Lawatan ke rumah pesakit jika gagal dihubungi atau masih tidak hadir", "pelaksana": "Pasukan Pusat Rawatan", "dokumen": "Rekod lawatan rumah" },
+        { "bil": 3, "hari_mula": 2, "hari_tamat": 3, "tempoh_label": "Hari 3", "tindakan": "Lawatan ulangan. Jika tidak ditemui/tidak hadir, lengkapkan & hantar TBIS 10D Pertama ke PKD", "pelaksana": "Pasukan Pusat Rawatan", "dokumen": "TBIS 10D Pertama, Buku dispatch" },
+        { "bil": 4, "hari_mula": 3, "hari_tamat": 7, "tempoh_label": "Hari 4–7", "tindakan": "PPKP Unit Tibi kesan di rumah/tempat kerja, beri kaunseling asas & serah Notis Peringatan Hadir Ke Pusat Rawatan; pulangkan keratan maklum balas TBIS 10D ke PR", "pelaksana": "PPKP Unit Tibi PKD", "dokumen": "Notis Peringatan Hadir, Keratan TBIS 10D" },
+        { "bil": 5, "hari_mula": 7, "hari_tamat": 7, "tempoh_label": "Hari 7", "tindakan": "Jika masih tidak hadir rawatan, PR hantar borang maklum balas kehadiran & TBIS 10D Kedua ke PKD", "pelaksana": "Pasukan Pusat Rawatan", "dokumen": "TBIS 10D Kedua" },
+        { "bil": 6, "hari_mula": 7, "hari_tamat": 10, "tempoh_label": "Hari 7–10", "tindakan": "PPKP kesan kali ke-2 & serah Perintah Hadir Ke Stesen Kuarantin di bawah Seksyen 14 Akta 342 (tempoh hadir 3 hari). Jika enggan terima, mohon bantuan polis (Seksyen 5 Akta 342). Hantar salinan perintah ke Stesen Kuarantin", "pelaksana": "PPKP Unit Tibi PKD", "dokumen": "Perintah S.14 Akta 342, TBIS 10D Ke-2, Bantuan Polis S.5" },
+        { "bil": 7, "hari_mula": 10, "hari_tamat": 14, "tempoh_label": "Selepas 3 hari perintah", "tindakan": "Jika masih gagal hadir ke Stesen Kuarantin, hospital maklum PPKP Unit Tibi → PPKP sediakan Diari Siasatan & memo serahan ke UIPD (aduan S.22(b) Akta 342). Sebelum discaj wad kuarantin, Pakar/MO wajib bincang PKD & hantar TBIS 10F ke PR asal", "pelaksana": "Stesen Kuarantin, PPKP Unit Tibi & UIPD", "dokumen": "Diari Siasatan, Memo Serahan, TBIS 10F (jika discaj)" },
+        { "bil": 8, "hari_mula": 14, "hari_tamat": 56, "tempoh_label": "Minggu 3–8 (2 bulan)", "tindakan": "Ulang pengesanan mingguan (TBIS 10D ke-3 hingga ke-8) + semakan alamat LHDN/JPN/JPJ/Imigresen + laporan polis. Selepas 2 bulan (8 minggu) dikategorikan 'terhenti rawatan'. Bagi PATI, maklum Jabatan Imigresen (Akta 155)", "pelaksana": "PPKP Unit Tibi / PR1", "dokumen": "TBIS 10D ke-3..8, Laporan Polis, Notis Imigresen (PATI)" }
+      ]
+    }
+  },
+  "susulan_kontak_2_tahun": [
+    { "pemeriksaan": "Pemeriksaan 1 (Awal)", "bulan": 0, "catatan": "Semasa pengesanan awal kontak rapat (0 bulan)" },
+    { "pemeriksaan": "Pemeriksaan 2", "bulan": 3, "catatan": "3 bulan selepas pemeriksaan pertama" },
+    { "pemeriksaan": "Pemeriksaan 3", "bulan": 9, "catatan": "6 bulan selepas pemeriksaan kedua" },
+    { "pemeriksaan": "Pemeriksaan 4 (Tamat 2 Tahun)", "bulan": 21, "catatan": "12 bulan selepas pemeriksaan ketiga (TST negatif: teruskan 2 tahun; IGRA negatif: boleh didiscaj)" }
+  ],
+  "definisi_kontak_rapat": {
+    "kriteria_teras": "Berkongsi ruang udara dengan pesakit Tibi sekurang-kurangnya 8 jam seminggu (kumulatif) dalam tempoh 3 bulan sebelum pesakit dimulakan rawatan ATAU dari tarikh onset, mana-mana yang terdahulu.",
+    "kategori": [
+      { "kod": "SERUMAH", "nama": "Kontak Rapat Serumah", "huraian": "Berkongsi ruang kediaman yang sama.", "serahan_tbis10c1": "24 jam", "hadir_pr": "3 hari" },
+      { "kod": "INSTITUSI", "nama": "Kontak Rapat Institusi", "huraian": "Penjara, pusat pemulihan, depoh tahanan, lokap polis, sekolah asrama, pusat jagaan warga emas, pusat dialisis dll.", "serahan_tbis10c1": "5 hari", "hadir_pr": "5 hari" },
+      { "kod": "TEMPAT_KERJA", "nama": "Kontak Rapat Tempat Kerja", "huraian": "Berinteraksi dengan kes indeks dalam satu ruang kerja tertutup/sama.", "serahan_tbis10c1": "5 hari", "hadir_pr": "5 hari" },
+      { "kod": "SOSIAL", "nama": "Kontak Rapat Sosial", "huraian": "Jemaah masjid, aktiviti kemasyarakatan, bersukan dan sebagainya.", "serahan_tbis10c1": "5 hari", "hadir_pr": "5 hari" },
+      { "kod": "KELUARGA", "nama": "Kontak Rapat Keluarga", "huraian": "Ahli keluarga yang tidak tinggal sebumbung tetapi memenuhi kriteria pendedahan.", "serahan_tbis10c1": "5 hari", "hadir_pr": "5 hari" },
+      { "kod": "PERJALANAN", "nama": "Kontak Rapat Perjalanan", "huraian": "Penumpang dalam barisan sama, 2 baris hadapan, 2 baris belakang, atau radius 2 meter dari kes indeks.", "serahan_tbis10c1": "5 hari", "hadir_pr": "5 hari" },
+      { "kod": "LAIN_LAIN", "nama": "Kontak Lain-Lain", "huraian": "Terdedah tetapi tidak memenuhi kriteria kontak rapat.", "serahan_tbis10c1": "5 hari", "hadir_pr": "5 hari" }
+    ]
+  },
+  "triad_penilaian_risiko": {
+    "hos_hrg": [
+      { "kod": "umur_bawah_5", "label": "Kanak-kanak berumur < 5 tahun" },
+      { "kod": "status_imun", "label": "Status imun lemah (HIV/AIDS, steroid kronik, kemoterapi, dialisis)" },
+      { "kod": "warga_emas_60", "label": "Warga emas (> 60 tahun)" },
+      { "kod": "komorbiditi", "label": "Komorbiditi (Diabetes Mellitus, COPD, Silicosis)" },
+      { "kod": "malnutrisi_substan", "label": "Malnutrisi teruk (BMI < 18) / penyalahgunaan dadah atau alkohol" }
+    ],
+    "kes_indeks": [
+      { "kod": "smear_positif", "label": "Kahak AFB Smear Positif / Molekular Pantas Positif" },
+      { "kod": "cxr_kaviti", "label": "CXR menunjukkan kaviti / Moderately atau Far Advanced" },
+      { "kod": "gejala_aktif", "label": "Gejala respiratori aktif (batuk aktif)" },
+      { "kod": "tidak_dirawat_bid", "label": "Belum dimulakan rawatan / didiagnosa selepas kematian (BID)" }
+    ],
+    "persekitaran": [
+      { "kod": "serumah_intim", "label": "Tinggal sebumbung (jarak intim / serumah)" },
+      { "kod": "sesak", "label": "Kesesakan (sel penjara, asrama pekerja, rumah kongsi, pusat jagaan)" },
+      { "kod": "pengudaraan_lemah", "label": "Ruang tertutup / berhawa dingin / kitaran udara segar lemah" },
+      { "kod": "tempoh_8jam_sehari", "label": "Pendedahan ≥ 8 jam sehari (luar rumah)" }
+    ]
+  },
+  "matriks_zon_beban": {
+    "matriks_a": [
+      { "zon": "Zon 1", "min": 150.0, "max": null, "label_kadar": "≥150 per 100,000", "tahap_beban": "Beban sangat tinggi", "kategori_operasi": "Zon Kawalan Keutamaan", "tindakan": ["Active Case Finding (ACF) bersasar & berkala", "Pemetaan hotspot & penyiasatan kluster segera", "Ujian diagnostik pantas molekular & akses CXR diperluaskan", "Siasatan kontak dipercepatkan & pemantauan cascade TPT", "Audit kawalan infeksi & pasukan focal person Tibi daerah"] },
+      { "zon": "Zon 2", "min": 100.0, "max": 150.0, "label_kadar": "100–<150 per 100,000", "tahap_beban": "Beban tinggi", "kategori_operasi": "Zon Kawalan Intensif", "tindakan": ["Active Case Finding (ACF) berkala di lokaliti berisiko", "Hotspot mapping & semakan kes mingguan", "Akses ujian molekular pantas & X-ray dada", "Siasatan kontak dipercepatkan & pemantauan TPT", "Audit triaj & kawalan infeksi fasiliti"] },
+      { "zon": "Zon 3", "min": 50.0, "max": 100.0, "label_kadar": "50–<100 per 100,000", "tahap_beban": "Beban sederhana tinggi", "kategori_operasi": "Zon Peningkatan Kawalan", "tindakan": ["Pengukuhan 5 teras: pemantauan, focal person, molekular pantas, CXR & ACF bersasar", "Siasatan segera kes tibi kanak-kanak <5 tahun", "Pemantauan rapat jurang siasatan kontak & TPT", "Semakan berkala kluster/setting khusus"] },
+      { "zon": "Zon 4", "min": 10.0, "max": 50.0, "label_kadar": "10–<50 per 100,000", "tahap_beban": "Beban sederhana rendah", "kategori_operasi": "Zon Kawalan Diperkukuh", "tindakan": ["Survelan rutin & saringan sistematik HRG (SP KPK Bil. 8/2024)", "Siasatan kontak lengkap 4 kali dalam 2 tahun", "Pastikan SLA notifikasi & pendaftaran 8 hari dipatuhi"] },
+      { "zon": "Zon 5", "min": 0.0, "max": 10.0, "label_kadar": "<10 per 100,000", "tahap_beban": "Beban rendah", "kategori_operasi": "Zon Kawalan Rutin", "tindakan": ["Survelan pasif & pematuhan standard kawalan infeksi", "Siasatan segera jika muncul kes baharu atau kes kanak-kanak <5 tahun", "Pemantauan kualiti pendaftaran NTBR & CDCIS"] }
+    ],
+    "matriks_b_setting": [
+      { "kategori": "Kawalan Rutin Setting Khusus", "kekerapan": "Setiap 3 bulan (penyeliaan tahunan PKD)", "kriteria": "Tiada kluster atau <2 kes dalam 12 bulan tanpa bukti transmisi berterusan." },
+      { "kategori": "Kawalan Diperkukuh Setting Khusus", "kekerapan": "Bulanan (penyeliaan setiap 6 bulan PKD)", "kriteria": "Kes berulang atau ≥2 kes dalam 12 bulan atau peningkatan berbanding baseline, kaitan epidemiologi tidak jelas." },
+      { "kategori": "Kawalan Intensif Setting Khusus", "kekerapan": "Harian ke mingguan (penyeliaan setiap 3 bulan PKD)", "kriteria": "≥2 kes dalam 12 bulan berkait secara epidemiologi (blok/dorm/unit/sel sama) — bukti transmisi berterusan." }
+    ]
+  },
+  "punca_kuasa_akta_342": [
+    { "seksyen": "Seksyen 2 Akta 342", "tajuk": "Tafsiran Kontak & Pegawai Diberi Kuasa", "ringkasan": "Takrif 'kontak' (terdedah/mungkin terdedah) dan 'pegawai diberi kuasa' (Pegawai Kesihatan, Inspektor Kesihatan/PPKP atau pegawai dilantik Menteri di bawah S.3)." },
+    { "seksyen": "Seksyen 5 Akta 342", "tajuk": "Bantuan Polis", "ringkasan": "Pegawai diberi kuasa boleh memohon bantuan polis sekiranya kontak/pesakit bertindak agresif atau enggan menerima perintah sah (S.14/S.15)." },
+    { "seksyen": "Seksyen 10 Akta 342", "tajuk": "Notifikasi Wajib (24 Jam)", "ringkasan": "Semua jenis penyakit Tibi wajib dinotifikasi melalui CDCIS eNotifikasi / Borang Notis dalam tempoh 24 jam dari tarikh diagnosa." },
+    { "seksyen": "Seksyen 14 Akta 342", "tajuk": "Perintah Hadir Ke Stesen Kuarantin (Cicir Rawatan)", "ringkasan": "Dikeluarkan selepas TBIS 10D kedua kepada pesakit Tibi cicir rawatan untuk pengasingan dan rawatan di Hospital/IPR (tempoh hadir 3 hari)." },
+    { "seksyen": "Seksyen 15(1) Akta 342", "tajuk": "Perintah Pemerhatian atau Pengawasan Kontak", "ringkasan": "Dikeluarkan selepas TBIS 10D pertama kepada kontak Tibi untuk hadir saringan/pengesahan penyakit Tibi di klinik/hospital dalam tempoh 3 hari (Lampiran 14)." },
+    { "seksyen": "Seksyen 21B Akta 342 (Akta A1742)", "tajuk": "Kuasa Penyiasatan (KTJ Akta 593)", "ringkasan": "Pegawai diberi kuasa mempunyai segala kuasa perlu untuk menjalankan penyiasatan di bawah Akta 342 mengikut Kanun Tatacara Jenayah [Akta 593]." },
+    { "seksyen": "Seksyen 21C Akta 342 (Akta A1742)", "tajuk": "Kuasa Menghendaki Maklumat", "ringkasan": "Pegawai diberi kuasa boleh menghendaki mana-mana orang memberikan apa-apa maklumat berkaitan pencegahan & pengawalan penyakit berjangkit." },
+    { "seksyen": "Seksyen 22(a) Akta 342", "tajuk": "Menghalang Tugas (Tiada Kekerasan)", "ringkasan": "Enggan membenarkan masuk atau tidak bekerjasama tanpa kekerasan/kecederaan. TIDAK BOLEH KOMPAUN — UIPD buka IP Izin Dakwa + Surat Permohonan Sebut Awal (UIP-UMUM-01-24)." },
+    { "seksyen": "Seksyen 22(b) Akta 342", "tajuk": "Ingkar Perintah Sah (S.14 / S.15(1))", "ringkasan": "Kontak S.15: Izin Kompaun TPR (7 hari UIPD); jika masih enggan saringan → Perintah S.15 ke-2 → Izin Dakwa S.23. Pesakit cicir S.14: Buka IP terus (risiko MDR-TB)." },
+    { "seksyen": "Seksyen 22(c) Akta 342", "tajuk": "Enggan Memberi Maklumat", "ringkasan": "Enggan beri maklumat yang dikehendaki di bawah Akta 342 / S.21C. BOLEH KOMPAUN dengan keizinan bertulis TPR (S.25 / P.U.(A) 139/2025)." },
+    { "seksyen": "Seksyen 22(d) Akta 342", "tajuk": "Memberi Maklumat Palsu", "ringkasan": "Memberi maklumat palsu apabila dikehendaki di bawah Akta 342 / S.21C. Tersenarai dalam Jadual Pertama P.U.(A) 139/2025 (perenggan 22(d) — boleh dikompaun dengan keizinan bertulis TPR maks RM5,000 individu / RM50,000 syarikat); namun amalan UIP lazimnya mengesyorkan Buka IP Izin Dakwa TPR (S.23) kerana keseriusan menjejaskan pengesanan kontak." },
+    { "seksyen": "Seksyen 23 Akta 342", "tajuk": "Keizinan Bertulis Pendakwa Raya (TPR)", "ringkasan": "Pendakwaan kesalahan di bawah Akta 342 hanya diteruskan dengan keizinan bertulis TPR." },
+    { "seksyen": "Seksyen 24(a)/(b) Akta 342 (Akta A1742)", "tajuk": "Penalti Am", "ringkasan": "Individu [S.24(a)]: denda maks RM10,000 atau penjara maks 2 tahun atau kedua-duanya. Pertubuhan perbadanan [S.24(b)]: denda maks RM100,000." },
+    { "seksyen": "Seksyen 24A Akta 342", "tajuk": "Bidang Kuasa Mahkamah Majistret Kelas Pertama", "ringkasan": "Perbicaraan kesalahan di bawah Akta 342 adalah di bawah bidang kuasa Mahkamah Majistret Kelas Pertama." },
+    { "seksyen": "Seksyen 25 Akta 342 (Akta A1742)", "tajuk": "Pengkompaunan Kesalahan (P.U.(A) 139/2025)", "ringkasan": "Dengan keizinan bertulis Pendakwa Raya: maks RM5,000 (individu) / RM50,000 (pertubuhan perbadanan) bagi kesalahan tersenarai dalam Jadual Pertama." },
+    { "seksyen": "Seksyen 87 Akta Mahkamah Rendah 1948", "tajuk": "Peringatan Bidang Kuasa Perintah Saringan", "ringkasan": "Mahkamah tidak akan mengeluarkan sebarang perintah menjalani saringan kontak kepada kontak yang dibicarakan di mahkamah (GP Tibi 2026 m.s. 23 & 60)." },
+    { "seksyen": "Seksyen 186 Kanun Keseksaan [Akta 574]", "tajuk": "Menghalang Penjawat Awam Dengan Kekerasan/Kecederaan", "ringkasan": "Jika berlaku kekasaran atau kecederaan (sertakan laporan perubatan), serahkan kepada PDRM untuk siasatan & pendakwaan di bawah S.186 KK." },
+    { "seksyen": "Akta Imigresen 1959/1963 [Akta 155]", "tajuk": "Pesakit Tibi Berstatus PATI", "ringkasan": "Bagi pesakit cicir rawatan berstatus pendatang tanpa izin (PATI), PR perlu memaklumkan Jabatan Imigresen Malaysia untuk tindakan lanjut." }
+  ],
+  "borang_kaunseling_12_klausa": [
+    "Sejenis penyakit berjangkit berbahaya yang merebak melalui udara.",
+    "Bertanggungjawab untuk mengenalpastikan dan mengisytiharkan semua kontak rapat kepada Kementerian Kesihatan Malaysia.",
+    "Berisiko menjangkiti orang lain sekiranya tidak dirawat.",
+    "Mendedahkan orang lain kepada risiko jangkitan melalui kehadiran atau kelakuannya di mana-mana tempat awam atau mana-mana tempat lain yang digunakan bersama-sama oleh orang selain anggota keluarga atau rumahnya sendiri.",
+    "Boleh sembuh jika patuh pada jadual rawatan.",
+    "Tempoh rawatan Tibi antara 6 – 9 bulan.",
+    "Ubat Tibi mungkin memberi kesan sampingan (kaunseling lanjut perlu merujuk pegawai farmasi).",
+    "Ubat Tibi diberi secara percuma dan mengikut dos yang telah ditetapkan.",
+    "Pengambilan ubat Tibi adalah secara harian dan diselia oleh penyelia DOT.",
+    "Ketidak patuhan kepada jadual rawatan boleh membawa kepada kerintangan ubat dan menyukarkan proses penyembuhan penyakit.",
+    "Jika tidak dirawat, penyakit Tibi boleh membawa maut.",
+    "Sekiranya SAYA enggan mematuhi perkara-perkara di atas, tindakan mahkamah di bawah Akta Pencegahan dan Pengawalan Penyakit Berjangkit 1988 [Akta 342] boleh diambil ke atas SAYA."
+  ],
+  "senarai_semak_lampiran_17": {
+    "s15_kontak": {
+      "kod": "Lampiran 17(i)",
+      "tajuk": "Senarai Semak Dokumen Aduan Tindakan Ke Atas Kontak Tidak Hadir Pemeriksaan Penyakit Tibi Di Bawah Seksyen 15 Akta 342",
+      "items": [
+        "Borang Notifikasi Penyakit Berjangkit CDCIS",
+        "Salinan Borang TBIS 10C-1 (Notis Menjalani Pengesahan Penyakit Tibi)",
+        "Salinan TBIS 10D dan Maklumbalas Pengesanan",
+        "Salinan Perintah Pemerhatian Bagi Penyakit Tibi Di Bawah Seksyen 15 Akta 342 (Lampiran 14)",
+        "Diari Siasatan",
+        "Rekod Bantuan Lanjutan",
+        "Laporan Polis (jika berkaitan)"
+      ]
+    },
+    "s22_halang": {
+      "kod": "Lampiran 17(ii)",
+      "tajuk": "Senarai Semak Tindakan Ke Atas Menghalang Tugas Penjawat Awam Oleh Individu/Pemunya/Penduduk (Seksyen 22 Akta 342)",
+      "items": [
+        "Borang Notifikasi Penyakit Berjangkit CDCIS",
+        "Diari Siasatan",
+        "Salinan Borang TBIS 10C-1 (Notis Menjalani Pengesahan Penyakit Tibi)",
+        "Laporan Polis"
+      ]
+    }
+  },
+  "kod_borang_tbis": [
+    { "kod": "TBIS 10A-1", "kegunaan": "Maklumat permulaan rawatan pesakit Tibi (termasuk Ruangan M: Senarai Kontak)" },
+    { "kod": "TBIS 10A-2 / 10A-4", "kegunaan": "Rekod susulan rawatan dan dokumentasi kes di Pusat Rawatan" },
+    { "kod": "TBIS 10A-3", "kegunaan": "Rekod siasatan lapangan kes Tibi oleh PPKP / Pasukan Survelan" },
+    { "kod": "TBIS 10C-1", "kegunaan": "Notis Menjalani Pemeriksaan/Pengesahan Penyakit Tibi kepada kontak rapat (24 jam serumah / 5 hari lain-lain)" },
+    { "kod": "TBIS 10D", "kegunaan": "Notis Pesakit Tibi Cicir Rawatan / Kontak Gagal Hadir Saringan (PR → PKD)" },
+    { "kod": "TBIS 10E", "kegunaan": "Borang pindah/rujukan rawatan pesakit Tibi" },
+    { "kod": "TBIS 10F", "kegunaan": "Borang makluman discaj wad / Stesen Kuarantin kembali ke PR1/PR2 asal" },
+    { "kod": "TBIS 10I / 101D", "kegunaan": "Kad rawatan pesakit Tibi & rekod kehadiran DOT harian" },
+    { "kod": "TBIS 101B", "kegunaan": "Rekod pemantauan kes di sistem NTBR" },
+    { "kod": "TBIS 101C (NTBR)", "kegunaan": "Pelaporan dan kemas kini keputusan pemeriksaan kontak dalam tempoh 2 tahun (4 kali)" },
+    { "kod": "TBIS 20C", "kegunaan": "Keputusan makmal Tibi (AFB Smear / GeneXpert / Kultur)" }
+  ],
+  "soalan_pantas_pakar": [
+    "Garis masa 8 hari notifikasi, siasatan dan pendaftaran kes Tibi mengikut Pekeliling KPK Bil. 28/2026?",
+    "Kontak rapat Tibi enggan hadir saringan selepas TBIS 10C-1 dan Perintah Pemerhatian Seksyen 15 Akta 342 — apa tindakan UIPD dan boleh kompaun?",
+    "Pesakit Tibi cicir rawatan 1 dos ubat — bagaimana aliran TBIS 10D dan Perintah Stesen Kuarantin Seksyen 14 Akta 342?",
+    "Majikan enggan memberi senarai kontak pekerja Tibi (S.21C) dan seorang lagi menipu alamat kontak — apakah kesalahan S.22(c) dan S.22(d) Akta 342?",
+    "Pemilik rumah menghalang PPKP Unit Tibi tanpa kekerasan vs dengan kekerasan — beza S.22(a) Akta 342 dan S.186 Kanun Keseksaan?"
+  ]
+}

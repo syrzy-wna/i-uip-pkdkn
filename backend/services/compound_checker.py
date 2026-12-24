@@ -397,9 +397,21 @@ class CompoundNoticeChecker:
                 sec_errors.append(
                     "TIDAK BOLEH DIKOMPAUN: Di bawah Jadual Pertama P.U. (A) 139/2025, HANYA Seksyen 10(2), 11(5), 21A(3), 22(b), 22(c) dan 22(d) Akta 342 boleh dikompaun. Buka Kertas Siasatan (IP) untuk pendakwaan terus ke Mahkamah."
                 )
-            elif "22(b)" in low_sec and any(w in low_err for w in ("tibi", "tuberkulosis", "tbis", "smear")):
+            elif "22(b)" in low_sec and any(w in low_err for w in ("kontak", "10c-1", "10c", "saringan", "seksyen 15", "s.15")):
                 sec_warnings.append(
-                    "Dasar UIP KKM: Kes pesakit Tibi cicir rawatan (S.22(b) Akta 342) lazimnya dibawa terus untuk Izin Mendakwa Mahkamah demi keselamatan awam."
+                    "GP Tibi 2026 (SP KPK Bil. 28/2026): Bagi kontak rapat Tibi yang ingkar Perintah Pemerhatian Seksyen 15(1) Akta 342, UIPD sedia IP Izin Kompaun TPR dalam 7 hari (S.25 / P.U.(A) 139/2025). Jika masih enggan saringan semasa bayaran kompaun, keluarkan Perintah S.15 kedua → ingkar kali ke-2 → Izin Dakwa S.23."
+                )
+            elif "22(b)" in low_sec and any(w in low_err for w in ("tibi", "tuberkulosis", "tbis", "smear", "cicir", "kuarantin", "s.14", "seksyen 14")):
+                sec_warnings.append(
+                    "Dasar UIP KKM & GP Tibi 2026: Kes pesakit Tibi cicir rawatan (S.22(b) Akta 342 selepas Perintah Stesen Kuarantin S.14) lazimnya dibawa terus untuk Izin Mendakwa Mahkamah demi keselamatan awam."
+                )
+            elif "22(c)" in low_sec:
+                sec_warnings.append(
+                    "GP Tibi 2026 (Rajah 11): Kesalahan enggan memberi maklumat (S.22(c) dibaca bersama S.21C Akta A1742) boleh dikompaun melalui Permohonan Izin Kompaun bertulis Pendakwa Raya (S.25 / P.U.(A) 139/2025)."
+                )
+            elif "22(d)" in low_sec:
+                sec_warnings.append(
+                    "Jadual Pertama (f) P.U.(A) 139/2025: Perenggan 22(d) (maklumat palsu) boleh dikompaun HANYA dengan keizinan bertulis Pendakwa Raya (S.25). Namun amalan UIP lazimnya mengesyorkan Buka IP Izin Dakwa TPR (S.23) bagi kes pemalsuan serius."
                 )
 
         # Sekat penggunaan Notis S.32B Akta Makanan 1983 bagi kesalahan produk merokok/vape (mansuh oleh Akta A1702 & Akta 852),

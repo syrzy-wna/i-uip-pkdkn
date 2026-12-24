@@ -8,11 +8,12 @@ import {
   FlaskConical,
   ShieldCheck,
   Sparkles,
+  Stethoscope,
   X,
 } from "lucide-react";
 import { useLockBodyScroll } from "@/lib/uiHelpers";
 
-export const WHATS_NEW_STORAGE_KEY = "iuip_whats_new_2026_12_03";
+export const WHATS_NEW_STORAGE_KEY = "iuip_whats_new_2026_12_25";
 
 interface WhatsNewModalProps {
   open: boolean;
@@ -45,6 +46,12 @@ export default function WhatsNewModal({
   const qaDisplay = qaCount && qaCount >= 500 ? `${qaCount}` : "518+";
 
   const capabilityCards = [
+    {
+      title: "Garis Panduan Pengendalian Tibi 2026 & Modul Unit TB",
+      desc: "SP KPK Bil. 28/2026 (ISBN 978-629-94358-5-3): kalkulator SLA 8/21/27 hari, penilaian risiko Lampiran 13, zon beban Bab 11, kesalahan S.22(b)/S.22(c)/S.22(d) & jana Word Perintah S.15/S.14/Kaunseling/Flow Paper UIPD.",
+      icon: Stethoscope,
+      accent: "bg-teal-50 text-teal-800 ring-teal-100",
+    },
     {
       title: `Pustaka ${qaDisplay} Jawapan Sedia Ada`,
       desc: "Liputan 5 Akta utama (Akta 852, Akta 281, Akta 154, Akta 342 & Akta 574) dengan padanan automatik pantas bagi kes hampir sama.",
